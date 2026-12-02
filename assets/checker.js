@@ -223,13 +223,30 @@ function b4Paginate(d,o){const css=b4css(o.k),head=b4Head(d),B=b4Blocks(d,o);
     if(used+need>cap&&pages[pages.length-1].length){pages.push([]);used=0;const bb=B.find(x=>x.band&&x.t===b.t);if(!b.band&&bb&&bb.cont){pages[pages.length-1].push(bb.cont);used+=cH}}
     pages[pages.length-1].push(b.h);used+=b.ht});
   return pages.map(pg=>css+`<div class="b4">${head}${pg.map(h=>`<div class="zbi">${h}</div>`).join("")}</div>`)}
+// Exam: "Sizga berilgan savollar" — feedbackdan alohida, rasmlari bilan, faqat 1 sahifa
+const QPCSS=`<style>.zq h2{font-size:21px;color:#1F3864;margin:4px 0 8px}.zq .zqc{border:1.5px solid #d5ddeb;border-left:6px solid #1F3864;border-radius:10px;padding:8px 12px;margin:0 0 9px}
+.zq .zqh{font-weight:800;color:#1F3864;font-size:16px;margin-bottom:4px}.zq .zqh span{font-weight:400;color:#5b6b86;font-size:13px}.zq .zqm{background:#f4f6fb;border-radius:7px;padding:6px 10px;white-space:pre-wrap;font-size:13.5px;margin:4px 0}
+.zq .zqi{display:flex;gap:8px;margin:5px 0}.zq .zqi img{flex:1;min-width:0;height:var(--ih);object-fit:cover;border-radius:7px;border:1px solid #d5ddeb}.zq ol{margin:3px 0 0 22px;padding:0;font-size:14.5px}.zq li{margin:1px 0}
+.zq .zqt{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:4px}.zq .zqt th{background:#1F3864;color:#fff;padding:4px 8px;text-align:left}.zq .zqt td{border:1px solid #d5ddeb;padding:4px 8px}.zq p{margin:3px 0}</style>`;
+function qPage(d,ih,k,cut){const its=d._items||[];const T=t=>esc(cut?cl(t,cut):t);
+  const card=it=>{const wim=(it.images||[]).length?`<div class="zqi">${it.images.map(x=>`<img src="${esc(imgSrc(x))}" alt="">`).join("")}</div>`:"";
+    if(it.kind==="writing"){if(it.wtype==="T1")return `<div class="zqc"><div class="zqh">Task 1 <span>· Task 1.1 va 1.2 uchun email</span></div>${wim}${it.sender?`<p><i>${T(it.sender)}</i></p>`:""}<div class="zqm">${T(it.email||"")}</div>${it.t11?`<p><b>Task 1.1:</b> ${T(it.t11)}</p>`:""}${it.t12?`<p><b>Task 1.2:</b> ${T(it.t12)}</p>`:""}</div>`;
+      return `<div class="zqc"><div class="zqh">Task 2 <span>· Esse</span></div>${wim}<div class="zqm">${T(it.essay||"")}</div></div>`}
+    const im=(it.images||[]).map(x=>`<img src="${esc(imgSrc(x))}" alt="">`).join("");
+    if(it.part==="3")return `<div class="zqc"><div class="zqh">Part 3 <span>· Munozara</span></div><p><b>${T((it.q||[])[0]||"")}</b></p><table class="zqt"><tr><th>✅ FOR</th><th>❌ AGAINST</th></tr>${[0,1,2].map(i=>`<tr><td>${T((it.for||[])[i]||"")}</td><td>${T((it.against||[])[i]||"")}</td></tr>`).join("")}</table></div>`;
+    return `<div class="zqc"><div class="zqh">${esc(PNAME[it.part]||("Part "+it.part))}</div>${im?`<div class="zqi">${im}</div>`:""}<ol${it.part==="1.2"?' start="4"':""}>${(it.q||[]).map(q=>`<li>${T(q)}</li>`).join("")}</ol></div>`};
+  const css=b4css(k)+(k===1?QPCSS:QPCSS.replace(/(\d+(?:\.\d+)?)px/g,(m,n)=>(+n*k).toFixed(2)+"px"));
+  return css+`<div class="b4 zq" style="--ih:${ih}px">${b4Head(d)}<h2>📋 Sizga berilgan savollar</h2>${its.map(card).join("")}</div>`}
+function a4H(html){const el=document.createElement("div");el.className="a4";el.innerHTML=html;document.body.appendChild(el);const h=el.scrollHeight;el.remove();return h}
 async function a4Pages(box,d){
   let pages=null;for(const o of B4L){pages=b4Paginate(d,o);if(pages.length<=2)break}
-  const out=[];for(let i=0;i<pages.length;i++)out.push(...await a4Render(pages[i],1,d,i+1,pages.length));return out;
+  let qp=null;if(d.mode==="exam"&&(d._items||[]).length){ // savollar sahifasi — 1 sahifaga sig'guncha kichraytiriladi
+    for(const [ih,k,cut] of [[230,1,0],[190,1,0],[160,.94,0],[130,.88,0],[105,.82,0],[85,.76,0],[70,.7,420],[60,.64,260]]){qp=qPage(d,ih,k,cut);if(a4H(qp)<=1123-34-6)break}}
+  const all=qp?[qp,...pages]:pages;const out=[];for(let i=0;i<all.length;i++)out.push(...await a4Render(all[i],1,d,i+1,all.length));return out;
 }
 async function a4Render(html,maxP,d,start,total){
   const W=794,H=1123,S=1.6;const holder=document.createElement("div");holder.className="a4";holder.innerHTML=html;document.body.appendChild(holder);
-  try{const cv=await html2canvas(holder,{scale:S,backgroundColor:"#ffffff",width:W,windowWidth:W});
+  try{const cv=await html2canvas(holder,{scale:S,backgroundColor:"#ffffff",width:W,windowWidth:W,useCORS:true});
     const pw=cv.width,ph=Math.round(H*S),foot=Math.round(34*S),usable=ph-foot;const ctx=cv.getContext("2d");
     const white=y=>{const row=ctx.getImageData(0,y,pw,1).data;for(let i=0;i<row.length;i+=16){if(row[i]<245||row[i+1]<245||row[i+2]<245)return false}return true};
     const cuts=[0];let y=0;while(y+usable<cv.height&&cuts.length<maxP){let c=y+usable;for(let k=0;k<Math.round(200*S);k+=2){if(white(y+usable-k)){c=y+usable-k;break}}cuts.push(c);y=c}
