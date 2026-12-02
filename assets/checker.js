@@ -106,7 +106,10 @@ const TASKS={"1.1":"Do'stga norasmiy xat · ~50 so'z","1.2":"Rasmiy xat · 120�
 const cmpLine=d=>{if(!d.prev)return"";const cur=totOf(d),max=mxOf(d);const a=cur/max,b=d.prev.tot/(d.prev.max||max);
   const ar=a-b>.02?"↑ o'sdi":b-a>.02?"↓ tushdi":"→ o'zgarmadi";return `<div class="rep-cmp ${a-b>.02?"up":b-a>.02?"dn":""}">📈 Oldingi natija (${dt(d.prev.at)}): <b>${fmt(d.prev.tot)} / ${d.prev.max||max}</b> → hozir <b>${fmt(cur)} / ${max}</b> · ${ar}</div>`};
 const banners=d=>(d.late?`<div class="rep-off">⏰ <b>Muddatdan kech topshirildi.</b></div>`:"")+((d.repeats||0)?`<div class="rep-rep">🔁 <b>${d.repeats} ta xatoni avval ham qilgansiz</b> — ular quyida belgilangan. Shularga alohida e'tibor bering!</div>`:"");
-const qBlock=d=>(d._items||[]).length?`<details class="rep-blk rep-q" open><summary><b>📋 Berilgan savollar</b> <small>${d._items.length} ta</small></summary>${d._items.map(itemHTML).join("")}</details>`:"";
+const ptsHTML=(x,sp)=>{const P=x.points||[];if(!P.length)return "";const ic={ok:"✅",partial:"⚠️",miss:"❌"};
+  return `<div class="rep-pts" style="background:#fffaf0;border:1.5px solid #e8d9a8;border-radius:10px;padding:8px 12px;margin:8px 0;color:#3b2f00"><b style="color:#7a5c00">${sp?"Savollar":"Topshiriq punktlari"} — nimaga javob berdingiz, nimaga bermadingiz</b>`+
+    P.map(p=>`<div style="margin:3px 0">${ic[p.status]||"⚠️"} <b style="color:${p.status==="ok"?"#1b7a3a":p.status==="miss"?"#c62828":"#b07a00"}">${esc(p.point)}</b>${p.status!=="ok"&&+p.penalty>0?` <span style="background:#c62828;color:#fff;border-radius:999px;padding:0 7px;font-size:12px">−${fmt(+p.penalty)} ball</span>`:""}${p.note?` — ${esc(p.note)}`:""}${p.status!=="ok"&&p.sample?`<div style="color:#2e7d32;margin-left:22px">💡 Shunday ${sp?"aytsangiz":"yozsangiz"} bo'lardi: <i>${esc(p.sample)}</i></div>`:""}</div>`).join("")+`</div>`};
+const qBlock=d=>(d._items||[]).length?`<details class="rep-blk rep-q"><summary><b>📋 Berilgan savollar</b> <small>${d._items.length} ta</small></summary>${d._items.map(itemHTML).join("")}</details>`:"";
 function reportHTML(d){
   const name=d.student_name||"O'quvchi";const mode=(MODES[d.mode]||"")+(d.title?" · "+d.title:"");
   if(d.kind==="speaking"){
@@ -115,7 +118,7 @@ function reportHTML(d){
      ${cmpLine(d)}${banners(d)}${d.summary_uz?`<div class="rep-sum">${esc(d.summary_uz)}</div>`:""}${qBlock(d)}`;
     (d.parts||[]).forEach(p=>{h+=`<div class="rep-blk"><div class="rep-t"><b>Part ${esc(p.part)}</b><span>${esc(p.question||"")}</span></div>
       ${(p.unanswered||[]).length?`<div class="rep-off">❌ <b>Javob bermadingiz${p.overall===0?" — 0 ball":""}:</b> ${p.unanswered.map(esc).join(" · ")}</div>`:""}
-      <div class="rep-l">Aytgan gaplari (o'zgarishsiz)</div><div class="rep-txt">${txh(p.transcript)}</div>
+      <div class="rep-l">Aytgan gaplari (o'zgarishsiz)</div><div class="rep-txt">${txh(p.transcript)}</div>${ptsHTML(p,1)}
       <div class="rep-l">Xatolar va to'g'ri varianti</div>${errList(p.errors)}${crTable(p,"Part "+p.part)}${idealBlock(p)}</div>`});
     return h+`</div>`;
   }
@@ -124,7 +127,7 @@ function reportHTML(d){
    <div class="sub">Writing · ${esc(d.topic_uz||"")} · ${esc(mode)} · ${tasks.map(t=>`Task ${esc(t.task)}: <b>${fmt(t.overall)}</b>/${t.max||5}`).join(" · ")} · Jami: <b>${fmt(d.total)} / ${mxOf(d)}</b>${s75Of(d)}</div></div></div>${cmpLine(d)}${banners(d)}${qBlock(d)}`;
   tasks.forEach(t=>{h+=`<div class="rep-blk"><div class="rep-t"><b>Task ${esc(t.task)}</b><span>${esc(TASKS[t.task]||"")}</span><em>${esc(t.word_count)} so'z</em></div>
     ${t.missing?`<div class="rep-off">❌ <b>Javob bermadingiz — Task ${esc(t.task)} yozilmagan, 0 ball.</b></div>`:""}${t.on_topic===false?`<div class="rep-off">⚠️ <b>Mavzuga mos emas — ${fmt(t.overall)} ball.</b> ${esc(t.topic_check||"")}</div>`:""}
-    <div class="rep-l">Yozgan matni (o'zgarishsiz · <s class="xo">chizilgan</s> va ( ) dagi so'zlar baholanmaydi)</div><div class="rep-txt">${txh(t.transcript)}</div>
+    <div class="rep-l">Yozgan matni (o'zgarishsiz · <s class="xo">chizilgan</s> va ( ) dagi so'zlar baholanmaydi)</div><div class="rep-txt">${txh(t.transcript)}</div>${ptsHTML(t,0)}
     <div class="rep-l">Xatolar va to'g'ri varianti</div>${errList(t.errors)}${crTable(t,"Task "+t.task)}${idealBlock(t)}</div>`});
   return h+`</div>`;
 }
@@ -165,48 +168,65 @@ function wirePron(box,d,clips){
         rec.start();rb.classList.add("on");setTimeout(()=>{if(rec.state==="recording")rec.stop()},3000)}catch(e){alert("Mikrofonga ruxsat bering")}};
   });
 }
-/* ---- A4 sahifalar: ixcham feedback — ko'pi bilan 2 sahifa (javob matni o'zgarishsiz + ballar + xatolar + talaffuz) ---- */
-const A4CSS=`<style>.a4c{font:14px/1.42 system-ui,Segoe UI,Arial,sans-serif;color:#13213c}.a4c h1{font-size:21px;margin:0 0 2px;color:#1F3864}.a4c .sub{color:#5b6b86;font-size:12.5px;margin-bottom:10px}
-.a4c .big{float:right;text-align:center;background:#1F3864;color:#fff;border-radius:12px;padding:8px 14px;font-weight:700;font-size:22px;line-height:1.1}.a4c .big small{display:block;font-size:11px;font-weight:500;opacity:.85}
-.a4c table{border-collapse:collapse;width:100%;margin:6px 0 10px;font-size:12.5px}.a4c th{background:#1F3864;color:#fff;padding:5px 6px;text-align:center}.a4c td{border:1px solid #d5ddeb;padding:4px 6px;text-align:center}.a4c td:first-child{text-align:left;font-weight:600}
-.a4c .blk{border:1px solid #d5ddeb;border-left:5px solid #215E3C;border-radius:8px;padding:8px 11px;margin:0 0 9px}.a4c .bh{font-weight:700;color:#215E3C;margin-bottom:3px}.a4c .bh b{float:right;color:#1F3864}
-.a4c .q{color:#5b6b86;font-size:12px;margin-bottom:4px}.a4c .er{margin:2px 0}.a4c .w{color:#b3261e;text-decoration:line-through}.a4c .c{color:#1b7a3a;font-weight:600}.a4c .r{color:#5b6b86;font-size:12px}
-.a4c .ans{background:#fbfcfe;border:1px dashed #c9d3e3;border-radius:6px;padding:5px 8px;margin:4px 0 5px;white-space:pre-wrap;font-size:13px}.a4c .ans s{color:#8a94a6}.a4c .al{font-size:11.5px;color:#5b6b86;font-weight:600}
-.a4c .tip{background:#eef6f0;border-radius:6px;padding:4px 8px;margin-top:4px}.a4c .ide{background:#f4f6fb;border-radius:6px;padding:5px 8px;margin-top:4px;font-size:12.5px;white-space:pre-wrap}
-.a4c .sum{background:#fff7e0;border-radius:8px;padding:7px 10px;margin-bottom:9px}.a4c .pt td{text-align:left}.a4c .pt td:last-child{text-align:center;font-weight:700}.a4c h2{font-size:16px;margin:6px 0 2px;color:#1F3864}</style>`;
-const a4css=k=>k===1?A4CSS:A4CSS.replace(/(\d+(?:\.\d+)?)px/g,(m,n)=>(+n*k).toFixed(2)+"px"); // kichraytirish (faqat sig'masa)
+/* ---- A4 sahifalar: o'qituvchi uslubidagi feedback — ko'pi bilan 2 sahifa ----
+   Har bir Task/Part: sarlavha tasmasi → o'quvchi matni (o'zgarishsiz) → tuzatishlar izohi → topshiriq punktlari → xatolar → ballar jadvali */
+const B4CSS=`<style>.b4{font:14px/1.45 Arial,Helvetica,sans-serif;color:#13213c}.b4 .zbi{display:flow-root}
+.b4 .zhd{display:flex;align-items:center;gap:10px;border-bottom:4px solid #1F3864;padding-bottom:9px;margin-bottom:6px}
+.b4 .zic{background:#1F3864;color:#fff;border-radius:9px;font-size:20px;width:42px;height:42px;display:flex;align-items:center;justify-content:center;flex:none}
+.b4 .znm{font-size:25px;font-weight:800;color:#1F3864;flex:1;line-height:1.1}.b4 .znm small{display:block;font-size:12px;font-weight:400;color:#5b6b86;margin-top:2px}
+.b4 .zchs{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;max-width:62%}.b4 .zch{border:1.5px solid #c9d3e3;border-radius:999px;padding:3px 10px;font-size:13px;color:#1F3864;background:#f4f7fc;white-space:nowrap}.b4 .zch.zd{background:#1F3864;color:#fff;border-color:#1F3864}
+.b4 .ztb{background:#eaf0f8;border-radius:8px;padding:6px 12px;margin:8px 0 6px;display:flex;align-items:baseline;gap:10px}.b4 .ztb b{font-size:19px;color:#1F3864;white-space:nowrap}.b4 .ztb span{color:#5b6b86;font-size:13px;flex:1}
+.b4 .ztb i{font-style:normal;border:1.5px solid #c9d3e3;border-radius:999px;padding:1px 9px;font-size:12px;background:#fff;color:#1F3864;white-space:nowrap}
+.b4 .ztx{background:#f7f8fa;border:1px solid #e1e5ec;border-left:4px solid #9aa6b8;padding:7px 12px;font:15px/1.5 "Times New Roman",Times,Georgia,serif;white-space:pre-wrap;margin-bottom:6px}.b4 .ztx.zsp{font:14px/1.5 Arial,Helvetica,sans-serif}.b4 .ztx s{color:#c62828}
+.b4 .znt{background:#fff6dc;border-left:4px solid #e0a800;padding:5px 10px;font-size:12.5px;margin-bottom:6px}
+.b4 .zpb{background:#fffaf0;border:1.5px solid #e8d9a8;border-radius:10px;padding:7px 12px;margin-bottom:7px;font-size:13px}.b4 .zpb h4{margin:0 0 3px;color:#7a5c00;font-size:13.5px}.b4 .zpr{margin:2px 0}
+.b4 .zpk{color:#1b7a3a;font-weight:700}.b4 .zpp{color:#b07a00;font-weight:700}.b4 .zpm{color:#c62828;font-weight:700}.b4 .zbd{background:#c62828;color:#fff;border-radius:999px;padding:0 7px;font-size:11px;font-weight:700;white-space:nowrap}
+.b4 .zsm{color:#2e7d32;margin:1px 0 2px 24px}.b4 .zpf{color:#7a5c00;margin-top:3px}
+.b4 ol{margin:2px 0 7px 22px;padding:0}.b4 li{margin:0 0 3px}.b4 .zw{color:#c62828;font-weight:700;font-size:14px}.b4 .zc{color:#1b7a3a;font-weight:700;font-size:14px}.b4 .zex{display:block;color:#5b6b86;font-size:12px}
+.b4 table{width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:6px}.b4 th{background:#1F3864;color:#fff;text-align:left;padding:4px 8px}.b4 td{border:1px solid #d5ddeb;padding:4px 8px;vertical-align:top}.b4 td:first-child{font-weight:700;white-space:nowrap}
+.b4 td.zs{text-align:center;color:#2f6f9f;font-weight:700;white-space:nowrap}.b4 tr.zov td{background:#e3ebf6;font-weight:700;font-size:14.5px;border-top:3px solid #1F3864}.b4 .zpt td{font-weight:400}</style>`;
+const b4css=k=>k===1?B4CSS:B4CSS.replace(/(\d+(?:\.\d+)?)px/g,(m,n)=>(+n*k).toFixed(2)+"px");
 const cl=(t,n)=>{t=String(t||"").replace(/\s+/g," ").trim();return t.length>n?t.slice(0,n-1).replace(/\s\S*$/,"")+"…":t};
-const scx=(v,m)=>{const r=(+v||0)/(m||5);return `<b style="color:${r>=.9?"#1b7a3a":r>=.7?"#2f6f9f":r>=.5?"#b07a00":"#b3261e"}">${fmt(v)}</b>`};
-function a4Head(d){const tot=`${fmt(totOf(d))}<small>/ ${mxOf(d)}${d.s75!=null?` · ${d.s75}/75 ${esc(d.level||"")}`:""}</small>`;
-  return `<div class="big">${tot}</div><h1>${esc(d.student_name||"")}</h1><div class="sub">${d.kind==="speaking"?"🎤 Speaking":"✍️ Writing"} · ${esc(d.title||MODES[d.mode]||"")} · ${dt(d.at||Date.now())}</div><div style="clear:both"></div>`}
-// L: 0 = eng to'liq … 6 = eng ixcham. Javob matni HECH QACHON qisqartirilmaydi.
-const A4L=[{s:360,e:5,t:2,i:900,si:420,p:12,k:1},{s:220,e:4,t:2,i:520,si:260,p:10,k:1},{s:220,e:3,t:1,i:0,p:8,k:1},{s:0,e:3,t:1,i:0,p:6,k:.93},{s:0,e:2,t:1,i:0,p:6,k:.86},{s:0,e:2,t:0,i:0,p:5,k:.8},{s:0,e:1,t:0,i:0,p:4,k:.74}];
-function a4Feedback(d,L){
-  const o=A4L[L];const sp=d.kind==="speaking";const items=sp?(d.parts||[]):(d.tasks||[]);const lab=x=>sp?"Part "+String(x.part).replace(/part\s*/i,""):"Task "+String(x.task).replace(/task\s*/i,"");
-  const names=[...new Set(items.flatMap(x=>(x.criteria||[]).map(c=>c.name)))];const ab=n=>({"Task Response":"Javob","Coherence & Cohesion":"Coherence","Lexical Resource":"Lug'at","Grammatical Range & Accuracy":"Grammatika","Imlo xato":"Imlo","Fluency & Coherence":"Ravonlik","Pronunciation":"Talaffuz"})[n]||n;
-  let h=a4css(o.k)+`<div class="a4c">`+a4Head(d);
-  if(d.summary_uz&&o.s)h+=`<div class="sum">💬 ${esc(cl(d.summary_uz,o.s))}</div>`;
-  h+=`<table><tr><th style="text-align:left"></th>${names.map(n=>`<th>${esc(ab(n))}</th>`).join("")}<th>Ball</th></tr>`+items.map(x=>`<tr><td>${esc(lab(x))} <small>(0–${x.max||5})</small></td>${names.map(n=>{const c=(x.criteria||[]).find(c=>c.name===n);return `<td>${c?scx(c.score,x.max):"—"}</td>`}).join("")}<td>${x.missing?"❌ 0":scx(x.overall,x.max)} / ${x.max||5}</td></tr>`).join("")+
-    `<tr><td>Jami</td><td colspan="${names.length}" style="text-align:right">${d.s75!=null?`75 ballik shkalada: <b>${d.s75}</b> · ${esc(d.level||"")}`:""}</td><td><b>${fmt(totOf(d))} / ${mxOf(d)}</b></td></tr></table>`;
-  for(const x of items){const M=x.max||5;
-    if(x.missing){h+=`<div class="blk"><div class="bh">${esc(lab(x))} <b>0 / ${M}</b></div>❌ Yozilmagan — bu Task ham yozilishi shart.</div>`;continue}
-    const low=(x.criteria||[]).slice().sort((a,b)=>a.score-b.score)[0];
-    h+=`<div class="blk"><div class="bh">${esc(lab(x))} <b>${fmt(x.overall)} / ${M}</b></div>`;
-    if(x.question&&o.s)h+=`<div class="q">❓ ${esc(cl(x.question,L?110:170))}</div>`;
-    if(x.on_topic===false&&x.topic_check)h+=`<div class="er">⚠️ ${esc(cl(x.topic_check,160))}</div>`;
-    if((x.unanswered||[]).length)h+=`<div class="er">⚠️ Javob berilmagan: ${esc(cl(x.unanswered.join("; "),150))}</div>`;
-    if(x.transcript)h+=`<div class="al">${sp?"🗣 Aytganingiz":"📝 Yozganingiz"} (o'zgarishsiz${sp?"":" · chizilgan va ( ) dagi so'zlar baholanmaydi"}):</div><div class="ans">${txh(x.transcript)}</div>`;
-    if(low&&low.score<M&&low.comment)h+=`<div class="er">📉 <b>${esc(ab(low.name))}:</b> ${esc(cl(low.comment,L?130:200))}</div>`;
-    (x.errors||[]).slice(0,o.e).forEach(e=>h+=`<div class="er">• <span class="w">${esc(cl(e.wrong,70))}</span> → <span class="c">${esc(cl(e.correct,80))}</span>${L<2&&e.rule?` <span class="r">(${esc(cl(e.rule,60))})</span>`:""}</div>`);
-    if((x.errors||[]).length>o.e)h+=`<div class="r">… yana ${x.errors.length-o.e} ta xato — saytdagi to'liq tahlilda</div>`;
-    const tips=(x.max_tips||[]).slice(0,o.t);if(tips.length)h+=`<div class="tip">🎯 ${tips.map(t=>esc(cl(t,L?120:170))).join("<br>🎯 ")}</div>`;
-    if(o.i&&x.ideal)h+=`<div class="ide"><b>✅ Maksimal ballik namuna:</b> ${esc(cl(x.ideal,sp?o.si:o.i))}</div>`;
-    h+=`</div>`}
-  if(sp&&(d.pron||[]).length){const P=d.pron,pc=d._pct||{};
-    h+=`<h2>🗣 Talaffuz — ${P.length} ta so'z</h2><table class="pt"><tr><th>So'z</th><th>To'g'ri</th><th>Siz aytdingiz</th><th>Maslahat</th><th>Mashq</th></tr>`+
-      P.slice(0,o.p).map(p=>`<tr><td><b>${esc(p.word)}</b></td><td>${esc(p.ipa||"")}</td><td>${esc(cl(p.heard||"",24))}</td><td>${esc(cl(p.tip||"",L<2?90:55))}</td><td>${pc[p.word]!=null?pc[p.word]+"%":"—"}</td></tr>`).join("")+`</table>${P.length>o.p?`<div class="r">… yana ${P.length-o.p} ta so'z saytda</div>`:""}`}
-  if(d.repeats)h+=`<div class="er">🔁 Takroriy xatolar: <b>${d.repeats}</b> ta — oldingi ishlardagi xatolar yana uchradi.</div>`;
-  return h+`</div>`}
+const B4SUB={w:{"1.1":"Do'stga norasmiy xat · ~50 so'z","1.2":"Rasmiy xat · 120–150 so'z","2":"Esse · 180+ so'z"},s:{"1.1":"Qisqa savollar · 3 ta","1.2":"Rasmlarni taqqoslash · 3 ta savol","2":"Monolog · 3 ta savol","3":"Munozara · for / against"}};
+function b4Head(d){const sp=d.kind==="speaking";const its=sp?(d.parts||[]):(d.tasks||[]);const k=x=>String(sp?x.part:x.task).replace(/(part|task)\s*/i,"");
+  return `<div class="zhd"><div class="zic">${sp?"🎤":"✍️"}</div><div class="znm">${esc(d.student_name||"")}<small>${sp?"Speaking":"Writing"} · ${esc(d.title||MODES[d.mode]||"")} · ${dt(d.at||Date.now())}</small></div><div class="zchs">`+
+    its.map(x=>`<span class="zch">${esc(k(x))}: <b>${x.missing?0:fmt(x.overall)}/${x.max||5}</b></span>`).join("")+
+    `<span class="zch zd">Jami <b>${fmt(totOf(d))}/${mxOf(d)}</b></span>${d.s75!=null?`<span class="zch zd">CEFR <b>${d.s75}/75</b> · ${esc(d.level||"")}</span>`:""}</div></div>`}
+function b4Blocks(d,o){const sp=d.kind==="speaking";const its=sp?(d.parts||[]):(d.tasks||[]);const B=[];
+  its.forEach((x,ti)=>{const k=String(sp?x.part:x.task).replace(/(part|task)\s*/i,""),lab=(sp?"Part ":"Task ")+k,M=x.max||5,sub=B4SUB[sp?"s":"w"][k]||"";
+    B.push({t:ti,band:1,h:`<div class="ztb"><b>${lab}</b><span>${esc(sub)}</span>${!sp&&x.word_count?`<i>${x.word_count} so'z</i>`:""}</div>`,cont:`<div class="ztb"><b>${lab}</b><span>(davomi) — xatolar va baholash</span></div>`});
+    if(x.missing){B.push({t:ti,h:`<div class="znt">❌ ${sp?"Javob berilmagan":"Yozilmagan"} — 0 ball. Bu ${sp?"qism":"Task"} ham bajarilishi shart.</div>`});return}
+    if(x.transcript)B.push({t:ti,h:`<div class="ztx${sp?" zsp":""}">${txh(x.transcript)}</div>`});
+    const notes=[];if(x.self_note)notes.push("✎ O'quvchi tuzatishlari: "+esc(x.self_note));if(x.on_topic===false&&x.topic_check)notes.push("⚠️ "+esc(x.topic_check));
+    if((x.unanswered||[]).length&&!(x.points||[]).length)notes.push("⚠️ Javob berilmagan: "+esc(x.unanswered.join("; ")));
+    if(notes.length)B.push({t:ti,h:`<div class="znt">${notes.join("<br>")}</div>`});
+    const P=x.points||[];if(P.length){const tr=(x.criteria||[]).find(c=>c.name==="Task Response");const bad=P.filter(p=>p.status!=="ok");
+      B.push({t:ti,h:`<div class="zpb"><h4>${sp?"Savollar — nimaga javob berdingiz, nimaga bermadingiz":"Topshiriq punktlari — nimaga javob berdingiz, nimaga bermadingiz"}</h4>`+P.map(p=>{const st=p.status==="ok"?["✅","zpk"]:p.status==="partial"?["⚠️","zpp"]:["❌","zpm"];
+        return `<div class="zpr">${st[0]} <span class="${st[1]}">${esc(p.point)}</span>${p.status!=="ok"&&+p.penalty>0?` <span class="zbd">−${fmt(+p.penalty)} ball</span>`:""}${p.note?` — ${esc(cl(p.note,o.n))}`:""}</div>`+
+          (p.status!=="ok"&&p.sample?`<div class="zsm">💡 Shunday ${sp?"aytsangiz":"yozsangiz"} bo'lardi: <i>${esc(p.sample)}</i></div>`:"")}).join("")+
+        (bad.length&&tr&&tr.score<M?`<div class="zpf">Javob berilmagan punktlar sababli <b>Task Response</b> balingiz <b>${M} dan ${fmt(tr.score)} ga</b> tushdi.</div>`:"")+`</div>`})}
+    const E=(x.errors||[]);if(E.length)B.push({t:ti,h:`<ol>${E.slice(0,o.e).map(e=>`<li><span class="zw">${esc(cl(e.wrong,90))}</span> → <span class="zc">${esc(cl(e.correct,100))}</span>${e.explain?`<span class="zex">${esc(cl(e.explain,o.n))}</span>`:""}</li>`).join("")}</ol>${E.length>o.e?`<div class="zex" style="margin:-4px 0 6px 22px">… yana ${E.length-o.e} ta xato — saytdagi to'liq tahlilda</div>`:""}`});
+    B.push({t:ti,h:`<table><tr><th>Kategoriya</th><th style="text-align:center">Ball</th><th>Xatolar va yuqori ball uchun tavsiya</th></tr>`+(x.criteria||[]).map(c=>`<tr><td>${esc(c.name)}</td><td class="zs">${fmt(c.score)} / ${M}</td><td>${esc(cl(c.comment,o.c))}</td></tr>`).join("")+
+      `<tr class="zov"><td>OVERALL</td><td class="zs">${fmt(x.overall)} / ${M}</td><td>${lab} bo'yicha umumiy baho</td></tr></table>`});
+  });
+  if(sp&&(d.pron||[]).length){const P=d.pron,pc=d._pct||{};B.push({t:99,band:1,h:`<div class="ztb"><b>Talaffuz</b><span>${P.length} ta so'z — saytda yozib mashq qiling</span></div>`});
+    B.push({t:99,h:`<table class="zpt"><tr><th>So'z</th><th>To'g'ri</th><th>Siz aytdingiz</th><th>Maslahat</th><th style="text-align:center">Mashq</th></tr>`+P.slice(0,o.p).map(p=>`<tr><td>${esc(p.word)}</td><td>${esc(p.ipa||"")}</td><td>${esc(cl(p.heard||"",24))}</td><td>${esc(cl(p.tip||"",70))}</td><td class="zs">${pc[p.word]!=null?pc[p.word]+"%":"—"}</td></tr>`).join("")+`</table>`})}
+  if(d.repeats)B.push({t:100,h:`<div class="znt">🔁 Takroriy xatolar: <b>${d.repeats}</b> ta — oldingi ishlardagi xatolar yana uchradi.</div>`});
+  return B}
+const B4L=[{k:1,e:99,n:200,c:260,p:15},{k:.94,e:10,n:150,c:200,p:12},{k:.88,e:8,n:120,c:160,p:10},{k:.82,e:6,n:100,c:130,p:8},{k:.76,e:5,n:80,c:110,p:6},{k:.7,e:4,n:70,c:90,p:5}];
+function b4Paginate(d,o){const css=b4css(o.k),head=b4Head(d),B=b4Blocks(d,o);
+  const el=document.createElement("div");el.className="a4";el.innerHTML=css+`<div class="b4">${head}<div class="zbk">${B.map(b=>`<div class="zbi">${b.h}</div>`).join("")}${B.filter(b=>b.cont).map(b=>`<div class="zbi zbc">${b.cont}</div>`).join("")}</div></div>`;document.body.appendChild(el);
+  const top=el.getBoundingClientRect().top,bk=el.querySelector(".zbk"),hh=bk.getBoundingClientRect().top-top;const bis=[...el.querySelectorAll(".zbi:not(.zbc)")],cH=(el.querySelector(".zbc")||{getBoundingClientRect:()=>({height:0})}).getBoundingClientRect().height;
+  B.forEach((b,i)=>b.ht=bis[i].getBoundingClientRect().height);el.remove();
+  const cap=1123-34-8-hh;const pages=[[]];let used=0;
+  B.forEach((b,i)=>{const need=b.band&&B[i+1]&&B[i+1].t===b.t?b.ht+Math.min(B[i+1].ht,160):b.ht;
+    if(used+need>cap&&pages[pages.length-1].length){pages.push([]);used=0;const bb=B.find(x=>x.band&&x.t===b.t);if(!b.band&&bb&&bb.cont){pages[pages.length-1].push(bb.cont);used+=cH}}
+    pages[pages.length-1].push(b.h);used+=b.ht});
+  return pages.map(pg=>css+`<div class="b4">${head}${pg.map(h=>`<div class="zbi">${h}</div>`).join("")}</div>`)}
+async function a4Pages(box,d){
+  let pages=null;for(const o of B4L){pages=b4Paginate(d,o);if(pages.length<=2)break}
+  const out=[];for(let i=0;i<pages.length;i++)out.push(...await a4Render(pages[i],1,d,i+1,pages.length));return out;
+}
 async function a4Render(html,maxP,d,start,total){
   const W=794,H=1123,S=1.6;const holder=document.createElement("div");holder.className="a4";holder.innerHTML=html;document.body.appendChild(holder);
   try{const cv=await html2canvas(holder,{scale:S,backgroundColor:"#ffffff",width:W,windowWidth:W});
@@ -219,28 +239,6 @@ async function a4Render(html,maxP,d,start,total){
       g.fillStyle="#5b6b86";g.font=`${Math.round(12*S)}px sans-serif`;g.textAlign="center";g.fillText(`AOK English · ${d.student_name||""} · ${start+i}/${total}`,pw/2,ph-Math.round(14*S));
       out.push(await new Promise(r=>pg.toBlob(r,"image/png")))}
     return out}finally{holder.remove()}}
-function a4Height(html){const holder=document.createElement("div");holder.className="a4";holder.innerHTML=html;document.body.appendChild(holder);const h=holder.scrollHeight;holder.remove();return h}
-// Sahifa chegarasida qator kesilishi uchun 160px zaxira qoldiramiz
-const a4Fits=(html,maxP)=>a4Height(html)<=maxP*(1123-34)-(maxP>1?160:40);
-// Berilgan savollar sahifasi (matn + rasmlar) — feedbackdan oldin, ko'pi bilan 2 sahifa
-const QCSS=`<style>.a4c .qc{border:1px solid #d5ddeb;border-left:5px solid #1F3864;border-radius:8px;padding:7px 10px;margin:0 0 8px}.a4c .qh{font-weight:700;color:#1F3864;margin-bottom:3px}
-.a4c .qm{background:#f4f6fb;border-radius:6px;padding:5px 8px;white-space:pre-wrap;font-size:12.5px;margin:3px 0}.a4c .qi{display:flex;gap:6px;margin:4px 0}.a4c .qi img{flex:1;min-width:0;height:var(--ih,170px);object-fit:cover;border-radius:6px}
-.a4c ol{margin:3px 0 0 18px;padding:0}.a4c .qp{width:100%;border-collapse:collapse;font-size:12px}.a4c .qp td,.a4c .qp th{border:1px solid #d5ddeb;padding:3px 6px;text-align:left}</style>`;
-function a4Questions(d,ih,k){const its=d._items||[];if(!its.length)return "";
-  const card=it=>{if(it.kind==="writing"){if(it.wtype==="T1")return `<div class="qc"><div class="qh">Task 1 · Email</div><div>${esc(it.sender||"")}</div><div class="qm">${esc(it.email||"")}</div>${it.t11?`<div><b>Task 1.1</b> ${esc(it.t11)}</div>`:""}${it.t12?`<div><b>Task 1.2</b> ${esc(it.t12)}</div>`:""}</div>`;
-      return `<div class="qc"><div class="qh">Task 2 · Essay</div><div class="qm">${esc(it.essay||"")}</div></div>`}
-    const im=(it.images||[]).map(x=>`<img src="${esc(imgSrc(x))}" alt="">`).join("");
-    if(it.part==="3")return `<div class="qc"><div class="qh">Part 3</div><div><b>${esc((it.q||[])[0]||"")}</b></div><table class="qp"><tr><th>✅ FOR</th><th>❌ AGAINST</th></tr>${[0,1,2].map(i=>`<tr><td>${esc((it.for||[])[i]||"")}</td><td>${esc((it.against||[])[i]||"")}</td></tr>`).join("")}</table></div>`;
-    return `<div class="qc"><div class="qh">${esc(PNAME[it.part]||("Part "+it.part))}</div>${im?`<div class="qi">${im}</div>`:""}<ol>${(it.q||[]).map(q=>`<li>${esc(q)}</li>`).join("")}</ol></div>`};
-  return a4css(k)+QCSS.replace("170px",ih+"px")+`<div class="a4c">`+a4Head(d)+`<h2>📋 Berilgan savollar</h2>`+its.map(card).join("")+`</div>`}
-async function a4Pages(box,d){
-  let L=0,html=a4Feedback(d,0);while(L<A4L.length-1&&!a4Fits(html,2)){L++;html=a4Feedback(d,L)}
-  const n=a4Fits(html,1)?1:2;
-  let qh="",qn=0;if((d._items||[]).length){for(const [ih,k] of [[170,1],[130,.93],[100,.86],[80,.8]]){qh=a4Questions(d,ih,k);if(a4Fits(qh,1)){qn=1;break}}if(!qn)qn=2}
-  await Promise.all([...document.images].filter(i=>!i.complete).map(i=>new Promise(r=>{i.onload=i.onerror=r;setTimeout(r,4000)})));
-  const qp=qn?await a4Render(qh,2,d,1,qn+n):[];
-  return [...qp,...await a4Render(html,2,d,qp.length+1,qp.length+n)];
-}
 function tgCaption(d){
   const e=s=>esc(s).replace(/&quot;/g,'"');const L=[];
   if(d.kind==="speaking"){L.push(`🎤 <b>Speaking</b> · ${e(d.title||MODES[d.mode]||"")}`);L.push(`👤 ${e(d.student_name)}`);

@@ -31,6 +31,8 @@ TOPIC CHECK: compare every answer with the given email / essay question. on_topi
 For EACH task:
 - "transcript": the text EXACTLY as written (keep every mistake; \\n for new lines). Keep the student's own corrections VISIBLE: crossed-out text → ~~text~~ ; text cancelled with round brackets → (text) exactly as written. Never grade cancelled text.
 - "word_count" (without cancelled text).
+- "self_note": if the student crossed out or bracketed something, ONE short UZBEK sentence describing what he corrected and whether it was a good decision; otherwise "".
+- "points": list EVERY point the task asks for, in order. Task 1.1/1.2: each thing the email/instructions require (e.g. react to the news, give your feeling + reason, answer question 1, answer question 2, make a suggestion…). Task 2: each part of the essay question (view 1, view 2, own clear position, examples, conclusion…). For each point: "point" (short UZBEK label), "status": "ok" (fully answered) / "partial" / "miss", "penalty" (how many points of Task Response this cost: 0 for ok, 0.5–2 otherwise), "note" (very short UZBEK evidence — quote the student or say what is missing), "sample" (for partial/miss: ONE natural English sentence the student could have written; "" for ok). The Task Response score must agree with the penalties (≈ max − sum of penalties).
 - "errors": EVERY mistake in the final text, in order (NOT cancelled/crossed-out text): "wrong" (exact fragment), "correct", "explain" (very short, UZBEK Latin), "rule" (2–4 word English category tag, e.g. "articles a/an", "past simple irregular", "subject-verb agreement", "spelling", "capital letters", "word choice").
 - "criteria": 5 categories (below) with "score" ON THIS TASK'S SCALE and "comment" (UZBEK: what exactly lowers the score + what to do to reach the top band).
 - "overall".
@@ -48,6 +50,8 @@ For each part:
 - "part", "question" (the question(s) asked),
 - "transcript": exactly what the student said (keep mistakes, fillers like "eee", [unclear]); for several clips write "Q1: … \\nQ2: …". When the student corrects himself, keep both: the abandoned words as ~~words~~ followed by the correction (e.g. "I ~~go~~ went"). A self-correction is NOT an error.
 - "errors": grammar / vocabulary mistakes: "wrong", "correct", "explain" (very short UZBEK), "rule" (2–4 word English category tag, e.g. "articles a/an", "past simple irregular", "subject-verb agreement", "word choice").
+- "self_note": if the student corrected himself, ONE short UZBEK sentence about it; otherwise "".
+- "points": EVERY question of the part, in order (Part 1.1 and 1.2: each of the 3 questions; Part 2: each of the 3 questions on the card; Part 3: arguments FOR, arguments AGAINST, own opinion/conclusion). For each: "point" (short UZBEK label naming the question), "status": "ok" (answered fully) / "partial" / "miss", "penalty" (points of Task Response lost: 0 for ok, 0.5–2 otherwise), "note" (very short UZBEK evidence), "sample" (for partial/miss: ONE natural English sentence the student could have said; "" for ok). Task Response must agree with the penalties.
 - "criteria": 5 categories (below) with "score" ON THIS PART'S SCALE and UZBEK "comment" (what lowers the score + how to reach the top band).
 - "overall".
 - "ideal": a model answer that would get the TOP band of this part: same ideas as the student, natural spoken B2–C1 English, right length for the part.
@@ -74,12 +78,13 @@ const STR = {type:"STRING"}, NUM = {type:"NUMBER"};
 const ERR = {type:"ARRAY",items:{type:"OBJECT",properties:{wrong:STR,correct:STR,explain:STR,rule:STR},required:["wrong","correct","explain","rule"]}};
 const CRIT = {type:"ARRAY",items:{type:"OBJECT",properties:{name:STR,score:NUM,comment:STR},required:["name","score","comment"]}};
 const TIPS = {type:"ARRAY",items:STR};
+const PTS = {type:"ARRAY",items:{type:"OBJECT",properties:{point:STR,status:STR,penalty:NUM,note:STR,sample:STR},required:["point","status","penalty","note","sample"]}};
 const W_SCHEMA = {type:"OBJECT",properties:{student_name:STR,topic_uz:STR,tasks:{type:"ARRAY",items:{type:"OBJECT",properties:{
-  task:STR,on_topic:{type:"BOOLEAN"},topic_check:STR,transcript:STR,word_count:{type:"INTEGER"},errors:ERR,criteria:CRIT,overall:NUM,ideal:STR,max_tips:TIPS},
-  required:["task","on_topic","topic_check","transcript","word_count","errors","criteria","overall","ideal","max_tips"]}}},required:["student_name","topic_uz","tasks"]};
+  task:STR,on_topic:{type:"BOOLEAN"},topic_check:STR,transcript:STR,word_count:{type:"INTEGER"},self_note:STR,points:PTS,errors:ERR,criteria:CRIT,overall:NUM,ideal:STR,max_tips:TIPS},
+  required:["task","on_topic","topic_check","transcript","word_count","self_note","points","errors","criteria","overall","ideal","max_tips"]}}},required:["student_name","topic_uz","tasks"]};
 const S_SCHEMA = {type:"OBJECT",properties:{parts:{type:"ARRAY",items:{type:"OBJECT",properties:{
-  part:STR,question:STR,transcript:STR,unanswered:{type:"ARRAY",items:STR},errors:ERR,criteria:CRIT,overall:NUM,ideal:STR,max_tips:TIPS},
-  required:["part","question","transcript","unanswered","errors","criteria","overall","ideal","max_tips"]}},
+  part:STR,question:STR,transcript:STR,unanswered:{type:"ARRAY",items:STR},self_note:STR,points:PTS,errors:ERR,criteria:CRIT,overall:NUM,ideal:STR,max_tips:TIPS},
+  required:["part","question","transcript","unanswered","self_note","points","errors","criteria","overall","ideal","max_tips"]}},
   pron:{type:"ARRAY",items:{type:"OBJECT",properties:{word:STR,clip:{type:"INTEGER"},start:NUM,end:NUM,heard:STR,ipa:STR,tip:STR},required:["word","clip","start","end","ipa","tip"]}},
   summary_uz:STR},required:["parts","pron","summary_uz"]};
 const V_SCHEMA = {type:"OBJECT",properties:{items:{type:"ARRAY",items:{type:"OBJECT",properties:{id:STR,scores:{type:"ARRAY",items:NUM},revised:STR},required:["id","scores","revised"]}}},required:["items"]};
