@@ -3,14 +3,17 @@
 // Bindings: KV namespace → nomi "KV". Triggers → Cron: */5 * * * *. Bot ulash: brauzerda <worker manzili>/bot/setup ni oching.
 
 /* ================= BAHOLASH QOIDALARI (CEFR Multilevel) ================= */
-const BANDS = `SCORING (each category 0–5, steps of 0.5), aligned with CEFR descriptors used in the Uzbekistan Multilevel exam:
-5 = C1: fully appropriate, natural and precise; wide range; errors are rare and minor.
-4 = B2: clear and well organised; good range; some errors that never block meaning.
-3 = B1: generally clear; adequate but limited range; noticeable errors, meaning mostly clear.
-2 = A2: simple, short, repetitive; frequent errors; meaning sometimes unclear.
-1 = A1: isolated words/phrases; meaning often lost.   0 = nothing relevant / no answer.
-Be STRICT and consistent like a certified examiner — do not inflate. A score of 5 requires that the answer would genuinely receive the maximum in the real exam.
-OVERALL for a task/part = average of its category scores, rounded DOWN to the nearest 0.5.`;
+const W_BANDS = `OFFICIAL SCORING SCALES (Uzbekistan Multilevel, UZBMB). Each task has its OWN scale — use it for every category AND think of the overall in the same scale. The task score = average of its 5 categories rounded to the nearest 0.5; the skill total = SUM of the task scores (17 max; 11 if only Task 1):
+TASK 1.1 (0–5): 5 = above B1 (B2+); 4 = higher B1, fully on topic; 3 = lower B1, or only partially on topic; 2 = A2 (simple sentences, common errors that sometimes block meaning, noticeable spelling mistakes); 1 = below A2, mostly L1, memorised script or completely off topic; 0 = blank.
+TASK 1.2 and TASK 2 (0–6): 6 = above C1 (C2); 5 = C1 (range of complex grammar used accurately, register always right, wide vocabulary, varied linking); 4 = higher B2 (some complex grammar accurately, errors never block meaning, clear structure); 3 = lower B2 (same, but partly off topic / unclear stance / register not consistent / mechanical linking); 2 = B1 (good control of SIMPLE grammar, errors with complex structures, simple linking); 1 = A2; 0 = no meaningful language, L1, memorised script, completely off topic or blank.
+Steps of 0.5 are allowed. Be STRICT and consistent like a certified examiner — never inflate. The top band must be genuinely deserved.
+SELF-CORRECTIONS: in the real exam students cancel words by crossing them out or by putting them in round brackets ( ). Examiners IGNORE cancelled text: it is NOT an error, NOT counted in word_count and does NOT lower any score. Judge only the final (not cancelled) text.`;
+const S_BANDS = `OFFICIAL SCORING SCALES (Uzbekistan Multilevel, UZBMB). Each part has its OWN scale — use it for every category of that part:
+PART 1.1 (questions 1–3, 0–5): 5 = above A2; 4 = higher A2 and ALL 3 answers on topic; 3 = lower A2 or only 2 answers on topic; 2 = higher A1 (words/phrases, very basic vocabulary, pronunciation mostly unclear); 1 = lower A1 or only 1 answer on topic; 0 = no meaningful speech / memorised / off topic.
+PART 1.2 (questions 4–6, 0–5): 5 = above B1; 4 = higher B1 (simple grammar correct, errors with complex structures, only simple linking) and all 3 answers on topic; 3 = lower B1 or only 2 answers; 2 = higher A2 (systematic errors, answers are lists of points); 1 = lower A2 or only 1 answer; 0 = below A2.
+PART 2 (question 7, 0–5): 5 = above B2; 4 = higher B2 (some complex grammar accurately, errors never block meaning, clear pronunciation, range of linking) and all 3 questions answered; 3 = lower B2 or only 2 answered; 2 = higher B1; 1 = lower B1 or only 1 answered; 0 = below B1.
+PART 3 (question 8, 0–6): 6 = above C1; 5 = C1 (topic covered in detail, balanced for/against arguments, range of complex grammar, flexible vocabulary); 4 = higher B2 (both sides covered); 3 = lower B2 (only or mostly one side); 2 = higher B1 (mostly just repeats the given points, cannot give a coherent answer); 1 = lower B1 (only reads the points); 0 = below B1.
+Steps of 0.5 are allowed. Be STRICT and consistent like a certified examiner — never inflate. The top band must be genuinely deserved.`;
 
 const W_CRIT = `CATEGORIES (names exactly, this order):
 "Task Response" — answers EVERY point/question of the email or essay question; correct register (Task 1.1 informal to a friend; Task 1.2 formal/neutral to an official; Task 2 academic essay with a clear position); right length (Task 1.1 ≈50 words, Task 1.2 120–150, Task 2 ≈180). Under 80% of the length → max 2; under 50% → max 1.
@@ -26,15 +29,15 @@ Return only the tasks that are really written, ordered 1.1, 1.2, 2.
 "student_name": the name from the signatures (prefer the FULL name under Task 1.2), normal Latin spelling with capitals. If none, "Noma'lum".
 TOPIC CHECK: compare every answer with the given email / essay question. on_topic=false if it answers a DIFFERENT topic or ignores the questions completely (a weak answer on the right topic stays true). "topic_check" = one short Uzbek sentence.
 For EACH task:
-- "transcript": the text EXACTLY as written (keep every mistake; \\n for new lines; ignore crossed-out words).
-- "word_count".
-- "errors": EVERY mistake in order: "wrong" (exact fragment), "correct", "explain" (very short, UZBEK Latin), "rule" (2–4 word English category tag, e.g. "articles a/an", "past simple irregular", "subject-verb agreement", "spelling", "capital letters", "word choice").
-- "criteria": 5 categories (below) with "score" and "comment" (UZBEK: what exactly lowers the score + what to do to get 5).
+- "transcript": the text EXACTLY as written (keep every mistake; \\n for new lines). Keep the student's own corrections VISIBLE: crossed-out text → ~~text~~ ; text cancelled with round brackets → (text) exactly as written. Never grade cancelled text.
+- "word_count" (without cancelled text).
+- "errors": EVERY mistake in the final text, in order (NOT cancelled/crossed-out text): "wrong" (exact fragment), "correct", "explain" (very short, UZBEK Latin), "rule" (2–4 word English category tag, e.g. "articles a/an", "past simple irregular", "subject-verb agreement", "spelling", "capital letters", "word choice").
+- "criteria": 5 categories (below) with "score" ON THIS TASK'S SCALE and "comment" (UZBEK: what exactly lowers the score + what to do to reach the top band).
 - "overall".
-- "ideal": the SAME letter/essay rewritten so that it would receive 5/5 in EVERY category: keep the student's ideas and situation, answer every question of the email, use the right register and length, natural B2–C1 language (not over-complicated). Plain text with \\n.
-- "max_tips": 3–5 short UZBEK steps — concrete actions that take THIS student from the current score to 5/5.
+- "ideal": the SAME letter/essay rewritten so that it would receive the TOP band of its scale in EVERY category: keep the student's ideas and situation, answer every question of the email, use the right register and length, natural B2–C1 language (not over-complicated). Plain text with \\n.
+- "max_tips": 3–5 short UZBEK steps — concrete actions that take THIS student from the current score to the top band.
 ${W_CRIT}
-${BANDS}
+${W_BANDS}
 "topic_uz": 2–4 word Uzbek name of the topic. Answer ONLY with JSON.`;
 
 const S_CRIT = `CATEGORIES (names exactly, this order): "Fluency & Coherence" (speed, pauses, fillers, logical development, linking), "Lexical Resource" (range, topic words, collocations), "Grammatical Range & Accuracy", "Pronunciation" (individual sounds, word stress, intonation, intelligibility), "Task Response" (answers the question fully, uses the time: Part 1.1 ≈30 s each, Part 1.2 ≈30–45 s, Part 2 ≈2 min covering all 3 questions, Part 3 ≈2 min covering both sides + own opinion).`;
@@ -43,22 +46,23 @@ const SPEAKING_SYS = `You are a certified, strict CEFR Multilevel (Uzbekistan) S
 You receive several AUDIO clips, each labelled "Clip k — Part X — Question". Assess each PART separately (Part 1.1 has several clips/questions: assess them together as one part).
 For each part:
 - "part", "question" (the question(s) asked),
-- "transcript": exactly what the student said (keep mistakes, fillers like "eee", [unclear]); for several clips write "Q1: … \\nQ2: …".
+- "transcript": exactly what the student said (keep mistakes, fillers like "eee", [unclear]); for several clips write "Q1: … \\nQ2: …". When the student corrects himself, keep both: the abandoned words as ~~words~~ followed by the correction (e.g. "I ~~go~~ went"). A self-correction is NOT an error.
 - "errors": grammar / vocabulary mistakes: "wrong", "correct", "explain" (very short UZBEK), "rule" (2–4 word English category tag, e.g. "articles a/an", "past simple irregular", "subject-verb agreement", "word choice").
-- "criteria": 5 categories (below) with "score" and UZBEK "comment" (what lowers the score + how to get 5).
+- "criteria": 5 categories (below) with "score" ON THIS PART'S SCALE and UZBEK "comment" (what lowers the score + how to reach the top band).
 - "overall".
-- "ideal": a model answer that would get 5/5: same ideas as the student, natural spoken B2–C1 English, right length for the part.
-- "max_tips": 3–5 short UZBEK steps to reach 5/5.
+- "ideal": a model answer that would get the TOP band of this part: same ideas as the student, natural spoken B2–C1 English, right length for the part.
+- "max_tips": 3–5 short UZBEK steps to reach the top band.
 "pron": EVERY clearly mispronounced word (max 15): "word", "clip" (clip number, 1-based), "start" and "end" (seconds inside that clip, as precise as you can), "heard" (how the student said it, simple letters), "ipa" (correct British IPA), "tip" (very short UZBEK advice, e.g. "th — tilni tishlar orasiga qo'ying").
 UNANSWERED: if a clip has no speech (silence/noise only), is cut off before any real answer, or the student does not answer THAT question at all, put the question text into that part's "unanswered" array and write "[javob yo'q]" for it in the transcript. Never invent speech. Score only what was really said.
 "summary_uz": 2 short Uzbek sentences: main strength and main weakness.
 ${S_CRIT}
-${BANDS}
+${S_BANDS}
 Answer ONLY with JSON.`;
 
-const VERIFY_SYS = `You are a strict CEFR Multilevel examiner. You get MODEL answers that are supposed to score 5/5 in every category.
-Grade each one strictly with the same categories. If ANY category is below 5, rewrite the answer so that it truly deserves 5/5 (keep the ideas, task and length) and put it in "revised"; otherwise copy it unchanged into "revised".
-${BANDS}
+const VERIFY_SYS = `You are a strict CEFR Multilevel examiner. You get MODEL answers that are supposed to get the TOP band (shown as "max") in every category.
+Grade each one strictly with the same categories on its own scale. If ANY category is below its max, rewrite the answer so that it truly deserves the top band (keep the ideas, task and length) and put it in "revised"; otherwise copy it unchanged into "revised".
+${W_BANDS}
+${S_BANDS}
 Answer ONLY with JSON.`;
 
 const PRON_SYS = `You are a British English pronunciation coach. The student tries to say ONE target word. Listen carefully.
@@ -82,7 +86,17 @@ const V_SCHEMA = {type:"OBJECT",properties:{items:{type:"ARRAY",items:{type:"OBJ
 const P_SCHEMA = {type:"OBJECT",properties:{score:NUM,heard:STR,tip:STR},required:["score","heard","tip"]};
 
 /* ================= YORDAMCHI ================= */
-const half = x => Math.floor(Math.max(0, Math.min(5, +x || 0)) * 2) / 2;
+const half = (x, m = 5) => Math.floor(Math.max(0, Math.min(m, +x || 0)) * 2) / 2;
+// Rasmiy (UZBMB) maksimal ballar va 75 ballik shkalaga o'tkazish
+const WMAX = {"1.1": 5, "1.2": 6, "2": 6}, SMAX = {"1.1": 5, "1.2": 5, "2": 5, "3": 6};
+const W75 = {0:0,0.5:10,1:11,1.5:13,2:15,2.5:18,3:21,3.5:23,4:26,4.5:29,5:32,5.5:35,6:38,6.5:40,7:42,7.5:43,8:45,8.5:47,9:49,9.5:50,10:51,10.5:53,11:54,11.5:56,12:57,12.5:59,13:61,13.5:62,14:63,14.5:65,15:67,15.5:69,16:72,16.5:74,17:75}; // Writing — rasmiy jadval (17 ball)
+const S75 = {0:0,0.5:3,1:6,1.5:9,2:12,2.5:14,3:17,3.5:20,4:23,4.5:24,5:26,5.5:27,6:29,6.5:30,7:32,7.5:33,8:35,8.5:36,9:38,9.5:39,10:40,10.5:41,11:43,11.5:44,12:46,12.5:47,13:49,13.5:50,14:51,14.5:52,15:54,15.5:55,16:57,16.5:59,17:61,17.5:62,18:64,18.5:65,19:67,19.5:69,20:71,20.5:73,21:75}; // Speaking — 21 ball
+const cefr75 = x => x >= 65 ? "C1" : x >= 51 ? "B2" : x >= 38 ? "B1" : "B1 dan past";
+function skillTotal(r, items, MX, key){ // har bir qism balli yig'iladi (o'rtacha emas)
+  r.total = items.reduce((a, t) => a + (+t.overall || 0), 0); r.max = items.reduce((a, t) => a + (MX[t[key]] || 5), 0);
+  const full = Object.keys(MX).every(k => items.some(t => t[key] === k));
+  if (full) { const T = MX === WMAX ? W75 : S75; r.s75 = T[half(r.total, r.max)] ?? Math.round(r.total / r.max * 75); r.level = cefr75(r.s75); } else { delete r.s75; delete r.level; }
+}
 const clean = (x, n=4000) => String(x||"").slice(0,n);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 const norm = t => String(t||"").toLowerCase().replace(/[’']/g,"'").replace(/favou?rite/g,"favorite").replace(/colou?r/g,"color").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
@@ -90,14 +104,16 @@ const SPARTS = ["1.1","1.2","2","3"], WPARTS = ["T1","T2"];
 const keyText = it => it.kind==="writing" ? (it.wtype==="T1" ? it.email : it.essay) : (it.q||[]).join(" ");
 const shuffle = a => { a = a.slice(); for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
 
-function fixTask(t){
+function fixTask(t, kind){
   { const m = String(t.task || "").match(/1\s*[.,]\s*([12])|\b2\b/); t.task = m ? (m[1] ? "1." + m[1] : "2") : String(t.task || "").replace(/task/ig, "").trim(); } // "Task 1.1" → "1.1"
-  t.criteria = (t.criteria||[]).map(c => ({...c, score: half(c.score)}));
-  t.overall = half(t.criteria.reduce((a,c)=>a+c.score,0) / (t.criteria.length||1));
-  if (t.on_topic === false) {
+  const id = kind === "speaking" ? "part" : "task", M = t.max = (kind === "speaking" ? SMAX : WMAX)[t[id]] || 5;
+  t.criteria = (t.criteria||[]).map(c => ({...c, score: half(c.score, M)}));
+  t.overall = Math.min(M, Math.round(t.criteria.reduce((a,c)=>a+c.score,0) / (t.criteria.length||1) * 2) / 2); // kategoriyalar o'rtachasi, eng yaqin 0.5 ga (3.3 → 3.5)
+  if (t.on_topic === false) { // rasmiy mezon: mavzudan butunlay tashqari — Task 1.1 da 1 ball, Task 1.2 va 2 da 0 ball
+    const cap = kind !== "speaking" && t.task === "1.1" ? 1 : 0;
     const tr = t.criteria.find(c=>/task/i.test(c.name));
     if (tr) { tr.score = 0; tr.comment = "Mavzuga mos emas: " + (t.topic_check||"") + " Email/savoldagi har bir savolga javob bering."; }
-    t.overall = 0;
+    t.overall = Math.min(t.overall, cap);
   }
   return t;
 }
@@ -174,16 +190,16 @@ async function gemini(env, sys, parts, schema, temp=0.2, lite=false){
 }
 async function aiErr(env, m){ try { const o = await J(env, "aierr", null); if (!o || Date.now() - o.t > 120e3) await PUT(env, "aierr", {t: Date.now(), m: String(m).slice(0, 300), n: ((o && Date.now() - o.t < 864e5) ? o.n : 0) + 1}, {expirationTtl: 3 * 86400}); } catch (e) {} }
 
-// Ideal javobni tekshirish: 5/5 bo'lmasa tuzatiladi (2 martagacha)
+// Ideal javobni tekshirish: maksimal ball bo'lmasa tuzatiladi (2 martagacha)
 async function verifyIdeals(env, list, crit){ if (!env.VERIFY_IDEALS) return list; // limitni tejash: alohida tekshiruv o'chirilgan
   for (let round=0; round<2; round++){
     const todo = list.filter(x => !x.verified && x.text);
     if (!todo.length) break;
     const v = await gemini(env, VERIFY_SYS + "\n" + crit,
-      [{text: todo.map(x => `=== ID ${x.id} — ${x.label} ===\nTask/question: ${x.context}\nModel answer:\n${x.text}`).join("\n\n")}], V_SCHEMA, 0.1, true);
+      [{text: todo.map(x => `=== ID ${x.id} — ${x.label} (max ${x.max || 5}) ===\nTask/question: ${x.context}\nModel answer:\n${x.text}`).join("\n\n")}], V_SCHEMA, 0.1, true);
     for (const it of (v.items||[])) {
       const x = todo.find(y => y.id === it.id); if (!x) continue;
-      const ok = (it.scores||[]).length && it.scores.every(s => +s >= 5);
+      const ok = (it.scores||[]).length && it.scores.every(s => +s >= (x.max || 5));
       if (ok) { x.verified = true; x.scores = it.scores; }
       else if (it.revised) { x.text = it.revised; x.scores = it.scores; }
     }
@@ -1857,8 +1873,9 @@ async function nightPosted(env, id){ const job = await J(env, "gj:" + id, null);
   await PUT(env, "rnd", (await J(env, "rnd", [])).filter(x => x !== id)); }
 function capOf(r){ // zaxira matn (render bo'lmasa): har Task/Part bitta qatorda
   const L0 = [`${r.kind === "speaking" ? "🎤 Speaking" : "✍️ Writing"} · ${r.mode === "hw" ? "Uyga vazifa" : "Baza"}${r.title ? " — " + H(r.title) : ""}`, `👤 ${H(r.student_name || "")}`];
-  if (r.kind === "speaking") { L0.push(`📊 Umumiy: <b>${fmtN(r.overall)}</b> / 5`); (r.parts || []).forEach(p => L0.push(`• Part ${p.part} — <b>${fmtN(p.overall)}</b> / 5`)); }
-  else { L0.push(`📊 Umumiy: <b>${fmtN(r.total)}</b> / ${r.max}`); (r.tasks || []).forEach(t => L0.push(`• Task ${t.task} — ${t.missing ? "❌ yozilmagan (0)" : `<b>${fmtN(t.overall)}</b> / 5`}`)); }
+  const tt = r.total ?? r.overall, mx = r.max || 5; L0.push(`📊 Jami: <b>${fmtN(tt)}</b> / ${mx}${r.s75 != null ? ` · <b>${r.s75}</b> / 75 (${r.level || ""})` : ""}`);
+  if (r.kind === "speaking") (r.parts || []).forEach(p => L0.push(`• Part ${p.part} — <b>${fmtN(p.overall)}</b> / ${p.max || 5}`));
+  else (r.tasks || []).forEach(t => L0.push(`• Task ${t.task} — ${t.missing ? "❌ yozilmagan (0)" : `<b>${fmtN(t.overall)}</b> / ${t.max || 5}`}`));
   if (r.late) L0.push("⏰ Muddatdan kech topshirildi"); L0.push("<i>To'liq feedback — saytda «Natijalarim» bo'limida.</i>"); return L0.join("\n"); }
 async function nightFallback(env){ // 08:00 gacha render bo'lmagan natijalar — matn ko'rinishida
   if (L(Date.now()).getUTCHours() < 9 || env.__kvfull) return; const q = await J(env, "rnd", []); if (!q.length) return; const nowF = Date.now();
@@ -1923,7 +1940,8 @@ async function pronMissed(env, now, quiet){
 }
 
 /* ---------------- Profil (natijalar tarixi) ---------------- */
-function critAvg(list){ const m = {}; for (const t of list) for (const c of (t.criteria || [])) (m[c.name] = m[c.name] || []).push(+c.score || 0); const o = {}; for (const k in m) o[k] = r1(avg(m[k])); return o; }
+function critAvg(list){ const m = {}; for (const t of list) for (const c of (t.criteria || [])) (m[c.name] = m[c.name] || []).push((+c.score || 0) * 5 / (t.max || 5)); // har xil shkala — 5 ga keltiriladi
+  const o = {}; for (const k in m) o[k] = r1(avg(m[k])); return o; }
 function ruleCounts(prof){ const c = {}; for (const e of (prof.h || [])) for (const r of (e.rules || [])) c[r] = (c[r] || 0) + 1; return c; }
 function markRepeats(errLists, counts){
   let n = 0; for (const errs of errLists) for (const e of (errs || [])) { const r = String(e.rule || "").toLowerCase().trim(); if (r && counts[r]) { e.repeat = counts[r] + 1; n++; } } return n;
@@ -2265,27 +2283,28 @@ const WORKER = {
         if (b.text) parts.push({text: "Typed answer:\n" + clean(b.text, 6000)});
         const r = await gemini(env, WRITING_SYS + tagLine(), parts, W_SCHEMA);
         if (!r.tasks || !r.tasks.length) return out({error: "Rasmda javob topilmadi. Yorug' joyda, tekis qilib qayta rasmga oling."}, 422);
-        r.tasks.forEach(fixTask);
+        r.tasks.forEach(t => fixTask(t, "writing"));
         { const t1 = items.filter(it => it.wtype === "T1"); // faqat bitta Task berilgan bo'lsa — AI boshqa raqam qo'ysa ham o'shanga yozamiz
           if (t1.length && t1.every(it => !it.t11 && it.t12)) r.tasks.forEach(t => { if (t.task === "1.1") t.task = "1.2"; });
           else if (t1.length && t1.every(it => it.t11 && !it.t12)) r.tasks.forEach(t => { if (t.task === "1.2") t.task = "1.1"; }); }
+        r.tasks.forEach(t => fixTask(t, "writing")); // Task raqami almashgan bo'lsa — shkalasi (5/6) qayta qo'yiladi
         { const seen = {}; r.tasks = r.tasks.filter(t => { if (seen[t.task]) { if (t.overall > seen[t.task].overall) Object.assign(seen[t.task], t); return false; } seen[t.task] = t; return true; }); } // bir Task ikki marta kelsa — bittasi
         const expected = items.flatMap(it => it.wtype === "T1" ? (it.t11 || it.t12 ? [it.t11 && "1.1", it.t12 && "1.2"].filter(Boolean) : ["1.1", "1.2"]) : ["2"]); // faqat berilgan Task'lar (masalan, faqat 1.2 — rasmiy xat)
         for (const t of [...new Set(expected)]) if (!r.tasks.some(x => x.task === t))
-          r.tasks.push({task: t, missing: true, on_topic: true, topic_check: "", transcript: "", word_count: 0, errors: [], overall: 0, ideal: "", max_tips: ["Bu Task'ni ham yozing — yozilmagan Task 0 ball oladi."],
+          r.tasks.push({task: t, max: WMAX[t] || 5, missing: true, on_topic: true, topic_check: "", transcript: "", word_count: 0, errors: [], overall: 0, ideal: "", max_tips: ["Bu Task'ni ham yozing — yozilmagan Task 0 ball oladi."],
             criteria: ["Task Response", "Coherence & Cohesion", "Lexical Resource", "Grammatical Range & Accuracy", "Imlo xato"].map(n => ({name: n, score: 0, comment: "Javob berilmagan."}))});
         r.tasks.sort((a, b) => ["1.1", "1.2", "2"].indexOf(a.task) - ["1.1", "1.2", "2"].indexOf(b.task));
-        const v = await verifyIdeals(env, r.tasks.map((t, i) => ({id: String(i), label: "Task " + t.task, context: ctx, text: t.missing ? "" : t.ideal})), W_CRIT);
+        const v = await verifyIdeals(env, r.tasks.map((t, i) => ({id: String(i), label: "Task " + t.task, max: t.max, context: ctx, text: t.missing ? "" : t.ideal})), W_CRIT);
         v.forEach((x, i) => { r.tasks[i].ideal = x.text; r.tasks[i].ideal_verified = !!x.verified; });
-        r.total = r.tasks.reduce((a, t) => a + t.overall, 0); r.max = r.tasks.length * 5;
+        skillTotal(r, r.tasks, WMAX, "task");
         if (stu) { r.student_name = stu.name; r.repeats = markRepeats(r.tasks.map(t => t.errors), ruleCounts(prof)); }
         r.kind = "writing"; r.mode = clean(b.mode, 10); r.title = clean(b.title, 120); r.at = +b.__night || Date.now(); r.away = away;
         const hi = await hwInfo(); if (hi) r.late = hi.late;
         const prevW = (prof.h || []).filter(e => e.k === "writing" && !e.q && e.at < r.at).slice(-1)[0]; if (prevW) r.prev = {tot: prevW.tot, max: prevW.max, at: prevW.at};
         const sc = {}; r.tasks.forEach(t => sc["t" + t.task.replace(".", "")] = t.overall);
         r.key = `r:writing:${r.at}`;
-        await env.KV.put(r.key, JSON.stringify(r), {metadata: {name: r.student_name, sid: stu ? stu.id : null, gid: stu ? stu.gid : null, grp: await gName(), mode: r.mode, title: r.title, total: r.total, max: r.max, off: r.tasks.some(t => t.on_topic === false), miss: r.tasks.some(t => t.missing), late: !!r.late, away, at: r.at, ...sc}});
-        if (stu) await saveProfile(env, stu, {at: r.at, k: "writing", m: r.mode, t: r.title, tot: r.total, max: r.max, tasks: r.tasks.filter(t => !t.missing).map(t => t.task).join(","), cr: critAvg(r.tasks.filter(t => !t.missing)), rules: [...new Set(r.tasks.flatMap(t => (t.errors || []).map(e => String(e.rule || "").toLowerCase().trim()).filter(Boolean)))].slice(0, 20), ...(hi ? {hw: hi.at, late: hi.late} : {})});
+        await env.KV.put(r.key, JSON.stringify(r), {metadata: {name: r.student_name, sid: stu ? stu.id : null, gid: stu ? stu.gid : null, grp: await gName(), mode: r.mode, title: r.title, total: r.total, max: r.max, s75: r.s75, off: r.tasks.some(t => t.on_topic === false), miss: r.tasks.some(t => t.missing), late: !!r.late, away, at: r.at, ...sc}});
+        if (stu) await saveProfile(env, stu, {at: r.at, k: "writing", m: r.mode, t: r.title, tot: r.total, max: r.max, s75: r.s75, tasks: r.tasks.filter(t => !t.missing).map(t => t.task).join(","), cr: critAvg(r.tasks.filter(t => !t.missing)), rules: [...new Set(r.tasks.flatMap(t => (t.errors || []).map(e => String(e.rule || "").toLowerCase().trim()).filter(Boolean)))].slice(0, 20), ...(hi ? {hw: hi.at, late: hi.late} : {})});
         r.saved = true; r.can_send = !!(stu && stu.thread);
         if (stu) await addLog(env, stu.id, [{t: "graded", kind: "writing", mode: r.mode, title: r.title, score: r.total, max: r.max}]);
         await idemDone(env, idem, r.key); IDK = null;
@@ -2305,32 +2324,34 @@ const WORKER = {
         const nq = {}; clips.forEach(c => nq[c.part] = (nq[c.part] || 0) + 1);
         const emptyQ = {}; clips.forEach(c => { if (c.empty) (emptyQ[c.part] = emptyQ[c.part] || []).push(c.question); });
         for (const pt of Object.keys(nq)) if (!r.parts.some(x => x.part === pt))
-          r.parts.push({part: pt, question: clips.filter(c => c.part === pt).map(c => c.question).join(" / "), transcript: "[javob yo'q]", unanswered: clips.filter(c => c.part === pt).map(c => c.question), errors: [], criteria: ["Fluency & Coherence", "Lexical Resource", "Grammatical Range & Accuracy", "Pronunciation", "Task Response"].map(n => ({name: n, score: 0, comment: "Javob berilmagan."})), overall: 0, ideal: "", max_tips: ["Har bir savolga javob bering — jim qolgan savol 0 ball oladi."]});
+          r.parts.push({part: pt, question: clips.filter(c => c.part === pt).map(c => c.question).join(" / "), transcript: "[javob yo'q]", unanswered: clips.filter(c => c.part === pt).map(c => c.question), max: SMAX[pt] || 5, errors: [], criteria: ["Fluency & Coherence", "Lexical Resource", "Grammatical Range & Accuracy", "Pronunciation", "Task Response"].map(n => ({name: n, score: 0, comment: "Javob berilmagan."})), overall: 0, ideal: "", max_tips: ["Har bir savolga javob bering — jim qolgan savol 0 ball oladi."]});
         r.parts.sort((a, b) => SPARTS.indexOf(a.part) - SPARTS.indexOf(b.part));
         for (const p of r.parts) {
-          fixTask(p);
+          fixTask(p, "speaking"); const M = p.max;
           const un = [...new Set([...(p.unanswered || []), ...(emptyQ[p.part] || [])])]; p.unanswered = un;
-          const tot = nq[p.part] || 1, frac = Math.max(0, 1 - un.length / tot);
+          const tot = Math.max(nq[p.part] || 1, p.part === "2" ? 3 : 1), ans = Math.max(0, tot - un.length);
           if (un.length) {
             const tr = p.criteria.find(c => /task/i.test(c.name));
-            if (frac <= 0) { p.criteria.forEach(c => { c.score = 0; c.comment = "Javob berilmagan. " + c.comment; }); p.overall = 0; }
-            else { if (tr) { tr.score = Math.min(tr.score, half(5 * frac)); tr.comment = `${un.length} ta savolga javob bermadingiz — har bir savolga javob bering. ` + tr.comment; }
-                   p.overall = half(p.criteria.reduce((a, c) => a + c.score, 0) / p.criteria.length * frac); }
+            // rasmiy mezon: 3 ta savoldan 2 tasiga javob — ko'pi bilan 3 ball, 1 tasiga — 1 ball; Part 3 da javob yo'q — 0
+            const cap = ans <= 0 ? 0 : tot >= 3 ? (ans >= 3 ? M : ans === 2 ? 3 : 1) : half(M * ans / tot, M);
+            if (cap <= 0) { p.criteria.forEach(c => { c.score = 0; c.comment = "Javob berilmagan. " + c.comment; }); p.overall = 0; }
+            else { if (tr) { tr.score = Math.min(tr.score, cap); tr.comment = `${un.length} ta savolga javob bermadingiz — har bir savolga javob bering. ` + tr.comment; }
+                   p.overall = Math.min(p.overall, cap); }
           }
         }
-        const v = await verifyIdeals(env, (r.parts || []).map((p, i) => ({id: String(i), label: "Part " + p.part, context: p.question, text: p.overall > 0 ? p.ideal : ""})), S_CRIT.replace(/"Pronunciation"[^,]*,/, ""));
+        const v = await verifyIdeals(env, (r.parts || []).map((p, i) => ({id: String(i), label: "Part " + p.part, max: p.max, context: p.question, text: p.overall > 0 ? p.ideal : ""})), S_CRIT.replace(/"Pronunciation"[^,]*,/, ""));
         v.forEach((x, i) => { r.parts[i].ideal = x.text; r.parts[i].ideal_verified = !!x.verified; });
-        r.overall = half((r.parts || []).reduce((a, p) => a + p.overall, 0) / ((r.parts || []).length || 1));
+        skillTotal(r, r.parts, SMAX, "part"); r.overall = r.total; // overall = qismlar yig'indisi
         r.kind = "speaking"; r.student_name = stu ? stu.name : (clean(b.name, 80) || "Noma'lum"); r.mode = clean(b.mode, 10); r.title = clean(b.title, 120); r.at = +b.__night || Date.now(); r.away = away;
         if (stu) r.repeats = markRepeats(r.parts.map(p => p.errors), ruleCounts(prof));
         const hi = await hwInfo(); if (hi) r.late = hi.late;
         const prevS = (prof.h || []).filter(e => e.k === "speaking" && !BAD_SP(e) && !e.q && e.at < r.at).slice(-1)[0]; if (prevS) r.prev = {tot: prevS.tot, max: prevS.max, at: prevS.at};
         r.audio_key = `aud:${r.at}`; r.audio_until = r.at + 86400000; r.key = `r:speaking:${r.at}`;
         await env.KV.put(r.audio_key, JSON.stringify(clips.map(c => ({mime: c.mime, audio: c.audio}))), {expirationTtl: 86400});
-        await env.KV.put(r.key, JSON.stringify(r), {metadata: {name: r.student_name, sid: stu ? stu.id : null, gid: stu ? stu.gid : null, grp: await gName(), mode: r.mode, title: r.title, total: r.overall, max: 5, parts: (r.parts || []).map(p => p.part).join(","), miss: (r.parts || []).some(p => (p.unanswered || []).length), late: !!r.late, away, at: r.at}});
-        if (stu) await saveProfile(env, stu, {at: r.at, k: "speaking", m: r.mode, t: r.title, tot: r.overall, max: 5, parts: (r.parts || []).map(p => p.part).join(","), cr: critAvg(r.parts), rules: [...new Set(r.parts.flatMap(p => (p.errors || []).map(e => String(e.rule || "").toLowerCase().trim()).filter(Boolean)))].slice(0, 20), ...(hi ? {hw: hi.at, late: hi.late} : {})});
+        await env.KV.put(r.key, JSON.stringify(r), {metadata: {name: r.student_name, sid: stu ? stu.id : null, gid: stu ? stu.gid : null, grp: await gName(), mode: r.mode, title: r.title, total: r.total, max: r.max, s75: r.s75, ...Object.fromEntries((r.parts || []).map(p => ["p" + p.part.replace(".", ""), p.overall])), parts: (r.parts || []).map(p => p.part).join(","), miss: (r.parts || []).some(p => (p.unanswered || []).length), late: !!r.late, away, at: r.at}});
+        if (stu) await saveProfile(env, stu, {at: r.at, k: "speaking", m: r.mode, t: r.title, tot: r.total, max: r.max, s75: r.s75, parts: (r.parts || []).map(p => p.part).join(","), cr: critAvg(r.parts), rules: [...new Set(r.parts.flatMap(p => (p.errors || []).map(e => String(e.rule || "").toLowerCase().trim()).filter(Boolean)))].slice(0, 20), ...(hi ? {hw: hi.at, late: hi.late} : {})});
         r.saved = true; r.can_send = !!(stu && stu.thread); await idemDone(env, idem, r.key); IDK = null;
-        if (stu) { await addLog(env, stu.id, [{t: "graded", kind: "speaking", mode: r.mode, title: r.title, score: r.overall, max: 5, pron: (r.pron || []).length}]);
+        if (stu) { await addLog(env, stu.id, [{t: "graded", kind: "speaking", mode: r.mode, title: r.title, score: r.total, max: r.max, pron: (r.pron || []).length}]);
           if (stu.thread && r.mode === "exam" && (r.pron || []).length) await PUT(env, "pq:" + r.at, {sid: stu.id, gid: stu.gid, words: r.pron.map(p => p.word)}, {expirationTtl: 2 * 86400}); }
         return out(r);
       }

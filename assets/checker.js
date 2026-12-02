@@ -5,6 +5,12 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const LSP=window.AOK_LS||"";const ls={get:k=>{try{return localStorage.getItem(LSP+k)||""}catch(e){return""}},set:(k,v)=>{try{localStorage.setItem(LSP+k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(LSP+k)}catch(e){}}};
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt=x=>(Math.round((+x||0)*2)/2).toString();
+// Rasmiy ballar: Writing 1.1=5, 1.2=6, 2=6 (jami 17); Speaking 1.1/1.2/2=5, 3=6 (jami 21). Eski natijalarda max yo'q — 5.
+const totOf=d=>d.kind==="speaking"?(d.total!=null?d.total:d.overall):d.total,mxOf=d=>d.kind==="speaking"?(d.max||5):(d.max||5);
+const s75Of=d=>d.s75!=null?` · <b>${d.s75}</b> / 75${d.level?" ("+d.level+")":""}`:"";
+const cefrOf=x=>x>=65?"C1":x>=51?"B2":x>=38?"B1":"B1 dan past";
+const brk=r=>{const W=[["t11","1.1"],["t12","1.2"],["t2","2"]],S=[["p11","1.1"],["p12","1.2"],["p2","2"],["p3","3"]];const sp=r.parts!=null||r.p11!=null||r.p3!=null,a=(sp?S:W).filter(([k])=>r[k]!=null);return a.length?`<small style="display:block;opacity:.75">${a.map(([k,n])=>(sp?"P":"T")+n+": "+fmt(r[k])).join(" · ")}</small>`:""};
+const txh=t=>esc(t).replace(/~~([\s\S]+?)~~/g,'<s class="xo">$1</s>'); // o'quvchi o'zi chizib tashlagan joylar
 const initials=n=>(n||"?").trim().split(/\s+/).map(w=>w[0]).join("").slice(0,2).toUpperCase();
 const p2=n=>String(n).padStart(2,"0");
 const dt=t=>{const d=new Date(t);return isNaN(d)?"":`${p2(d.getDate())}.${p2(d.getMonth()+1)} ${p2(d.getHours())}:${p2(d.getMinutes())}`};
@@ -90,34 +96,34 @@ function itemHTML(it){
 const p3table=it=>`<table class="p3t"><tr><th>✅ FOR</th><th>❌ AGAINST</th></tr>${[0,1,2].map(i=>`<tr><td>${esc((it.for||[])[i]||"")}</td><td>${esc((it.against||[])[i]||"")}</td></tr>`).join("")}</table>`;
 
 /* ================= HISOBOT (feedback) ================= */
-const crTable=(t,label)=>`<table class="rep-tb"><tr><th>Kategoriya</th><th>Ball</th><th>Xatolar va 5 ball olish uchun tavsiya</th></tr>`+
-  (t.criteria||[]).map(c=>`<tr><td>${esc(c.name)}</td><td>${fmt(c.score)} / 5</td><td>${esc(c.comment)}</td></tr>`).join("")+
-  `<tr class="ov"><td>OVERALL</td><td>${fmt(t.overall)} / 5</td><td>${esc(label)} bo'yicha umumiy baho</td></tr></table>`;
+const crTable=(t,label)=>`<table class="rep-tb"><tr><th>Kategoriya</th><th>Ball</th><th>Xatolar va maksimal ball olish uchun tavsiya</th></tr>`+
+  (t.criteria||[]).map(c=>`<tr><td>${esc(c.name)}</td><td>${fmt(c.score)} / ${t.max||5}</td><td>${esc(c.comment)}</td></tr>`).join("")+
+  `<tr class="ov"><td>BALL</td><td>${fmt(t.overall)} / ${t.max||5}</td><td>${esc(label)} bo'yicha rasmiy shkalada baho</td></tr></table>`;
 const errList=e=>(!e||!e.length)?`<p>✅ Xato topilmadi.</p>`:`<ol class="rep-err">`+e.map(x=>`<li><span class="w">${esc(x.wrong)}</span> → <span class="c">${esc(x.correct)}</span><span class="x">${esc(x.explain)}</span>${x.repeat?`<span class="rp">🔁 Qayta qilyapsiz — bu xato ${x.repeat}-marta (${esc(x.rule||"")})</span>`:""}</li>`).join("")+`</ol>`;
-const idealBlock=t=>t.ideal?`<div class="rep-l">⭐ Ideal javob (5/5) ${t.ideal_verified?'<span class="vbadge">✓ qayta tekshirildi</span>':''}</div><div class="rep-better">${esc(t.ideal)}</div>
-  ${(t.max_tips||[]).length?`<div class="rep-l">🎯 5 ball olish uchun nima qilish kerak</div><ol class="rep-tips">${t.max_tips.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:""}`:"";
+const idealBlock=t=>t.ideal?`<div class="rep-l">⭐ Ideal javob (maksimal ball) ${t.ideal_verified?'<span class="vbadge">✓ qayta tekshirildi</span>':''}</div><div class="rep-better">${esc(t.ideal)}</div>
+  ${(t.max_tips||[]).length?`<div class="rep-l">🎯 Maksimal ball olish uchun nima qilish kerak</div><ol class="rep-tips">${t.max_tips.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:""}`:"";
 const TASKS={"1.1":"Do'stga norasmiy xat · ~50 so'z","1.2":"Rasmiy xat · 120–150 so'z","2":"Essay · ~180 so'z"};
-const cmpLine=d=>{if(!d.prev)return"";const cur=d.kind==="speaking"?d.overall:d.total,max=d.kind==="speaking"?5:d.max;const a=cur/max,b=d.prev.tot/(d.prev.max||max);
+const cmpLine=d=>{if(!d.prev)return"";const cur=totOf(d),max=mxOf(d);const a=cur/max,b=d.prev.tot/(d.prev.max||max);
   const ar=a-b>.02?"↑ o'sdi":b-a>.02?"↓ tushdi":"→ o'zgarmadi";return `<div class="rep-cmp ${a-b>.02?"up":b-a>.02?"dn":""}">📈 Oldingi natija (${dt(d.prev.at)}): <b>${fmt(d.prev.tot)} / ${d.prev.max||max}</b> → hozir <b>${fmt(cur)} / ${max}</b> · ${ar}</div>`};
 const banners=d=>(d.late?`<div class="rep-off">⏰ <b>Muddatdan kech topshirildi.</b></div>`:"")+((d.repeats||0)?`<div class="rep-rep">🔁 <b>${d.repeats} ta xatoni avval ham qilgansiz</b> — ular quyida belgilangan. Shularga alohida e'tibor bering!</div>`:"");
 function reportHTML(d){
   const name=d.student_name||"O'quvchi";const mode=(MODES[d.mode]||"")+(d.title?" · "+d.title:"");
   if(d.kind==="speaking"){
     let h=`<div class="rep" id="rep"><div class="rep-h"><div class="rep-badge">${esc(initials(name))}</div><div><h2>${esc(name)}</h2>
-     <div class="sub">Speaking · ${esc(mode)} · ${(d.parts||[]).map(p=>`Part ${esc(p.part)}: <b>${fmt(p.overall)}</b>`).join(" · ")} · Overall: <b>${fmt(d.overall)} / 5</b></div></div></div>
+     <div class="sub">Speaking · ${esc(mode)} · ${(d.parts||[]).map(p=>`Part ${esc(p.part)}: <b>${fmt(p.overall)}</b>/${p.max||5}`).join(" · ")} · Jami: <b>${fmt(totOf(d))} / ${mxOf(d)}</b>${s75Of(d)}</div></div></div>
      ${cmpLine(d)}${banners(d)}${d.summary_uz?`<div class="rep-sum">${esc(d.summary_uz)}</div>`:""}`;
     (d.parts||[]).forEach(p=>{h+=`<div class="rep-blk"><div class="rep-t"><b>Part ${esc(p.part)}</b><span>${esc(p.question||"")}</span></div>
       ${(p.unanswered||[]).length?`<div class="rep-off">❌ <b>Javob bermadingiz${p.overall===0?" — 0 ball":""}:</b> ${p.unanswered.map(esc).join(" · ")}</div>`:""}
-      <div class="rep-l">Aytgan gaplari (o'zgarishsiz)</div><div class="rep-txt">${esc(p.transcript)}</div>
+      <div class="rep-l">Aytgan gaplari (o'zgarishsiz)</div><div class="rep-txt">${txh(p.transcript)}</div>
       <div class="rep-l">Xatolar va to'g'ri varianti</div>${errList(p.errors)}${crTable(p,"Part "+p.part)}${idealBlock(p)}</div>`});
     return h+`</div>`;
   }
   const tasks=d.tasks||[];
   let h=`<div class="rep" id="rep"><div class="rep-h"><div class="rep-badge">${esc(initials(name))}</div><div><h2>${esc(name)}</h2>
-   <div class="sub">Writing · ${esc(d.topic_uz||"")} · ${esc(mode)} · ${tasks.map(t=>`Task ${esc(t.task)}: <b>${fmt(t.overall)}</b>`).join(" · ")} · Jami: <b>${fmt(d.total)} / ${tasks.length*5}</b></div></div></div>${cmpLine(d)}${banners(d)}`;
+   <div class="sub">Writing · ${esc(d.topic_uz||"")} · ${esc(mode)} · ${tasks.map(t=>`Task ${esc(t.task)}: <b>${fmt(t.overall)}</b>/${t.max||5}`).join(" · ")} · Jami: <b>${fmt(d.total)} / ${mxOf(d)}</b>${s75Of(d)}</div></div></div>${cmpLine(d)}${banners(d)}`;
   tasks.forEach(t=>{h+=`<div class="rep-blk"><div class="rep-t"><b>Task ${esc(t.task)}</b><span>${esc(TASKS[t.task]||"")}</span><em>${esc(t.word_count)} so'z</em></div>
-    ${t.missing?`<div class="rep-off">❌ <b>Javob bermadingiz — Task ${esc(t.task)} yozilmagan, 0 ball.</b></div>`:""}${t.on_topic===false?`<div class="rep-off">⚠️ <b>Mavzuga mos emas — 0 ball.</b> ${esc(t.topic_check||"")}</div>`:""}
-    <div class="rep-l">Yozgan matni (o'zgarishsiz)</div><div class="rep-txt">${esc(t.transcript)}</div>
+    ${t.missing?`<div class="rep-off">❌ <b>Javob bermadingiz — Task ${esc(t.task)} yozilmagan, 0 ball.</b></div>`:""}${t.on_topic===false?`<div class="rep-off">⚠️ <b>Mavzuga mos emas — ${fmt(t.overall)} ball.</b> ${esc(t.topic_check||"")}</div>`:""}
+    <div class="rep-l">Yozgan matni (o'zgarishsiz · <s class="xo">chizilgan</s> va ( ) dagi so'zlar baholanmaydi)</div><div class="rep-txt">${txh(t.transcript)}</div>
     <div class="rep-l">Xatolar va to'g'ri varianti</div>${errList(t.errors)}${crTable(t,"Task "+t.task)}${idealBlock(t)}</div>`});
   return h+`</div>`;
 }
@@ -158,45 +164,50 @@ function wirePron(box,d,clips){
         rec.start();rb.classList.add("on");setTimeout(()=>{if(rec.state==="recording")rec.stop()},3000)}catch(e){alert("Mikrofonga ruxsat bering")}};
   });
 }
-/* ---- A4 sahifalar: ixcham feedback — 2 sahifa (+ Speaking'da talaffuz uchun 1 sahifa) ---- */
+/* ---- A4 sahifalar: ixcham feedback — ko'pi bilan 2 sahifa (javob matni o'zgarishsiz + ballar + xatolar + talaffuz) ---- */
 const A4CSS=`<style>.a4c{font:14px/1.42 system-ui,Segoe UI,Arial,sans-serif;color:#13213c}.a4c h1{font-size:21px;margin:0 0 2px;color:#1F3864}.a4c .sub{color:#5b6b86;font-size:12.5px;margin-bottom:10px}
 .a4c .big{float:right;text-align:center;background:#1F3864;color:#fff;border-radius:12px;padding:8px 14px;font-weight:700;font-size:22px;line-height:1.1}.a4c .big small{display:block;font-size:11px;font-weight:500;opacity:.85}
 .a4c table{border-collapse:collapse;width:100%;margin:6px 0 10px;font-size:12.5px}.a4c th{background:#1F3864;color:#fff;padding:5px 6px;text-align:center}.a4c td{border:1px solid #d5ddeb;padding:4px 6px;text-align:center}.a4c td:first-child{text-align:left;font-weight:600}
-.a4c .blk{border:1px solid #d5ddeb;border-left:5px solid #215E3C;border-radius:8px;padding:8px 11px;margin:0 0 9px;break-inside:avoid}.a4c .bh{font-weight:700;color:#215E3C;margin-bottom:3px}.a4c .bh b{float:right;color:#1F3864}
+.a4c .blk{border:1px solid #d5ddeb;border-left:5px solid #215E3C;border-radius:8px;padding:8px 11px;margin:0 0 9px}.a4c .bh{font-weight:700;color:#215E3C;margin-bottom:3px}.a4c .bh b{float:right;color:#1F3864}
 .a4c .q{color:#5b6b86;font-size:12px;margin-bottom:4px}.a4c .er{margin:2px 0}.a4c .w{color:#b3261e;text-decoration:line-through}.a4c .c{color:#1b7a3a;font-weight:600}.a4c .r{color:#5b6b86;font-size:12px}
+.a4c .ans{background:#fbfcfe;border:1px dashed #c9d3e3;border-radius:6px;padding:5px 8px;margin:4px 0 5px;white-space:pre-wrap;font-size:13px}.a4c .ans s{color:#8a94a6}.a4c .al{font-size:11.5px;color:#5b6b86;font-weight:600}
 .a4c .tip{background:#eef6f0;border-radius:6px;padding:4px 8px;margin-top:4px}.a4c .ide{background:#f4f6fb;border-radius:6px;padding:5px 8px;margin-top:4px;font-size:12.5px;white-space:pre-wrap}
-.a4c .sum{background:#fff7e0;border-radius:8px;padding:7px 10px;margin-bottom:9px}.a4c .pt td{text-align:left}.a4c .pt td:last-child{text-align:center;font-weight:700}</style>`;
+.a4c .sum{background:#fff7e0;border-radius:8px;padding:7px 10px;margin-bottom:9px}.a4c .pt td{text-align:left}.a4c .pt td:last-child{text-align:center;font-weight:700}.a4c h2{font-size:16px;margin:6px 0 2px;color:#1F3864}</style>`;
+const a4css=k=>k===1?A4CSS:A4CSS.replace(/(\d+(?:\.\d+)?)px/g,(m,n)=>(+n*k).toFixed(2)+"px"); // kichraytirish (faqat sig'masa)
 const cl=(t,n)=>{t=String(t||"").replace(/\s+/g," ").trim();return t.length>n?t.slice(0,n-1).replace(/\s\S*$/,"")+"…":t};
-const sc5=v=>`<b style="color:${v>=4.5?"#1b7a3a":v>=3.5?"#2f6f9f":v>=2.5?"#b07a00":"#b3261e"}">${fmt(v)}</b>`;
-function a4Head(d){const tot=d.kind==="speaking"?`${fmt(d.overall)}<small>/ 5</small>`:`${fmt(d.total)}<small>/ ${d.max}</small>`;
+const scx=(v,m)=>{const r=(+v||0)/(m||5);return `<b style="color:${r>=.9?"#1b7a3a":r>=.7?"#2f6f9f":r>=.5?"#b07a00":"#b3261e"}">${fmt(v)}</b>`};
+function a4Head(d){const tot=`${fmt(totOf(d))}<small>/ ${mxOf(d)}${d.s75!=null?` · ${d.s75}/75 ${esc(d.level||"")}`:""}</small>`;
   return `<div class="big">${tot}</div><h1>${esc(d.student_name||"")}</h1><div class="sub">${d.kind==="speaking"?"🎤 Speaking":"✍️ Writing"} · ${esc(d.title||MODES[d.mode]||"")} · ${dt(d.at||Date.now())}</div><div style="clear:both"></div>`}
-function a4Feedback(d,L){ // L: 0 = eng to'liq … 3 = eng qisqa
-  const items=d.kind==="speaking"?(d.parts||[]):(d.tasks||[]);const lab=x=>d.kind==="speaking"?"Part "+String(x.part).replace(/part\s*/i,""):"Task "+String(x.task).replace(/task\s*/i,"");
-  const names=[...new Set(items.flatMap(x=>(x.criteria||[]).map(c=>c.name)))];const ab=n=>({"Task Response":"Task","Coherence & Cohesion":"Coherence","Lexical Resource":"Lug'at","Grammatical Range & Accuracy":"Grammatika","Imlo xato":"Imlo","Fluency & Coherence":"Ravonlik","Pronunciation":"Talaffuz"})[n]||n;
-  let h=A4CSS+`<div class="a4c">`+a4Head(d);
-  if(d.summary_uz&&L<3)h+=`<div class="sum">💬 ${esc(cl(d.summary_uz,L?220:360))}</div>`;
-  h+=`<table><tr><th style="text-align:left"></th>${names.map(n=>`<th>${esc(ab(n))}</th>`).join("")}<th>Ball</th></tr>`+items.map(x=>`<tr><td>${esc(lab(x))}</td>${names.map(n=>{const c=(x.criteria||[]).find(c=>c.name===n);return `<td>${c?sc5(c.score):"—"}</td>`}).join("")}<td>${x.missing?"❌ 0":sc5(x.overall)}</td></tr>`).join("")+`</table>`;
-  const nE=[5,3,3,2][L],nT=[2,2,1,1][L],ideal=L<2;
-  for(const x of items){
-    if(x.missing){h+=`<div class="blk"><div class="bh">${esc(lab(x))} <b>0 / 5</b></div>❌ Yozilmagan — bu Task ham yozilishi shart.</div>`;continue}
+// L: 0 = eng to'liq … 6 = eng ixcham. Javob matni HECH QACHON qisqartirilmaydi.
+const A4L=[{s:360,e:5,t:2,i:900,si:420,p:12,k:1},{s:220,e:4,t:2,i:520,si:260,p:10,k:1},{s:220,e:3,t:1,i:0,p:8,k:1},{s:0,e:3,t:1,i:0,p:6,k:.93},{s:0,e:2,t:1,i:0,p:6,k:.86},{s:0,e:2,t:0,i:0,p:5,k:.8},{s:0,e:1,t:0,i:0,p:4,k:.74}];
+function a4Feedback(d,L){
+  const o=A4L[L];const sp=d.kind==="speaking";const items=sp?(d.parts||[]):(d.tasks||[]);const lab=x=>sp?"Part "+String(x.part).replace(/part\s*/i,""):"Task "+String(x.task).replace(/task\s*/i,"");
+  const names=[...new Set(items.flatMap(x=>(x.criteria||[]).map(c=>c.name)))];const ab=n=>({"Task Response":"Javob","Coherence & Cohesion":"Coherence","Lexical Resource":"Lug'at","Grammatical Range & Accuracy":"Grammatika","Imlo xato":"Imlo","Fluency & Coherence":"Ravonlik","Pronunciation":"Talaffuz"})[n]||n;
+  let h=a4css(o.k)+`<div class="a4c">`+a4Head(d);
+  if(d.summary_uz&&o.s)h+=`<div class="sum">💬 ${esc(cl(d.summary_uz,o.s))}</div>`;
+  h+=`<table><tr><th style="text-align:left"></th>${names.map(n=>`<th>${esc(ab(n))}</th>`).join("")}<th>Ball</th></tr>`+items.map(x=>`<tr><td>${esc(lab(x))} <small>(0–${x.max||5})</small></td>${names.map(n=>{const c=(x.criteria||[]).find(c=>c.name===n);return `<td>${c?scx(c.score,x.max):"—"}</td>`}).join("")}<td>${x.missing?"❌ 0":scx(x.overall,x.max)} / ${x.max||5}</td></tr>`).join("")+
+    `<tr><td>Jami</td><td colspan="${names.length}" style="text-align:right">${d.s75!=null?`75 ballik shkalada: <b>${d.s75}</b> · ${esc(d.level||"")}`:""}</td><td><b>${fmt(totOf(d))} / ${mxOf(d)}</b></td></tr></table>`;
+  for(const x of items){const M=x.max||5;
+    if(x.missing){h+=`<div class="blk"><div class="bh">${esc(lab(x))} <b>0 / ${M}</b></div>❌ Yozilmagan — bu Task ham yozilishi shart.</div>`;continue}
     const low=(x.criteria||[]).slice().sort((a,b)=>a.score-b.score)[0];
-    h+=`<div class="blk"><div class="bh">${esc(lab(x))} <b>${fmt(x.overall)} / 5</b></div>`;
-    if(x.question&&L<3)h+=`<div class="q">❓ ${esc(cl(x.question,L?110:170))}</div>`;
+    h+=`<div class="blk"><div class="bh">${esc(lab(x))} <b>${fmt(x.overall)} / ${M}</b></div>`;
+    if(x.question&&o.s)h+=`<div class="q">❓ ${esc(cl(x.question,L?110:170))}</div>`;
     if(x.on_topic===false&&x.topic_check)h+=`<div class="er">⚠️ ${esc(cl(x.topic_check,160))}</div>`;
     if((x.unanswered||[]).length)h+=`<div class="er">⚠️ Javob berilmagan: ${esc(cl(x.unanswered.join("; "),150))}</div>`;
-    if(low&&low.score<5&&low.comment)h+=`<div class="er">📉 <b>${esc(ab(low.name))}:</b> ${esc(cl(low.comment,L?130:200))}</div>`;
-    (x.errors||[]).slice(0,nE).forEach(e=>h+=`<div class="er">• <span class="w">${esc(cl(e.wrong,70))}</span> → <span class="c">${esc(cl(e.correct,80))}</span>${L<2&&e.rule?` <span class="r">(${esc(cl(e.rule,60))})</span>`:""}</div>`);
-    if((x.errors||[]).length>nE)h+=`<div class="r">… yana ${x.errors.length-nE} ta xato — saytdagi to'liq tahlilda</div>`;
-    const tips=(x.max_tips||[]).slice(0,nT);if(tips.length)h+=`<div class="tip">🎯 ${tips.map(t=>esc(cl(t,L?120:170))).join("<br>🎯 ")}</div>`;
-    if(ideal&&x.ideal)h+=`<div class="ide"><b>✅ 5 ballik namuna:</b> ${esc(cl(x.ideal,d.kind==="speaking"?(L?260:420):(L?520:900)))}</div>`;
+    if(x.transcript)h+=`<div class="al">${sp?"🗣 Aytganingiz":"📝 Yozganingiz"} (o'zgarishsiz${sp?"":" · chizilgan va ( ) dagi so'zlar baholanmaydi"}):</div><div class="ans">${txh(x.transcript)}</div>`;
+    if(low&&low.score<M&&low.comment)h+=`<div class="er">📉 <b>${esc(ab(low.name))}:</b> ${esc(cl(low.comment,L?130:200))}</div>`;
+    (x.errors||[]).slice(0,o.e).forEach(e=>h+=`<div class="er">• <span class="w">${esc(cl(e.wrong,70))}</span> → <span class="c">${esc(cl(e.correct,80))}</span>${L<2&&e.rule?` <span class="r">(${esc(cl(e.rule,60))})</span>`:""}</div>`);
+    if((x.errors||[]).length>o.e)h+=`<div class="r">… yana ${x.errors.length-o.e} ta xato — saytdagi to'liq tahlilda</div>`;
+    const tips=(x.max_tips||[]).slice(0,o.t);if(tips.length)h+=`<div class="tip">🎯 ${tips.map(t=>esc(cl(t,L?120:170))).join("<br>🎯 ")}</div>`;
+    if(o.i&&x.ideal)h+=`<div class="ide"><b>✅ Maksimal ballik namuna:</b> ${esc(cl(x.ideal,sp?o.si:o.i))}</div>`;
     h+=`</div>`}
+  if(sp&&(d.pron||[]).length){const P=d.pron,pc=d._pct||{};
+    h+=`<h2>🗣 Talaffuz — ${P.length} ta so'z</h2><table class="pt"><tr><th>So'z</th><th>To'g'ri</th><th>Siz aytdingiz</th><th>Maslahat</th><th>Mashq</th></tr>`+
+      P.slice(0,o.p).map(p=>`<tr><td><b>${esc(p.word)}</b></td><td>${esc(p.ipa||"")}</td><td>${esc(cl(p.heard||"",24))}</td><td>${esc(cl(p.tip||"",L<2?90:55))}</td><td>${pc[p.word]!=null?pc[p.word]+"%":"—"}</td></tr>`).join("")+`</table>${P.length>o.p?`<div class="r">… yana ${P.length-o.p} ta so'z saytda</div>`:""}`}
   if(d.repeats)h+=`<div class="er">🔁 Takroriy xatolar: <b>${d.repeats}</b> ta — oldingi ishlardagi xatolar yana uchradi.</div>`;
   return h+`</div>`}
-function a4Pron(d){const P=d.pron||[];if(!P.length)return "";const pc=d._pct||{};
-  return A4CSS+`<div class="a4c">`+a4Head(d)+`<h1 style="font-size:18px;margin:4px 0">🗣 Talaffuz — ${P.length} ta so'z</h1><table class="pt"><tr><th>So'z</th><th>To'g'ri talaffuz</th><th>Siz aytdingiz</th><th>Maslahat</th><th>Mashq</th></tr>`+
-    P.slice(0,22).map(p=>`<tr><td><b>${esc(p.word)}</b></td><td>${esc(p.ipa||"")}</td><td>${esc(cl(p.heard||"",28))}</td><td>${esc(cl(p.tip||"",90))}</td><td>${pc[p.word]!=null?pc[p.word]+"%":"—"}</td></tr>`).join("")+`</table>${P.length>22?`<div class="r">… yana ${P.length-22} ta so'z saytda</div>`:""}</div>`}
 async function a4Render(html,maxP,d,start,total){
-  const W=794,H=1123,S=1.6,PAD=28;const holder=document.createElement("div");holder.className="a4";holder.innerHTML=html;document.body.appendChild(holder);
+  const W=794,H=1123,S=1.6;const holder=document.createElement("div");holder.className="a4";holder.innerHTML=html;document.body.appendChild(holder);
   try{const cv=await html2canvas(holder,{scale:S,backgroundColor:"#ffffff",width:W,windowWidth:W});
     const pw=cv.width,ph=Math.round(H*S),foot=Math.round(34*S),usable=ph-foot;const ctx=cv.getContext("2d");
     const white=y=>{const row=ctx.getImageData(0,y,pw,1).data;for(let i=0;i<row.length;i+=16){if(row[i]<245||row[i+1]<245||row[i+2]<245)return false}return true};
@@ -207,25 +218,24 @@ async function a4Render(html,maxP,d,start,total){
       g.fillStyle="#5b6b86";g.font=`${Math.round(12*S)}px sans-serif`;g.textAlign="center";g.fillText(`AOK English · ${d.student_name||""} · ${start+i}/${total}`,pw/2,ph-Math.round(14*S));
       out.push(await new Promise(r=>pg.toBlob(r,"image/png")))}
     return out}finally{holder.remove()}}
-function a4Fits(html,maxP){const holder=document.createElement("div");holder.className="a4";holder.innerHTML=html;document.body.appendChild(holder);
-  const h=holder.scrollHeight;holder.remove();return h<=maxP*(1123-34)-40}
+function a4Height(html){const holder=document.createElement("div");holder.className="a4";holder.innerHTML=html;document.body.appendChild(holder);const h=holder.scrollHeight;holder.remove();return h}
+// Sahifa chegarasida qator kesilishi uchun 160px zaxira qoldiramiz
+const a4Fits=(html,maxP)=>a4Height(html)<=maxP*(1123-34)-(maxP>1?160:40);
 async function a4Pages(box,d){
-  let L=0,html=a4Feedback(d,0);while(L<3&&!a4Fits(html,2)){L++;html=a4Feedback(d,L)}
-  const two=!a4Fits(html,1)?2:1;const pron=d.kind==="speaking"?a4Pron(d):"";const total=two+(pron?1:0);
-  const pages=await a4Render(html,2,d,1,total);
-  if(pron)pages.push(...await a4Render(pron,1,d,pages.length+1,pages.length+1));
-  return pages;
+  let L=0,html=a4Feedback(d,0);while(L<A4L.length-1&&!a4Fits(html,2)){L++;html=a4Feedback(d,L)}
+  const n=a4Fits(html,1)?1:2;
+  return await a4Render(html,2,d,1,n);
 }
 function tgCaption(d){
   const e=s=>esc(s).replace(/&quot;/g,'"');const L=[];
   if(d.kind==="speaking"){L.push(`🎤 <b>Speaking</b> · ${e(d.title||MODES[d.mode]||"")}`);L.push(`👤 ${e(d.student_name)}`);
-    L.push(`⭐ Overall: <b>${fmt(d.overall)} / 5</b>${d.prev?` (oldingi: ${fmt(d.prev.tot)}${d.overall>d.prev.tot?" ↑":d.overall<d.prev.tot?" ↓":" →"})`:""}`);
-    (d.parts||[]).forEach(p=>L.push(`• Part ${e(String(p.part).replace(/part\s*/i,""))} — <b>${fmt(p.overall)}</b> / 5`));
+    L.push(`⭐ Jami: <b>${fmt(totOf(d))} / ${mxOf(d)}</b>${d.s75!=null?` · <b>${d.s75}</b>/75 (${e(d.level||"")})`:""}${d.prev?` (oldingi: ${fmt(d.prev.tot)}/${d.prev.max||5}${totOf(d)/mxOf(d)>d.prev.tot/(d.prev.max||5)?" ↑":totOf(d)/mxOf(d)<d.prev.tot/(d.prev.max||5)?" ↓":" →"})`:""}`);
+    (d.parts||[]).forEach(p=>L.push(`• Part ${e(String(p.part).replace(/part\s*/i,""))} — <b>${fmt(p.overall)}</b> / ${p.max||5}`));
     const pc=Object.entries(d._pct||{});if(pc.length)L.push(`🗣 Talaffuz mashqi: ${pc.map(([w,s])=>`${e(w)} ${s}%`).join(" · ")}`);else if((d.pron||[]).length)L.push(`🗣 Talaffuz xatolari: ${d.pron.length} ta so'z`);
     if(d.away&&d.away.n)L.push(`🚪 Imtihondan ${d.away.n} marta chiqib ketgan (${Math.round(d.away.s)} s)`)}
   else{L.push(`✍️ <b>Writing</b> · ${e(d.title||MODES[d.mode]||"")}`);L.push(`👤 ${e(d.student_name)}`);
-    L.push(`⭐ Jami: <b>${fmt(d.total)} / ${d.max}</b>${d.prev?` (oldingi: ${fmt(d.prev.tot)}/${d.prev.max}${d.total/d.max>d.prev.tot/d.prev.max?" ↑":d.total/d.max<d.prev.tot/d.prev.max?" ↓":" →"})`:""}`);
-    (d.tasks||[]).forEach(t=>L.push(`• Task ${e(String(t.task).replace(/task\s*/i,""))} — ${t.missing?"❌ yozilmagan (0)":`<b>${fmt(t.overall)}</b> / 5`}`))}
+    L.push(`⭐ Jami: <b>${fmt(d.total)} / ${d.max}</b>${d.s75!=null?` · <b>${d.s75}</b>/75 (${e(d.level||"")})`:""}${d.prev?` (oldingi: ${fmt(d.prev.tot)}/${d.prev.max}${d.total/d.max>d.prev.tot/d.prev.max?" ↑":d.total/d.max<d.prev.tot/d.prev.max?" ↓":" →"})`:""}`);
+    (d.tasks||[]).forEach(t=>L.push(`• Task ${e(String(t.task).replace(/task\s*/i,""))} — ${t.missing?"❌ yozilmagan (0)":`<b>${fmt(t.overall)}</b> / ${t.max||5}`}`))}
   if(d.repeats)L.push(`🔁 Takroriy xatolar: ${d.repeats} ta`);if(d.late)L.push("⏰ Muddatdan kech topshirildi");
   return L.join("\n");
 }
@@ -234,7 +244,7 @@ async function sendTG(box,d,btn,auto){
   btn.disabled=true;btn.textContent=auto?"⏳ Guruhga avtomatik yuborilmoqda…":"⏳ Tayyorlanmoqda…";
   let job=null;
   try{const pages=await a4Pages(box,d);
-    job={key:d.key,title:d.title||"",total:d.kind==="speaking"?d.overall:d.total,max:d.kind==="speaking"?5:d.max,code:ls.get("aok_code"),caption:tgCaption(d)+(d.kind==="speaking"&&!VSEG.length?"\n🎥 Video yozilmagan (kamera o'chiq yoki sahifa qayta ochilgan)":""),pages,videos:d.kind==="speaking"?VSEG.slice():[],auto:!!auto,at:Date.now()};
+    job={key:d.key,title:d.title||"",total:totOf(d),max:mxOf(d),code:ls.get("aok_code"),caption:tgCaption(d)+(d.kind==="speaking"&&!VSEG.length?"\n🎥 Video yozilmagan (kamera o'chiq yoki sahifa qayta ochilgan)":""),pages,videos:d.kind==="speaking"?VSEG.slice():[],auto:!!auto,at:Date.now()};
     await outboxPut(job);VSEG=[];               // navbatga yozildi — sahifa yopilsa ham yo'qolmaydi
     btn.textContent="⏳ Yuborilmoqda…";
     let ok=false,last="";
@@ -343,7 +353,7 @@ async function loadMe(){
       <table class="rep-tb"><tr><th>Kriteriya</th><th>Oxirgi</th><th>Dinamika</th></tr>${rows}</table>`;
     const R=Object.entries(M.rules||{}).filter(([,c])=>c>=2).sort((a,b)=>b[1]-a[1]).slice(0,10);
     if(R.length) h+=`<div class="me-l">🔁 Ko'p takrorlanayotgan xatolar</div><ol class="rep-tips">${R.map(([r,c])=>`<li><b>${esc(r)}</b> — ${c} marta</li>`).join("")}</ol>`;
-    h+=`<div class="me-l">🗂 Topshirishlar tarixi</div><table class="rep-tb"><tr><th>Sana</th><th>Rejim</th><th>Ball</th></tr>${H.slice().reverse().slice(0,30).map(e=>`<tr><td>${dt(e.at)}</td><td>${esc(MODES[e.m]||"")} <small>${esc(e.t||"")}</small>${e.late?" ⏰":""}</td><td><b>${fmt(e.tot)} / ${e.max}</b></td></tr>`).join("")}</table>`;
+    h+=`<div class="me-l">🗂 Topshirishlar tarixi</div><table class="rep-tb"><tr><th>Sana</th><th>Rejim</th><th>Ball</th></tr>${H.slice().reverse().slice(0,30).map(e=>`<tr><td>${dt(e.at)}</td><td>${esc(MODES[e.m]||"")} <small>${esc(e.t||"")}</small>${e.late?" ⏰":""}</td><td><b>${fmt(e.tot)} / ${e.max}</b>${e.s75!=null?` · ${e.s75}/75`:""}</td></tr>`).join("")}</table>`;
   }
   if((M.days||[]).length) h+=`<div class="me-l">📋 Darsdagi baholar (oxirgi 4 hafta)</div><table class="rep-tb"><tr><th>Sana</th><th>Belgi</th><th>Baholar</th></tr>${M.days.map(x=>`<tr><td>${esc(x.d.slice(8,10)+"."+x.d.slice(5,7))}</td><td>${esc(x.m)}</td><td>${Object.entries(x.it).map(([k,v])=>`${esc(k)}: ${esc(v)}`).join(" · ")}</td></tr>`).join("")}</table>`;
   box.innerHTML=h;
@@ -722,7 +732,7 @@ if(PAGE==="teacher"){
   async function loadResults(){const j=await post("/teacher/results",{tcode:T(),kind:KIND});const R=j.results||[];
     $("#rTable").innerHTML=R.length?`<table class="rep-tb"><tr><th>O'quvchi</th><th>Rejim</th><th>Ball</th><th>Vaqt</th><th></th></tr>`+R.map(r=>`<tr><td>${esc(r.name)}${r.grp?`<small style="display:block;opacity:.7">${esc(r.grp)}</small>`:""}</td>
       <td>${esc(MODES[r.mode]||"")}<small style="display:block;opacity:.7">${esc(r.title||"")}</small></td>
-      <td><b>${fmt(r.total)} / ${r.max||5}</b>${r.off?' ⚠️':""}${r.miss?' <span title="Javob berilmagan savol bor">❌</span>':""}${r.late?' <span title="Kech topshirilgan">⏰</span>':""}${r.away&&r.away.n?` <span title="Imtihondan chiqib ketgan">🚪${r.away.n}× (${Math.round(r.away.s)} s)</span>`:""}${r.sent?' <span title="Telegramga yuborilgan">📤</span>':""}${r.parts?`<small style="display:block;opacity:.7">Part ${esc(r.parts)}</small>`:""}</td><td>${dt(r.at)}</td>
+      <td><b>${fmt(r.total)} / ${r.max||5}</b>${r.s75!=null?` · <b>${r.s75}</b>/75 <small>${esc(cefrOf(r.s75))}</small>`:""}${brk(r)}${r.off?' ⚠️':""}${r.miss?' <span title="Javob berilmagan savol bor">❌</span>':""}${r.late?' <span title="Kech topshirilgan">⏰</span>':""}${r.away&&r.away.n?` <span title="Imtihondan chiqib ketgan">🚪${r.away.n}× (${Math.round(r.away.s)} s)</span>`:""}${r.sent?' <span title="Telegramga yuborilgan">📤</span>':""}${r.parts?`<small style="display:block;opacity:.7">Part ${esc(r.parts)}</small>`:""}</td><td>${dt(r.at)}</td>
       <td><button data-k="${esc(r.key)}">👁</button> <button data-x="${esc(r.key)}">🗑</button></td></tr>`).join("")+`</table>`:`<div class="ck-msg">Hali natija yo'q.</div>`;$("#ckResult").hidden=true}
   $("#rTable").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;
     if(b.dataset.k){const d=await post("/teacher/result",{tcode:T(),key:b.dataset.k});let clips=null;
