@@ -295,7 +295,7 @@ function renderHome(){
     <label class="tp-l">Mavzu<select id="bTopic"><option value="">Barcha mavzular</option>${Object.keys(H.topics).sort().map(t=>`<option>${esc(t)}</option>`).join("")}</select></label>
     <button type="button" class="ck-go" data-start="baza">▶ Boshlash</button>`;
   $("#pExam").innerHTML=H.exams.length?`<p class="hint">Imtihonni tanlang — savollar o'qituvchi tanlagan to'plamdan har kimga alohida tasodifiy tuziladi. ⚠️ Imtihon vaqti boshqa joyga chiqib ketsangiz ham to'xtamaydi.</p>
-    ${H.exams.map((e,i)=>`<label class="ck-asg"><input type="radio" name="exam" value="${esc(e.id)}" ${i?"":"checked"}><div><b>${esc(e.name)}</b><small>${dt(e.at)}</small></div></label>`).join("")}
+    ${H.exams.map((e,i)=>`<label class="ck-asg"><input type="radio" name="exam" value="${esc(e.id)}" ${i?"":"checked"}><div><b>${esc(e.name)}</b><small>${e.due?"⏰ "+dt(e.due)+" gacha":dt(e.at)}</small></div></label>`).join("")}
     <button type="button" class="ck-go" data-start="exam">▶ Imtihonni boshlash</button>`:`<div class="ck-msg">Hozircha faol imtihon yo'q.</div>`;
   const mt=$('.tabs button[data-t="me"]');if(mt)mt.hidden=!ME;
   {let pd=null;try{pd=H.pron&&ls.get("aok_pd:"+H.pron.key)}catch(_){}if(pd)H.pron=null;} // shu qurilmada allaqachon yuborilgan — darvoza ochiq
@@ -519,10 +519,10 @@ if(PAGE==="speaking"){
 /* ================= O'QITUVCHI ================= */
 if(PAGE==="teacher"){
   const T=()=>ls.get("aok_tcode");const tIn=$("#t_code");tIn.value=T();
-  let KIND="writing",BANK={},HW=null,HWS={},EXAMS=[],GROUPS=[],SEL=new Set(),EDIT=null;
+  let KIND="writing",BANK={},HW=null,HWS={},EXAMS=[],GROUPS=[],SEL=new Set(),EDIT=null,HIST={};
   const partsOf=k=>k==="writing"?["T1","T2"]:["1.1","1.2","2","3"];
   const keyOf=it=>it.kind==="writing"?(it.wtype==="T1"?it.email:it.essay):(it.q||[]).join(" ");
-  async function load(){const j=await post("/teacher/bank",{tcode:T(),kind:KIND});BANK=j.bank;HWS=j.homeworks||{};EXAMS=j.exams;GROUPS=j.groups||[];
+  async function load(){const j=await post("/teacher/bank",{tcode:T(),kind:KIND});BANK=j.bank;HWS=j.homeworks||{};EXAMS=j.exams;GROUPS=j.groups||[];HIST=j.hist||{};
     const v=$("#hwView");const cur=v.value;v.innerHTML=GROUPS.map(g=>`<option value="${esc(g.id)}">${esc(g.title)}</option>`).join("")||`<option value="">Barcha o'quvchilar</option>`;if(GROUPS.some(g=>g.id===cur))v.value=cur;
     HW=GROUPS.length?(HWS[v.value]||null):(j.homework||null);if(j.me)$("#tWho").textContent=`👋 ${j.me.admin?"Bosh admin":j.me.name} · Baza umumiy · Guruhlar: ${GROUPS.map(g=>g.title).join(", ")||"—"}`;render()}
   $("#goLogin").onclick=async e=>{const btn=e.currentTarget;msg("");const c=tIn.value.trim();if(!c) return msg("O'qituvchi kodini kiriting.",true);
@@ -535,7 +535,7 @@ if(PAGE==="teacher"){
     $("#seedBtn").onclick=async e=>{const btn=e.currentTarget;loading(true,btn,"Baza yuklanmoqda…");
       try{const r=await post("/teacher/import",{tcode:T(),items:SEED.items,version:SEED.version});msg(`✅ Bazaga ${r.added} ta yangi savol qo'shildi${r.updated?`, ${r.updated} tasiga tur belgilandi`:""} (${r.skipped} tasi bor edi).`);box.hidden=true;await load()}catch(err){msg("❌ "+err.message,true)}loading(false,btn)}}
   tIn.addEventListener("keydown",e=>{if(e.key==="Enter")$("#goLogin").click()});
-  $$(".ktabs button").forEach(b=>b.onclick=async()=>{KIND=b.dataset.k;$$(".ktabs button").forEach(x=>x.classList.toggle("on",x===b));SEL.clear();EDIT=null;await load()});
+  $$(".ktabs button").forEach(b=>b.onclick=async()=>{KIND=b.dataset.k;$$(".ktabs button").forEach(x=>x.classList.toggle("on",x===b));SEL.clear();EDIT=null;exReset();await load()});
   $$(".ttabs button").forEach(b=>b.onclick=()=>{$$(".ttabs button").forEach(x=>x.classList.toggle("on",x===b));$$(".ttp").forEach(p=>p.hidden=p.dataset.t!==b.dataset.t);if(b.dataset.t==="res")loadResults();if(b.dataset.t==="stu")loadStudents();if(b.dataset.t==="log")loadLog();if(b.dataset.t==="ai")loadAI()});
   const allItems=()=>partsOf(KIND).flatMap(p=>BANK[p]||[]);
   const topics=()=>[...new Set(allItems().map(x=>x.topic))].sort();
@@ -620,16 +620,64 @@ if(PAGE==="teacher"){
     try{const j=await post("/teacher/homework",{tcode:T(),kind:KIND,ids:[...SEL],title:$("#hwTitle").value.trim(),append:true,due:dueVal(),groups:grpVal()});msg(`✅ Joriy vazifaga qo'shildi (jami ${j.count} ta savol).`);await load()}catch(err){msg("❌ "+err.message,true)}loading(false,btn)};
   $("#hwFromSel").onclick=async e=>{if(!SEL.size) return msg("Avval Baza bo'limida savollarni belgilang.",true);const btn=e.currentTarget;loading(true,btn,"…");
     try{await post("/teacher/homework",{tcode:T(),kind:KIND,ids:[...SEL],title:$("#hwTitle").value.trim()||"Uyga vazifa",due:dueVal(),groups:grpVal()});msg("✅ Belgilangan savollar uyga vazifa qilindi.");await load()}catch(err){msg("❌ "+err.message,true)}loading(false,btn)};
-  /* --- exam --- */
-  function examView(){$("#exList").innerHTML=EXAMS.length?EXAMS.map(e=>`<div class="ck-asg t"><div><b>${esc(e.name)}</b><small>${dt(e.at)} · ${e.ids.length} ta savol · ${e.active?"🟢 faol":"⚪ yopiq"}</small></div>
-     <div class="t-acts"><button data-xadd="${e.id}">➕ Belgilanganlarni qo'shish</button><button data-xtog="${e.id}">${e.active?"Yopish":"Ochish"}</button><button data-xdel="${e.id}">🗑</button></div></div>`).join(""):`<div class="ck-msg">Hali imtihon yo'q.</div>`}
-  $("#exCreate").onclick=async e=>{const name=$("#exName").value.trim();if(!name) return msg("Imtihon nomini yozing (masalan: Noyabr mock).",true);if(!SEL.size) return msg("Avval Baza bo'limida savollarni belgilang.",true);
-    const btn=e.currentTarget;loading(true,btn,"…");try{await post("/teacher/exam/save",{tcode:T(),kind:KIND,name,ids:[...SEL]});$("#exName").value="";msg(`✅ "${name}" imtihoni yaratildi.`);await load()}catch(err){msg("❌ "+err.message,true)}loading(false,btn)};
+  /* --- exam: guruh, muddat, savol tanlash --- */
+  let XSEL=new Set(),XEDIT=null,XSRC="hw";const XOPEN=new Set();
+  const ptag=x=>(x.part||x.wtype).replace("T","Task ");
+  const byId=()=>{const m={};allItems().forEach(x=>m[x.id]=x);return m};
+  function exReset(){XSEL=new Set();XEDIT=null;if($("#exName")){$("#exName").value="";$("#exFrom").value="";$("#exDue").value="";$("#exOpenNow").checked=false;$("#exFormT").textContent="📝 Yangi imtihon";$("#exCancel").hidden=true;$("#exSave").textContent="💾 Imtihonni saqlash"}}
+  function exGroupsView(sel){$("#exGroups").innerHTML=GROUPS.length?GROUPS.map(g=>`<label class="chk"><input type="checkbox" value="${esc(g.id)}" ${sel.includes(g.id)?"checked":""}> ${esc(g.title)}</label>`).join(""):`<small class="hint">Guruhlar yo'q — imtihon hammaga ko'rinadi.</small>`}
+  const exGids=()=>$$("#exGroups input:checked").map(x=>x.value);
+  function exCount(){const M=byId();const c={};[...XSEL].forEach(id=>{const x=M[id];if(x){const k=PNAME[x.part||x.wtype]||ptag(x);c[k]=(c[k]||0)+1}});
+    const miss=partsOf(KIND).filter(p=>![...XSEL].some(id=>M[id]&&(M[id].part||M[id].wtype)===p)).map(p=>PNAME[p]);
+    $("#exCount").innerHTML=`<b>${XSEL.size} ta tanlangan</b>${Object.keys(c).length?" · "+Object.entries(c).map(([k,v])=>`${esc(k)}: ${v}`).join(" · "):""}${XSEL.size&&miss.length?` <span style="color:#a33">· ⚠️ yo'q: ${miss.map(esc).join(", ")}</span>`:""}`}
+  const xrow=(x,used)=>`<label class="xi ${used?"used":""}"><input type="checkbox" data-x="${x.id}" ${XSEL.has(x.id)?"checked":""}><span class="pp">${esc(ptag(x))}</span><span>${esc(keyOf(x).slice(0,150))}${(x.part==="1.2"||x.part==="2")&&!(x.images||[]).length?" <em class='noimg'>rasm yo'q</em>":""}</span></label>`;
+  const grpBox=(ids,key)=>{const on=ids.filter(id=>XSEL.has(id)).length;return `<input type="checkbox" data-xg="${esc(key)}" data-ids="${esc(ids.join(","))}" ${ids.length&&on===ids.length?"checked":""} ${on&&on<ids.length?"data-part=\"1\"":""}>`};
+  function exPick(){const M=byId();const q=($("#exQ").value||"").toLowerCase().trim(),pf=$("#exPart").value;let h="";const VIS=[];
+    if(XSRC==="hw"){
+      const gs=GROUPS.filter(g=>(HIST[g.id]||[]).length);
+      h=gs.map(g=>`<div class="gh">👥 ${esc(g.title)}</div>`+(HIST[g.id]||[]).map((w,k)=>{const its=w.ids.map(id=>M[id]).filter(Boolean);if(!its.length)return"";its.forEach(x=>VIS.push(x.id));
+        const key="h:"+g.id+":"+w.at;return `<details data-o="${esc(key)}" ${XOPEN.has(key)?"open":""}><summary>${grpBox(its.map(x=>x.id),key)} 📌 ${esc(w.title)} <small>${dt(w.at)} · ${its.length} ta savol · ${[...new Set(its.map(ptag))].join(", ")}</small></summary>${its.map(x=>xrow(x)).join("")}</details>`}).join("")).join("")
+        ||`<div class="ck-msg">Bu bo'limda (${KIND==="writing"?"Writing":"Speaking"}) guruhlarga berilgan vazifalar hali yo'q. «📚 To'liq baza»dan tanlang.</div><p class="hint">Vazifalar ro'yxati shu yangilanishdan boshlab yig'iladi (avvalgilaridan faqat hozirgi joriy vazifa ko'rinadi). Eski vazifalar mavzu nomi bilan bazada turibdi — «To'liq baza»da mavzu bo'yicha topasiz.</p>`;
+    } else {
+      const L=allItems().filter(x=>(!pf||(x.part||x.wtype)===pf)&&(!q||keyOf(x).toLowerCase().includes(q)||String(x.topic||"").toLowerCase().includes(q)));L.forEach(x=>VIS.push(x.id));
+      const usedIds=new Set(Object.values(HIST).flat().flatMap(w=>w.ids));
+      h=partsOf(KIND).filter(pp=>L.some(x=>(x.part||x.wtype)===pp)).map(pp=>{const LP=L.filter(x=>(x.part||x.wtype)===pp);const G={};LP.forEach(x=>(G[x.topic]=G[x.topic]||[]).push(x));const pk="p:"+pp;
+        return `<details data-o="${esc(pk)}" ${q||pf||XOPEN.has(pk)?"open":""}><summary>${grpBox(LP.map(x=>x.id),pk)} ${esc(PNAME[pp])} <small>${LP.length} ta · ${Object.keys(G).length} mavzu</small></summary>`+
+          Object.keys(G).sort().map(t=>{const tk="t:"+pp+"|"+t;return `<details data-o="${esc(tk)}" style="margin-left:18px" ${q||XOPEN.has(tk)?"open":""}><summary>${grpBox(G[t].map(x=>x.id),tk)} ${esc(t)} <small>${G[t].length}</small></summary>${G[t].map(x=>xrow(x,usedIds.has(x.id))).join("")}</details>`}).join("")+`</details>`}).join("")||`<div class="ck-msg">Savol topilmadi.</div>`;
+    }
+    $("#exPick").innerHTML=h;$("#exPick").dataset.vis=[...new Set(VIS)].join(",");
+    $$("#exPick [data-part]").forEach(c=>c.indeterminate=true);exCount()}
+  function examView(){if(!$("#exPick"))return;
+    if(!XEDIT&&!$("#exGroups").children.length) exGroupsView(GROUPS.length===1?[GROUPS[0].id]:[]);
+    $("#exPart").innerHTML=`<option value="">Barcha bo'limlar</option>`+partsOf(KIND).map(p=>`<option value="${p}">${PNAME[p]} (${(BANK[p]||[]).length})</option>`).join("");
+    exPick();
+    const now=Date.now(),gn=ids=>ids&&ids.length?ids.map(id=>esc((GROUPS.find(g=>g.id===id)||{}).title||"boshqa guruh")).join(", "):"hamma guruh";
+    const st=e=>!e.active?`<span class="exst off">⚪ yopiq</span>`:e.from&&now<e.from?`<span class="exst wait">⏳ ${dt(e.from)} da ochiladi</span>`:e.due&&now>e.due?`<span class="exst end">⌛ muddati tugagan</span>`:`<span class="exst on">🟢 ochiq</span>`;
+    $("#exList").innerHTML=EXAMS.length?EXAMS.slice().sort((a,b)=>b.at-a.at).map(e=>`<div class="ck-asg t"><div><b>${esc(e.name)}</b>${st(e)}<span class="exmeta">👥 ${gn(e.gids)} · ${e.ids.length} ta savol${e.from?` · 🟢 ${dt(e.from)}`:""}${e.due?` · ⏰ ${dt(e.due)} gacha`:""}</span></div>
+     <div class="t-acts"><button data-xed="${e.id}">✏️ Tahrirlash</button><button data-xtog="${e.id}">${e.active?"Yopish":"Ochish"}</button><button data-xdel="${e.id}">🗑</button></div></div>`).join(""):`<div class="ck-msg">Hali imtihon yo'q.</div>`}
+  $$(".exsrc button").forEach(b=>b.onclick=()=>{XSRC=b.dataset.src;$$(".exsrc button").forEach(x=>x.classList.toggle("on",x===b));$("#exBankF").hidden=XSRC!=="bank";exPick()});
+  $("#exQ").oninput=exPick;$("#exPart").onchange=exPick;
+  $("#exGAll").onclick=()=>{const cs=$$("#exGroups input");const all=cs.every(c=>c.checked);cs.forEach(c=>c.checked=!all)};
+  $("#exPick").addEventListener("toggle",e=>{const d=e.target;if(d.matches&&d.matches("details[data-o]"))d.open?XOPEN.add(d.dataset.o):XOPEN.delete(d.dataset.o)},true);
+  $("#exPick").addEventListener("click",e=>{if(e.target.matches("summary input"))e.stopPropagation()},true);
+  $("#exPick").addEventListener("change",e=>{const c=e.target;if(c.dataset.x){c.checked?XSEL.add(c.dataset.x):XSEL.delete(c.dataset.x)}
+    else if(c.dataset.ids!==undefined){c.dataset.ids.split(",").filter(Boolean).forEach(id=>c.checked?XSEL.add(id):XSEL.delete(id))} exPick()});
+  $("#exSelAll").onclick=()=>{($("#exPick").dataset.vis||"").split(",").filter(Boolean).forEach(id=>XSEL.add(id));exPick()};
+  $("#exSelNone").onclick=()=>{XSEL.clear();exPick()};
+  $("#exCancel").onclick=()=>{exReset();exGroupsView(GROUPS.length===1?[GROUPS[0].id]:[]);exPick()};
+  const tsOf=id=>{const v=$(id).value;return v?new Date(v).getTime():null};
+  $("#exSave").onclick=async e=>{const name=$("#exName").value.trim();if(!name) return msg("Imtihon nomini yozing (masalan: Dekabr mock).",true);if(!XSEL.size) return msg("Kamida bitta savol tanlang.",true);
+    const from=tsOf("#exFrom"),due=tsOf("#exDue");if(from&&due&&due<=from) return msg("Tugash vaqti ochilish vaqtidan keyin bo'lishi kerak.",true);
+    const btn=e.currentTarget;loading(true,btn,"Saqlanmoqda…");
+    try{const body={tcode:T(),kind:KIND,name,ids:[...XSEL],gids:exGids(),from,due};if(XEDIT)body.id=XEDIT.id;if($("#exOpenNow").checked)body.active=true;
+      await post("/teacher/exam/save",body);msg(`✅ "${name}" saqlandi${$("#exOpenNow").checked?" va ochildi":" (yopiq — ro'yxatdan «Ochish» bilan oching)"}.`);exReset();exGroupsView(GROUPS.length===1?[GROUPS[0].id]:[]);await load()}catch(err){msg("❌ "+err.message,true)}loading(false,btn)};
   $("#exList").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;
-    const ex=EXAMS.find(x=>x.id===(b.dataset.xadd||b.dataset.xtog||b.dataset.xdel));
-    if(b.dataset.xadd){if(!SEL.size) return msg("Avval savollarni belgilang.",true);await post("/teacher/exam/save",{tcode:T(),kind:KIND,id:ex.id,name:ex.name,active:ex.active,ids:[...new Set([...ex.ids,...SEL])]});msg("✅ Qo'shildi.")}
-    if(b.dataset.xtog) await post("/teacher/exam/save",{tcode:T(),kind:KIND,id:ex.id,name:ex.name,ids:ex.ids,active:!ex.active});
-    if(b.dataset.xdel){if(!confirm("Imtihon o'chirilsinmi?"))return;await post("/teacher/exam/delete",{tcode:T(),id:ex.id})}
+    const ex=EXAMS.find(x=>x.id===(b.dataset.xed||b.dataset.xtog||b.dataset.xdel));if(!ex)return;
+    if(b.dataset.xed){XEDIT=ex;XSEL=new Set(ex.ids);$("#exName").value=ex.name;$("#exFrom").value=ex.from?toLocalInput(ex.from):"";$("#exDue").value=ex.due?toLocalInput(ex.due):"";$("#exOpenNow").checked=!!ex.active;
+      exGroupsView(ex.gids||[]);$("#exFormT").textContent="✏️ Tahrirlash: "+ex.name;$("#exCancel").hidden=false;$("#exSave").textContent="💾 O'zgarishni saqlash";exPick();$("#exForm").scrollIntoView({behavior:"smooth"});return}
+    if(b.dataset.xtog){if(!ex.active&&ex.due&&Date.now()>ex.due&&!confirm("Muddati tugagan — ochilsa ham o'quvchilar ko'rmaydi. Avval ✏️ Tahrirlash orqali muddatni o'zgartiring. Baribir ochilsinmi?"))return;
+      await post("/teacher/exam/save",{tcode:T(),kind:KIND,id:ex.id,name:ex.name,ids:ex.ids,active:!ex.active})}
+    if(b.dataset.xdel){if(!confirm("Imtihon o'chirilsinmi?"))return;await post("/teacher/exam/delete",{tcode:T(),id:ex.id});if(XEDIT&&XEDIT.id===ex.id)exReset()}
     await load()});
   /* --- o'quvchilar --- */
   async function loadStudents(){const j=await post("/teacher/groups",{tcode:T()});const S=j.students||[];

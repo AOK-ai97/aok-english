@@ -576,7 +576,7 @@ async function vazifaText(env, r, text){
   if (!items.length) return pm(env, me, "❓ Savol topilmadi. Bo'limlar [Part 1.1], [Part 1.2], [Part 2], [Part 3], [Writing], [Task 2] ko'rinishida bo'lsin.");
   const x = await impSave(env, r, {title, items, sel: [g.id]}, true);
   if (env.__kvfull) return pm(env, me, "⏳ Bugun botning kunlik xotira limiti tugadi — vazifa saqlanmadi. 05:00 dan keyin shu xabarni qayta yuboring.");
-  const d0 = due || nextLesson(g, dayKey()); if (due) for (const k of ["writing", "speaking"]) { const hw = await J(env, `hw:${k}:${g.id}`, null); if (hw && hw.title === title) { hw.due = due; await PUT(env, `hw:${k}:${g.id}`, hw); } }
+  const d0 = due || nextLesson(g, dayKey()); if (due) for (const k of ["writing", "speaking"]) { const hw = await J(env, `hw:${k}:${g.id}`, null); if (hw && hw.title === title) { hw.due = due; await PUT(env, `hw:${k}:${g.id}`, hw); await hwRec(env, k, g.id, hw); } }
   const cnt = {}; items.forEach(it => { const k = PART_UZ[it.kind === "writing" ? it.wtype : it.part] + (it._img && it._img.length ? ` (🖼 ${it._img.length} rasm)` : ""); cnt[k] = (cnt[k] || 0) + 1; });
   return pm(env, me, `✅ <b>${H(title)}</b> — <b>${H(g.title)}</b> guruhiga uyga vazifa qilib berildi\n${Object.entries(cnt).map(([k, v]) => `• ${k}: ${v} ta`).join("\n")}\n📚 Bazaga yangi: ${x.added}${x.dup ? `, oldin bor: ${x.dup}` : ""}\n⏰ Muddat: ${DAY_UZ[wdOf(dayKey(d0))]} ${ddmm(d0)} ${hhmm(d0)}\n<i>O'quvchilar saytda «📌 Vazifa» bo'limida ko'radi.</i>`);
 }
@@ -624,7 +624,7 @@ async function impSave(env, r, d, assign){
   }
   const done = [];
   if (assign) for (const g of (await myGroups(env, r)).filter(g => (d.sel || []).includes(g.id))) for (const k of ["writing", "speaking"]) if (ids[k].length) {
-    await PUT(env, `hw:${k}:${g.id}`, {title: d.title, ids: [...new Set(ids[k])].slice(0, 20), at: Date.now(), due: nextLesson(g, dayKey()), groups: [g.id]}); done.push(`${g.title} — ${k === "writing" ? "✍️ Writing" : "🎤 Speaking"} (${ids[k].length})`); }
+    { const hv = {title: d.title, ids: [...new Set(ids[k])].slice(0, 20), at: Date.now(), due: nextLesson(g, dayKey()), groups: [g.id]}; await PUT(env, `hw:${k}:${g.id}`, hv); await hwRec(env, k, g.id, hv); } done.push(`${g.title} — ${k === "writing" ? "✍️ Writing" : "🎤 Speaking"} (${ids[k].length})`); }
   return {added, dup, done};
 }
 
@@ -1078,6 +1078,14 @@ async function checkShadowing(env, g, hp, s, msg, studs){
 }
 
 /* ---------------- Natijalar / davomat matnlari ---------------- */
+async function hwRec(env, kind, gid, v){ // har guruhga berilgan vazifalar tarixi (Exam uchun savol tanlashda) — faqat savollar to'plami o'zgarsa yoziladi
+  if (!v || !v.ids || !v.ids.length || !gid || gid === "*") return; try { const key = `hwh:${kind}:${gid}`; const L0 = await J(env, key, []);
+    const same = L0.find(x => x.at === v.at); const sig = a => [...a].sort().join(",");
+    if (same) { if (sig(same.ids) === sig(v.ids) && same.title === v.title && (same.due || null) === (v.due || null)) return; Object.assign(same, {title: v.title, ids: v.ids.slice(0, 40), due: v.due || null}); }
+    else L0.unshift({at: v.at || Date.now(), title: v.title || "Uyga vazifa", ids: v.ids.slice(0, 40), due: v.due || null});
+    await PUT(env, key, L0.slice(0, 80)); } catch (_) {} }
+const examOpen = (e, now) => e.active && (!e.from || now >= e.from) && (!e.due || now <= e.due); // ochiq + vaqt oralig'ida
+const examFor = (e, gid) => !e.gids || !e.gids.length || (gid != null && e.gids.includes(gid)); // guruh tanlanmagan — hamma uchun
 async function hwOf(env, kind, gid){ const h = await J(env, `hw:${kind}:${gid}`, null); if (h && h.ids && h.ids.length) return h; const l = await J(env, "hw:" + kind, null); return hwFor(l, gid) ? l : null; }
 async function latestHw(env, gid){ const o = {}; for (const k of KINDS) o[k] = gid ? await hwOf(env, k, gid) : await J(env, "hw:" + k, null); return o; }
 const hwFor = (hw, gid) => hw && hw.ids && hw.ids.length && (!hw.groups || !hw.groups.length || hw.groups.includes(gid));
@@ -2054,7 +2062,7 @@ const WORKER = {
         const myG = (await getGroups(env)).filter(g => g.active !== false && (TT.admin || (TT.t.groups || []).includes(g.id))).map(g => ({id: g.id, title: g.title}));
         const myGid = myG.map(g => g.id);
         const writeHw = async (k, mk) => { const tgt = (b.groups || []).map(String).filter(x => myGid.includes(x)); const list = tgt.length ? tgt : (myGid.length ? myGid : ["*"]); let n = 0;
-          for (const gid of list) { const key = gid === "*" ? "hw:" + k : `hw:${k}:${gid}`; const old = await J(env, key, null); const v = mk(old, gid); if (v && !v.due && gid !== "*") { const g0 = (await getGroups(env)).find(x => String(x.id) === gid); if (g0) v.due = nextLesson(g0, dayKey()); } /* muddat yozilmasa — keyingi dars boshlanishi */ if (v) { await PUT(env, key, v); n = v.ids ? v.ids.length : n; } } return n; };
+          for (const gid of list) { const key = gid === "*" ? "hw:" + k : `hw:${k}:${gid}`; const old = await J(env, key, null); const v = mk(old, gid); if (v && !v.due && gid !== "*") { const g0 = (await getGroups(env)).find(x => String(x.id) === gid); if (g0) v.due = nextLesson(g0, dayKey()); } /* muddat yozilmasa — keyingi dars boshlanishi */ if (v) { await PUT(env, key, v); await hwRec(env, k, gid, v); n = v.ids ? v.ids.length : n; } } return n; };
         if (path === "/teacher/race/get") return out({ok: true, sets: await J(env, "race:sets", []), me: TT.name}); // Question Race — savol to'plamlari (hamma o'qituvchilarga umumiy)
         if (path === "/teacher/race/set" || path === "/teacher/race/del") { const sets = await J(env, "race:sets", []); let nx, e = null;
           if (path === "/teacher/race/del") nx = sets.filter(x => x.id !== b.id);
@@ -2080,8 +2088,9 @@ const WORKER = {
           if (kind === "speaking") for (const p of ["1.2", "2"]) bank[p] = await withImages(env, bank[p] || []);
           const homeworks = {}; for (const g of myG) { const h = await hwOf(env, kind, g.id); if (h) homeworks[g.id] = h; }
           const legacy = myG.length ? null : await J(env, "hw:" + kind, null);
-          const exams = JSON.parse(await env.KV.get("exams") || "[]").filter(e => e.kind === kind);
-          return out({bank, homeworks, homework: legacy, exams, groups: myG, me: {name: TT.name, admin: TT.admin}});
+          const exams = JSON.parse(await env.KV.get("exams") || "[]").filter(e => e.kind === kind && (TT.admin || !e.gids || !e.gids.length || e.gids.some(g => myGid.includes(g)) || e.by === TT.name));
+          const hist = {}; for (const g of myG) { const L0 = await J(env, `hwh:${kind}:${g.id}`, []); const cur = homeworks[g.id]; if (cur && !L0.some(x => x.at === cur.at)) L0.unshift({at: cur.at, title: cur.title, ids: cur.ids, due: cur.due || null}); hist[g.id] = L0; }
+          return out({bank, homeworks, homework: legacy, exams, hist, groups: myG, me: {name: TT.name, admin: TT.admin}});
         }
         if (path === "/teacher/import") {
           const items = b.items || []; let added = 0, skipped = 0, updated = 0;
@@ -2148,7 +2157,11 @@ const WORKER = {
           const exams = JSON.parse(await env.KV.get("exams") || "[]");
           const prev = exams.find(x => x.id === b.id); // yangi imtihon YOPIQ yaratiladi; o'qituvchi "Ochish" bilan yoqadi
           const act = b.active !== undefined ? !!b.active : (prev ? prev.active : false);
-          const e = {id: b.id || uid(), kind, name: clean(b.name, 80) || "Exam", ids: (b.ids || []).slice(0, 500), active: act, at: (prev && prev.at) || Date.now()};
+          const tm = v => { const x = +v; return x > 1.6e12 && x < 4e12 ? x : null; };
+          const gids = b.gids !== undefined ? (b.gids || []).map(String).filter(x => TT.admin || myGid.includes(x)) : ((prev && prev.gids) || []);
+          const from = b.from !== undefined ? tm(b.from) : ((prev && prev.from) || null), due = b.due !== undefined ? tm(b.due) : ((prev && prev.due) || null);
+          if (from && due && due <= from) return out({error: "Tugash vaqti boshlanish vaqtidan keyin bo'lishi kerak."}, 400);
+          const e = {id: b.id || uid(), kind, name: clean(b.name, 80) || "Exam", ids: (b.ids || (prev && prev.ids) || []).slice(0, 500), active: act, at: (prev && prev.at) || Date.now(), gids, from, due, by: (prev && prev.by) || TT.name};
           const i = exams.findIndex(x => x.id === e.id); if (i >= 0) exams[i] = {...exams[i], ...e}; else exams.push(e);
           await env.KV.put("exams", JSON.stringify(exams)); return out({ok: true, exam: e});
         }
@@ -2173,7 +2186,7 @@ const WORKER = {
       if (path === "/home") {
         const bank = await allBank(env, kind);
         const hw = stu ? await hwOf(env, kind, stu.gid) : JSON.parse(await env.KV.get("hw:" + kind) || "null");
-        const exams = JSON.parse(await env.KV.get("exams") || "[]").filter(e => e.kind === kind && e.active).map(e => ({id: e.id, name: e.name, at: e.at}));
+        const nowE = Date.now(); const exams = JSON.parse(await env.KV.get("exams") || "[]").filter(e => e.kind === kind && examOpen(e, nowE) && examFor(e, stu ? stu.gid : null)).map(e => ({id: e.id, name: e.name, at: e.at, due: e.due || null}));
         const counts = {}, topics = {};
         for (const p in bank) { counts[p] = bank[p].length; for (const it of bank[p]) topics[it.topic] = (topics[it.topic] || 0) + 1; }
         let homework = null;
@@ -2201,6 +2214,10 @@ const WORKER = {
         if (b.mode === "exam") {
           const e = JSON.parse(await env.KV.get("exams") || "[]").find(x => x.id === b.exam && x.kind === kind);
           if (!e) return out({error: "Imtihon topilmadi."}, 404);
+          if (!examFor(e, stu ? stu.gid : null)) return out({error: "Bu imtihon sizning guruhingiz uchun emas."}, 403);
+          if (!e.active) return out({error: "Imtihon yopilgan."}, 403);
+          if (e.from && Date.now() < e.from) return out({error: "Imtihon hali ochilmagan."}, 403);
+          if (e.due && Date.now() > e.due) return out({error: "Imtihon muddati tugagan."}, 403);
           items = compose(kind, bank, order, e.ids);
           if (!items.length) return out({error: "Bu imtihonda savol yo'q."}, 400);
           return out({title: e.name, items: await withImages(env, items)});
