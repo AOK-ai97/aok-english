@@ -218,6 +218,7 @@ async function withImages(env, items){
     return {...it, images: imgs};
   }));
 }
+async function qItems(env, r){ try { return (r.ids || []).length ? await withImages(env, await findItems(env, r.kind, r.ids)) : []; } catch (e) { return []; } } // natijadagi berilgan savollar (rasmlari bilan)
 async function findItems(env, kind, ids){
   const bank = await allBank(env, kind); const all = Object.values(bank).flat();
   return ids.map(id => all.find(x => x.id === id)).filter(Boolean);
@@ -275,9 +276,28 @@ const getProfile = (env, sid) => J(env, "p:" + sid, {h: []});
 function newPin(studs){ let p; do { p = String(1000 + Math.floor(Math.random() * 9000)); } while (studs.some(s => s.pin === p)); return p; }
 function parseLink(s){ const m = String(s || "").match(/t\.me\/c\/(\d+)\/(\d+)/); return m ? {chat: "-100" + m[1], thread: +m[2]} : null; }
 async function studentByPin(env, pin){
-  pin = String(pin || "").trim(); if (!/^\d{4}$/.test(pin)) return null;
+  pin = String(pin || "").trim();
+  if (/^\d{5}$/.test(pin)) { const c = (await getCands(env)).find(x => x.code === pin); return c ? candStu(c) : null; } // talabgor
+  if (!/^\d{4}$/.test(pin)) return null;
   return (await getStudents(env)).find(s => s.pin === pin) || null;
 }
+/* ---------------- Talabgorlar (guruhda bo'lmagan, 5 xonali kod) ---------------- */
+const getCands = env => J(env, "cands", []);
+const candStu = c => ({id: c.id, name: c.name, gid: "cand:" + c.by, pin: c.code, cand: c, thread: null, frozen: !!c.frozen});
+const candGid = r => "cand:" + (r.admin ? "admin" : r.t.id);
+function newCCode(cs){ let c; do { c = String(10000 + Math.floor(Math.random() * 90000)); } while (cs.some(x => x.code === c)); return c; }
+const CAND_DEF = {days: 7, lw: 2, ls: 2, exam: true, baza: false};
+function candMake(cs, by, name, o = {}){ const d = {...CAND_DEF, ...o};
+  return {id: "c" + uid(), name: String(name || "").trim().slice(0, 60) || "Talabgor", phone: String(o.phone || "").trim().slice(0, 30), code: newCCode(cs), by, at: Date.now(),
+    until: Date.now() + Math.max(1, Math.min(90, +d.days || 7)) * 864e5, perms: {exam: !!d.exam, baza: !!d.baza}, lw: Math.max(0, Math.min(50, +d.lw || 0)), ls: Math.max(0, Math.min(50, +d.ls || 0)), uw: 0, us: 0}; }
+function candBlock(c, kind){ // null = ruxsat bor, aks holda sabab
+  if (c.frozen) return "❄️ Kodingiz vaqtincha to'xtatilgan. O'qituvchingizga murojaat qiling.";
+  if (Date.now() > c.until) return "⌛ Kodingiz muddati tugagan. Yangi kod uchun o'qituvchingizga murojaat qiling.";
+  if (kind && (kind === "writing" ? (c.uw || 0) >= (c.lw || 0) : (c.us || 0) >= (c.ls || 0))) return `🔒 ${kind === "writing" ? "Writing" : "Speaking"} tekshiruvlari limiti tugagan (${kind === "writing" ? c.lw : c.ls} ta).`;
+  return null; }
+async function candUse(env, id, kind){ const cs = await getCands(env); const c = cs.find(x => x.id === id); if (!c) return; c[kind === "writing" ? "uw" : "us"] = (c[kind === "writing" ? "uw" : "us"] || 0) + 1; await PUT(env, "cands", cs); }
+async function candTg(env, c){ if (c.by === "admin") return String(env.OWNER_ID); const t = (await getTeachers(env)).find(x => x.id === c.by); return t && t.tg ? String(t.tg) : String(env.OWNER_ID); }
+const candLine = c => `${c.frozen ? "❄️ " : ""}<b>${H(c.name)}</b>${c.phone ? " · " + H(c.phone) : ""} — <code>${c.code}</code>\n   ⏳ ${Date.now() > c.until ? "muddati tugagan" : ddmm(c.until) + " gacha"} · ✍️ ${c.uw || 0}/${c.lw} · 🎤 ${c.us || 0}/${c.ls} · ${[c.perms.exam && "Exam", c.perms.baza && "Baza"].filter(Boolean).join(" + ") || "—"}`;
 
 /* ---------------- Telegram ---------------- */
 const sleep = ms => new Promise(z => setTimeout(z, ms));
@@ -1153,8 +1173,8 @@ async function holatText(env, g){
 }
 async function pinText(env, g){
   const studs = (await getStudents(env)).filter(s => s.gid === g.id);
-  return `🔑 <b>${H(g.title)} — PIN kodlar</b>\n\n` + studs.map((s, i) => `${i + 1}. ${H(s.name)} — <code>${s.pin}</code>${s.thread ? "" : " ⚠️"}`).join("\n") +
-    `\n\nSayt: Checker → Writing/Speaking → PIN kodni kiritadi.\n⚠️ = topic hali ulanmagan`;
+  return `🔑 <b>${H(g.title)} — PIN kodlar</b>\n\n` + studs.map((s, i) => `${i + 1}. ${s.frozen ? "❄️ " : ""}${H(s.name)} — <code>${s.pin}</code>${s.thread ? "" : " ⚠️"}`).join("\n") +
+    `\n\nSayt: Checker → Writing/Speaking → PIN kodni kiritadi.\n⚠️ = topic hali ulanmagan · ❄️ = muzlatilgan`;
 }
 
 /* ---------------- Haftalik hisobot ---------------- */
@@ -1215,6 +1235,7 @@ async function mainMenu(env, r, edit){
   const gs = await myGroups(env, r); const studs = await getStudents(env);
   const text = gs.length ? `👩‍🏫 <b>Support Teacher</b>${r.admin ? "" : ` · ${H(r.name)}`}\nGuruhni tanlang:` : `👩‍🏫 <b>Support Teacher</b>\nHali guruh yo'q.\n\nBotni guruhga qo'shing va <b>admin</b> qiling — guruh shu yerda o'zi paydo bo'ladi.`;
   const rows = gs.map(g => [{text: `📚 ${g.title} (${studs.filter(s => s.gid === g.id).length})`, callback_data: "g:" + g.id}]);
+  { const by = r.admin ? "admin" : r.t.id; const nc = (await getCands(env)).filter(c => c.by === by).length; rows.push([{text: `👤 Talabgorlar (${nc})`, callback_data: "cl"}]); }
   if (r.admin) rows.push([{text: "👩‍🏫 O'qituvchilar", callback_data: "tl"}]);
   return edit ? tg(env, "editMessageText", {chat_id: r.uid, message_id: edit, text, parse_mode: "HTML", ...kb(rows)}) : pm(env, r.uid, text, kb(rows));
 }
@@ -1222,6 +1243,7 @@ function groupKb(g, r){
   const rows = [[{text:"📝 Darsdan keyin feedback", callback_data:"fb:" + g.id}], [{text:"🎙 Speaking kuni", callback_data:"spd:" + g.id}],
     [{text:"📊 Natijalar", callback_data:"res:" + g.id}, {text:"📋 Davomat", callback_data:"dav:" + g.id}],
     [{text:"🔎 Holat", callback_data:"hol:" + g.id}, {text:"🔑 PIN kodlar", callback_data:"pin:" + g.id}],
+    [{text:"❄️ Muzlatish (pauza)", callback_data:"frz:" + g.id}],
     [{text:"📈 Haftalik hisobot", callback_data:"wk:" + g.id}, {text:"⚙️ Sozlamalar", callback_data:"set:" + g.id}]];
   if (r.admin) rows.push([{text:"🗑 Guruhni yopish", callback_data:"del1:" + g.id}]);
   rows.push([{text:"⬅️ Orqaga", callback_data:"menu"}]); return kb(rows);
@@ -1273,6 +1295,32 @@ async function wizardNext(env, w){
     return askNextLink(env, w);
   }
   await wizDel(env, w.uid); const r = await roleOf(env, w.uid); return groupMenu(env, r, g);
+}
+/* --- 👤 Talabgorlar (bot) --- */
+async function candsMenu(env, r, edit){
+  const by = r.admin ? "admin" : r.t.id; const cs = (await getCands(env)).filter(c => c.by === by).sort((a, b) => b.at - a.at);
+  const text = `👤 <b>Talabgorlar</b> — guruhda bo'lmagan o'quvchilar uchun 5 xonali kod.\nNatijalari (sahifalar + video) sizga shu yerga keladi.\n\n` + (cs.length ? cs.slice(0, 30).map((c, i) => `${i + 1}. ${candLine(c)}`).join("\n") : "Hali talabgor yo'q.");
+  const rows = cs.slice(0, 30).map(c => [{text: `${c.frozen ? "❄️ " : Date.now() > c.until ? "⌛ " : ""}${c.name} · ${c.code}`, callback_data: "c:" + c.id}]);
+  rows.unshift([{text: "➕ Yangi talabgor", callback_data: "ca"}]); rows.push([{text: "⬅️ Orqaga", callback_data: "menu"}]);
+  return edit ? tg(env, "editMessageText", {chat_id: r.uid, message_id: edit, text, parse_mode: "HTML", ...kb(rows)}) : pm(env, r.uid, text, kb(rows));
+}
+async function candCard(env, r, c, edit){
+  const on = x => x ? "✅" : "❌";
+  const text = `👤 ${candLine(c)}\n\nRuxsatlar va limitni pastdagi tugmalar bilan o'zgartiring. Talabgor saytda (Checker → Writing/Speaking) shu kodni kiritadi.\n📝 Exam uchun: o'qituvchi panelida imtihon yaratib, guruhlardan «👤 Talabgorlar»ni belgilang.`;
+  const rows = [[{text: `📝 Exam ${on(c.perms.exam)}`, callback_data: "cx:" + c.id + ":exam"}, {text: `📚 Baza ${on(c.perms.baza)}`, callback_data: "cx:" + c.id + ":baza"}],
+    [{text: "✍️ −1", callback_data: "cn:" + c.id + ":w-"}, {text: `✍️ Writing: ${c.lw} ta`, callback_data: "c:" + c.id}, {text: "✍️ +1", callback_data: "cn:" + c.id + ":w+"}],
+    [{text: "🎤 −1", callback_data: "cn:" + c.id + ":s-"}, {text: `🎤 Speaking: ${c.ls} ta`, callback_data: "c:" + c.id}, {text: "🎤 +1", callback_data: "cn:" + c.id + ":s+"}],
+    [{text: "⏳ 1 kun", callback_data: "cd:" + c.id + ":1"}, {text: "⏳ 3 kun", callback_data: "cd:" + c.id + ":3"}, {text: "⏳ 7 kun", callback_data: "cd:" + c.id + ":7"}, {text: "⏳ 30 kun", callback_data: "cd:" + c.id + ":30"}],
+    [{text: c.frozen ? "▶️ Muzlatishdan chiqarish" : "❄️ Muzlatish", callback_data: "cf:" + c.id}, {text: "🔄 Limitni nolga", callback_data: "cr:" + c.id}],
+    [{text: "➡️ Guruhga o'tkazish", callback_data: "cm:" + c.id}, {text: "🔑 Yangi kod", callback_data: "ck:" + c.id}],
+    [{text: "🗑 O'chirish", callback_data: "cdel:" + c.id}, {text: "⬅️ Ro'yxat", callback_data: "cl"}]];
+  return edit ? tg(env, "editMessageText", {chat_id: r.uid, message_id: edit, text, parse_mode: "HTML", ...kb(rows)}) : pm(env, r.uid, text, kb(rows));
+}
+async function freezeMenu(env, r, g, edit){
+  const ss = (await getStudents(env)).filter(s => s.gid === g.id);
+  const text = `❄️ <b>${H(g.title)} — muzlatish</b>\nMuzlatilgan o'quvchi saytga kirsa: «Siz muzlatilgansiz» deb chiqadi. Bosib yoqing/o'chiring.\n\n${ss.filter(s => s.frozen).length} ta muzlatilgan.`;
+  const rows = ss.map(s => [{text: `${s.frozen ? "❄️" : "🟢"} ${s.name}`, callback_data: `fz:${g.id}:${s.id}`}]); rows.push([{text: "⬅️ Orqaga", callback_data: "g:" + g.id}]);
+  return edit ? tg(env, "editMessageText", {chat_id: r.uid, message_id: edit, text, parse_mode: "HTML", ...kb(rows)}) : pm(env, r.uid, text, kb(rows));
 }
 async function teachersMenu(env, uid, edit){
   const ts = await getTeachers(env); const gs = (await getGroups(env)).filter(g => g.active !== false);
@@ -1346,6 +1394,11 @@ async function onPrivate(env, msg){
   if (msg.document || msg.photo) { if (w) await wizDel(env, me); return impAdd(env, r, msg); } // fayl/rasm — har doim vazifa importi (ochiq qolgan matn so'rovi bo'lsa ham)
   if (!w && text.length >= 60 && !text.startsWith("/")) return impAdd(env, r, msg); // worksheet matni → vazifa
   if (!w) return pm(env, me, "📡 Menyu uchun /start bosing.");
+  if (w.step === "cname") { // yangi talabgor: "Ism Familiya, +99890..." 
+    const m = text.match(/(\+?\d[\d\s\-()]{6,})/); const phone = m ? m[1].trim() : ""; const name = text.replace(m ? m[1] : "", "").replace(/[,;|]+\s*$/, "").trim();
+    if (!name) return pm(env, me, "Ism familiyasini yozing.");
+    const cs = await getCands(env); const c = candMake(cs, r.admin ? "admin" : r.t.id, name, {phone}); cs.push(c); await PUT(env, "cands", cs); await wizDel(env, me); return candCard(env, r, c);
+  }
   if (w.step === "tname" && r.admin) {
     const ts = await getTeachers(env); const t = {id: uid(), name: text.slice(0, 60), code: newCode(ts, env), tg: null, groups: [], at: Date.now()};
     ts.push(t); await PUT(env, "teachers", ts); await wizDel(env, me); return teacherCard(env, me, t);
@@ -1419,6 +1472,27 @@ async function onCallback(env, cq){
   const d = cq.data || "", chat = cq.message.chat.id, mid = cq.message.message_id;
   const gs = await getGroups(env); const [a, b, c] = d.split(":");
   if (a === "menu") return mainMenu(env, r, mid);
+  if (["cl", "ca", "c", "cx", "cn", "cd", "cf", "cr", "cm", "cmg", "ck", "cdel", "cdel2"].includes(a)) { // talabgorlar
+    if (a === "cl") return candsMenu(env, r, mid);
+    if (a === "ca") { await PUT(env, wizK(r.uid), {uid: r.uid, step: "cname"}); return pm(env, r.uid, "👤 Talabgorning <b>ism familiyasini</b> yozing (xohlasangiz telefoni bilan):\n<code>Aziza Karimova, +998901234567</code>"); }
+    const cs = await getCands(env); const cc = cs.find(x => x.id === b && (r.admin || x.by === r.t.id)); if (!cc) return candsMenu(env, r, mid);
+    if (a === "cx") cc.perms[c] = !cc.perms[c];
+    if (a === "cn") { const k = c[0] === "w" ? "lw" : "ls"; cc[k] = Math.max(0, Math.min(50, (cc[k] || 0) + (c[1] === "+" ? 1 : -1))); }
+    if (a === "cd") cc.until = Date.now() + (+c || 7) * 864e5;
+    if (a === "cf") cc.frozen = !cc.frozen;
+    if (a === "cr") { cc.uw = 0; cc.us = 0; }
+    if (a === "ck") cc.code = newCCode(cs);
+    if (a === "cdel") return tg(env, "editMessageText", {chat_id: chat, message_id: mid, parse_mode: "HTML", text: `⚠️ <b>${H(cc.name)}</b> o'chirilsinmi? Kodi ishlamay qoladi (natijalari qoladi).`, ...kb([[{text: "🗑 Ha, o'chir", callback_data: "cdel2:" + cc.id}, {text: "Yo'q", callback_data: "c:" + cc.id}]])});
+    if (a === "cdel2") { await PUT(env, "cands", cs.filter(x => x.id !== cc.id)); return candsMenu(env, r, mid); }
+    if (a === "cm") { const gs2 = await myGroups(env, r); return tg(env, "editMessageText", {chat_id: chat, message_id: mid, parse_mode: "HTML", text: `➡️ <b>${H(cc.name)}</b> qaysi guruhga o'tkazilsin? Unga oddiy 4 xonali PIN beriladi, natijalari tarixida qoladi.`, ...kb([...gs2.map(g2 => [{text: "📚 " + g2.title, callback_data: `cmg:${cc.id}:${g2.id}`}]), [{text: "⬅️ Orqaga", callback_data: "c:" + cc.id}]])}); }
+    if (a === "cmg") { const g2 = gs.find(x => x.id === c); if (!g2 || !canG(r, g2)) return;
+      const studs = await getStudents(env); const st = {id: cc.id, name: cc.name, gid: g2.id, pin: newPin(studs)}; studs.push(st); await PUT(env, "students", studs); await PUT(env, "cands", cs.filter(x => x.id !== cc.id));
+      return tg(env, "editMessageText", {chat_id: chat, message_id: mid, parse_mode: "HTML", text: `✅ <b>${H(st.name)}</b> → <b>${H(g2.title)}</b> guruhiga o'tkazildi.\n🔑 Yangi PIN: <code>${st.pin}</code>\n\nTopic'ini ulash: ⚙️ Sozlamalar → 🔗 Ulanmagan topiclarni ulash.`, ...kb([[{text: "⬅️ Talabgorlar", callback_data: "cl"}]])}); }
+    await PUT(env, "cands", cs); return candCard(env, r, cc, mid);
+  }
+  if (a === "fz" || a === "frz") { const g2 = gs.find(x => x.id === b); if (!g2 || !canG(r, g2)) return;
+    if (a === "fz") { const studs = await getStudents(env); const st = studs.find(x => x.id === c && x.gid === g2.id); if (st) { if (st.frozen) delete st.frozen; else st.frozen = true; await PUT(env, "students", studs); } }
+    return freezeMenu(env, r, g2, mid); }
   // o'qituvchilar (faqat bosh admin)
   if (["tl", "ta", "t", "tg", "tk", "td1", "td2"].includes(a)) {
     if (!r.admin) return;
@@ -1983,7 +2057,7 @@ const WORKER = {
       if (!env.RENDER_TOKEN || url.searchParams.get("rt") !== env.RENDER_TOKEN) return new Response("no", {status: 403});
       for (const id of await J(env, "rnd", [])) { const job = await J(env, "gj:" + id, null); if (!job || job.st !== "graded") { await nightPosted(env, id); continue; }
         const r = await env.KV.get(job.rkey); if (!r) { await nightPosted(env, id); continue; }
-        return new Response(JSON.stringify({id, sid: job.sid, r: JSON.parse(r)}), {headers: {"content-type": "application/json"}}); }
+        const rr = JSON.parse(r); rr._items = await qItems(env, rr); return new Response(JSON.stringify({id, sid: job.sid, r: rr}), {headers: {"content-type": "application/json"}}); }
       return new Response("{}", {headers: {"content-type": "application/json"}}); }
     /* ---------- Telegram webhook ---------- */
     if (path === "/tg" && req.method === "POST") {
@@ -2021,15 +2095,18 @@ const WORKER = {
         const fd = await req.formData(); let stu = await studentByPin(env, fd.get("code"));
         if (!stu && env.RENDER_TOKEN && fd.get("rt") === env.RENDER_TOKEN) stu = (await getStudents(env)).find(x => x.id === fd.get("sid")); // kechki render (GitHub) — o'quvchi nomidan
         if (!stu) return out({error: "PIN noto'g'ri."}, 401);
-        const g = (await getGroups(env)).find(x => x.id === stu.gid);
-        if (!g || !stu.thread) return out({error: "Sizning topic'ingiz hali ulanmagan — o'qituvchiga ayting."}, 400);
+        // talabgor — natija uni qo'shgan o'qituvchining shaxsiy chatiga (topic yo'q)
+        const g = stu.cand ? {id: await candTg(env, stu.cand), cand: 1} : (await getGroups(env)).find(x => x.id === stu.gid);
+        if (stu.cand) stu.thread = undefined;
+        if (!g || (!stu.thread && !stu.cand)) return out({error: "Sizning topic'ingiz hali ulanmagan — o'qituvchiga ayting."}, 400);
+        if (stu.cand) { const c = stu.cand; fd.set("caption", `👤 <b>TALABGOR</b> · ${H(c.name)}${c.phone ? " · 📞 " + H(c.phone) : ""} · kod <code>${c.code}</code>\n` + String(fd.get("caption") || "")); }
         const key = String(fd.get("key") || "");
         if (key.startsWith("gj:")) { // navbatdagi Speaking — video darhol topic'ga, natija kechasi
           const job = await J(env, key, null); if (!job || job.sid !== stu.id) return out({error: "Topilmadi."}, 404); if (job.vsent) return out({ok: true, dup: true});
           let vmid = null;
-          for (const video of fd.getAll("video").slice(0, 4)) if (video && video.size > 1000 && video.size <= 49e6) { const vf = new FormData(); vf.append("chat_id", g.id); vf.append("message_thread_id", String(stu.thread)); vf.append("supports_streaming", "true");
+          for (const video of fd.getAll("video").slice(0, 4)) if (video && video.size > 1000 && video.size <= 49e6) { const vf = new FormData(); vf.append("chat_id", g.id); if (stu.thread) vf.append("message_thread_id", String(stu.thread)); vf.append("supports_streaming", "true");
             const ext = /mp4/.test(video.type) ? "mp4" : "webm"; vf.append("video", video, `speaking.${ext}`); vf.append("caption", String(fd.get("caption") || "").slice(0, 1000));
-            let rv2 = await tgForm(env, "sendVideo", vf); if (!rv2.ok) { const df = new FormData(); df.append("chat_id", g.id); df.append("message_thread_id", String(stu.thread)); df.append("document", video, `speaking.${ext}`); df.append("caption", String(fd.get("caption") || "").slice(0, 1000)); rv2 = await tgForm(env, "sendDocument", df); }
+            let rv2 = await tgForm(env, "sendVideo", vf); if (!rv2.ok) { const df = new FormData(); df.append("chat_id", g.id); if (stu.thread) df.append("message_thread_id", String(stu.thread)); df.append("document", video, `speaking.${ext}`); df.append("caption", String(fd.get("caption") || "").slice(0, 1000)); rv2 = await tgForm(env, "sendDocument", df); }
             if (rv2.ok && !vmid) vmid = rv2.result.message_id; }
           job.vsent = Date.now(); if (vmid) job.vmid = vmid; await PUT(env, key, job, {expirationTtl: 10 * 86400}); return out({ok: true}); }
         const rv = await env.KV.getWithMetadata(key);
@@ -2047,18 +2124,18 @@ const WORKER = {
         const base = {chat_id: g.id, message_thread_id: stu.thread};
         const nj = fd.get("nid") ? await J(env, "gj:" + fd.get("nid"), null) : null; // kechki natija — qabul qilingan videoga javob sifatida
         const r0 = await say(env, g.id, String(fd.get("caption") || "").slice(0, 3500), {message_thread_id: stu.thread, ...(nj && nj.vmid ? {reply_to_message_id: nj.vmid, allow_sending_without_reply: true} : {})});
-        if (!r0.ok) return out({error: "Telegram: " + r0.description}, 502); await rmMark(env, g.id, stu.thread, r0.result.message_id);
+        if (!r0.ok) return out({error: "Telegram: " + r0.description}, 502); if (!stu.cand) await rmMark(env, g.id, stu.thread, r0.result.message_id);
         for (const video of fd.getAll("video").slice(0, 4)) if (video && video.size > 1000) {
           if (video.size > 49e6) await say(env, g.id, "⚠️ Video juda katta bo'lgani uchun yuborilmadi (50 MB dan ortiq).", {message_thread_id: stu.thread});
-          else { const vf = new FormData(); vf.append("chat_id", g.id); vf.append("message_thread_id", String(stu.thread)); vf.append("supports_streaming", "true");
+          else { const vf = new FormData(); vf.append("chat_id", g.id); if (stu.thread) vf.append("message_thread_id", String(stu.thread)); vf.append("supports_streaming", "true");
             const ext = /mp4/.test(video.type) ? "mp4" : "webm"; vf.append("video", video, `speaking.${ext}`); vf.append("caption", `🎥 ${stu.name} — ${rv.metadata.title || "Speaking"}`);
             const rv2 = await tgForm(env, "sendVideo", vf);
-            if (!rv2.ok) { const df = new FormData(); df.append("chat_id", g.id); df.append("message_thread_id", String(stu.thread)); df.append("document", video, `speaking.${ext}`); const rv3 = await tgForm(env, "sendDocument", df);
+            if (!rv2.ok) { const df = new FormData(); df.append("chat_id", g.id); if (stu.thread) df.append("message_thread_id", String(stu.thread)); df.append("document", video, `speaking.${ext}`); const rv3 = await tgForm(env, "sendDocument", df);
               if (!rv3.ok) { await say(env, g.id, `⚠️ Video yuborilmadi (${H(String(rv3.description || rv2.description || "Telegram xatosi").slice(0, 120))}).`, {message_thread_id: stu.thread}); await addLog(env, stu.id, [{t: "video_fail", msg: String(rv3.description || "").slice(0, 120), mb: Math.round(video.size / 1e5) / 10}]); } } }
         }
         const pages = fd.getAll("page").filter(f => f && f.size).slice(0, 20);
         for (let i = 0; i < pages.length; i += 10) {
-          const ch = pages.slice(i, i + 10); const pf = new FormData(); pf.append("chat_id", g.id); pf.append("message_thread_id", String(stu.thread));
+          const ch = pages.slice(i, i + 10); const pf = new FormData(); pf.append("chat_id", g.id); if (stu.thread) pf.append("message_thread_id", String(stu.thread));
           if (ch.length === 1) { pf.append("photo", ch[0], "page.png"); await tgForm(env, "sendPhoto", pf); }
           else { pf.append("media", JSON.stringify(ch.map((_, j) => ({type: "photo", media: `attach://p${j}`})))); ch.forEach((f, j) => pf.append(`p${j}`, f, `p${j}.png`)); await tgForm(env, "sendMediaGroup", pf); }
         }
@@ -2079,6 +2156,7 @@ const WORKER = {
         if (!TT) return out({error: "O'qituvchi kodi noto'g'ri."}, 401);
         const myG = (await getGroups(env)).filter(g => g.active !== false && (TT.admin || (TT.t.groups || []).includes(g.id))).map(g => ({id: g.id, title: g.title}));
         const myGid = myG.map(g => g.id);
+        const CG = "cand:" + (TT.admin ? "admin" : TT.t.id), myGidC = [...myGid, CG]; // o'qituvchining talabgorlari — imtihonlar uchun "guruh"
         const writeHw = async (k, mk) => { const tgt = (b.groups || []).map(String).filter(x => myGid.includes(x)); const list = tgt.length ? tgt : (myGid.length ? myGid : ["*"]); let n = 0;
           for (const gid of list) { const key = gid === "*" ? "hw:" + k : `hw:${k}:${gid}`; const old = await J(env, key, null); const v = mk(old, gid); if (v && !v.due && gid !== "*") { const g0 = (await getGroups(env)).find(x => String(x.id) === gid); if (g0) v.due = nextLesson(g0, dayKey()); } /* muddat yozilmasa — keyingi dars boshlanishi */ if (v) { await PUT(env, key, v); await hwRec(env, k, gid, v); n = v.ids ? v.ids.length : n; } } return n; };
         if (path === "/teacher/race/get") return out({ok: true, sets: await J(env, "race:sets", []), me: TT.name}); // Question Race — savol to'plamlari (hamma o'qituvchilarga umumiy)
@@ -2106,9 +2184,9 @@ const WORKER = {
           if (kind === "speaking") for (const p of ["1.2", "2"]) bank[p] = await withImages(env, bank[p] || []);
           const homeworks = {}; for (const g of myG) { const h = await hwOf(env, kind, g.id); if (h) homeworks[g.id] = h; }
           const legacy = myG.length ? null : await J(env, "hw:" + kind, null);
-          const exams = JSON.parse(await env.KV.get("exams") || "[]").filter(e => e.kind === kind && (TT.admin || !e.gids || !e.gids.length || e.gids.some(g => myGid.includes(g)) || e.by === TT.name));
+          const exams = JSON.parse(await env.KV.get("exams") || "[]").filter(e => e.kind === kind && (TT.admin || !e.gids || !e.gids.length || e.gids.some(g => myGidC.includes(g)) || e.by === TT.name));
           const hist = {}; for (const g of myG) { const L0 = await J(env, `hwh:${kind}:${g.id}`, []); const cur = homeworks[g.id]; if (cur && !L0.some(x => x.at === cur.at)) L0.unshift({at: cur.at, title: cur.title, ids: cur.ids, due: cur.due || null}); hist[g.id] = L0; }
-          return out({bank, homeworks, homework: legacy, exams, hist, groups: myG, me: {name: TT.name, admin: TT.admin}});
+          return out({bank, homeworks, homework: legacy, exams, hist, groups: myG, cg: {id: CG, title: "👤 Talabgorlar"}, me: {name: TT.name, admin: TT.admin}});
         }
         if (path === "/teacher/import") {
           const items = b.items || []; let added = 0, skipped = 0, updated = 0;
@@ -2176,7 +2254,7 @@ const WORKER = {
           const prev = exams.find(x => x.id === b.id); // yangi imtihon YOPIQ yaratiladi; o'qituvchi "Ochish" bilan yoqadi
           const act = b.active !== undefined ? !!b.active : (prev ? prev.active : false);
           const tm = v => { const x = +v; return x > 1.6e12 && x < 4e12 ? x : null; };
-          const gids = b.gids !== undefined ? (b.gids || []).map(String).filter(x => TT.admin || myGid.includes(x)) : ((prev && prev.gids) || []);
+          const gids = b.gids !== undefined ? (b.gids || []).map(String).filter(x => TT.admin || myGidC.includes(x)) : ((prev && prev.gids) || []);
           const from = b.from !== undefined ? tm(b.from) : ((prev && prev.from) || null), due = b.due !== undefined ? tm(b.due) : ((prev && prev.due) || null);
           if (from && due && due <= from) return out({error: "Tugash vaqti boshlanish vaqtidan keyin bo'lishi kerak."}, 400);
           const e = {id: b.id || uid(), kind, name: clean(b.name, 80) || "Exam", ids: (b.ids || (prev && prev.ids) || []).slice(0, 500), active: act, at: (prev && prev.at) || Date.now(), gids, from, due, by: (prev && prev.by) || TT.name};
@@ -2188,9 +2266,28 @@ const WORKER = {
           const res = []; let cursor;
           do { const l = await env.KV.list({prefix: "r:" + kind + ":", cursor}); res.push(...l.keys.map(k => ({key: k.name, ...(k.metadata || {})}))); cursor = l.list_complete ? null : l.cursor; } while (cursor);
           const sids = TT.admin ? null : new Set((await getStudents(env)).filter(s => myGid.includes(s.gid)).map(s => s.id));
-          return out({results: res.filter(r => !sids || sids.has(r.sid)).sort((x, y) => (y.at || 0) - (x.at || 0))});
+          return out({results: res.filter(r => !sids || sids.has(r.sid) || r.gid === CG).sort((x, y) => (y.at || 0) - (x.at || 0))});
         }
-        if (path === "/teacher/result") { const v = await env.KV.get(b.key); return v ? out(JSON.parse(v)) : out({error: "Topilmadi."}, 404); }
+        if (path === "/teacher/result") { const v = await env.KV.get(b.key); if (!v) return out({error: "Topilmadi."}, 404); const r = JSON.parse(v); r._items = await qItems(env, r); return out(r); }
+        /* --- talabgorlar va muzlatish --- */
+        if (path === "/teacher/cands") { const cs = await getCands(env); return out({cands: cs.filter(c => TT.admin || c.by === TT.t.id).sort((a, b) => b.at - a.at), groups: myG, def: CAND_DEF, cg: CG}); }
+        if (path === "/teacher/cand/save") { const cs = await getCands(env); let c = b.id ? cs.find(x => x.id === b.id && (TT.admin || x.by === TT.t.id)) : null;
+          if (b.id && !c) return out({error: "Talabgor topilmadi."}, 404);
+          if (!c) { if (!String(b.name || "").trim()) return out({error: "Ismini yozing."}, 400); c = candMake(cs, TT.admin ? "admin" : TT.t.id, b.name, b); cs.push(c); }
+          else { if (b.name !== undefined && String(b.name).trim()) c.name = clean(b.name, 60).trim(); if (b.phone !== undefined) c.phone = clean(b.phone, 30).trim();
+            if (+b.days) c.until = Date.now() + Math.max(1, Math.min(90, +b.days)) * 864e5;
+            if (b.lw !== undefined) c.lw = Math.max(0, Math.min(50, +b.lw || 0)); if (b.ls !== undefined) c.ls = Math.max(0, Math.min(50, +b.ls || 0));
+            if (b.exam !== undefined) c.perms.exam = !!b.exam; if (b.baza !== undefined) c.perms.baza = !!b.baza; if (b.frozen !== undefined) c.frozen = !!b.frozen;
+            if (b.reset) { c.uw = 0; c.us = 0; } if (b.newcode) c.code = newCCode(cs); }
+          await PUT(env, "cands", cs); return out({ok: true, cand: c}); }
+        if (path === "/teacher/cand/del") { const cs = await getCands(env); await PUT(env, "cands", cs.filter(c => !(c.id === b.id && (TT.admin || c.by === TT.t.id)))); return out({ok: true}); }
+        if (path === "/teacher/cand/move") { // guruhga o'tkazish: oddiy o'quvchi bo'ladi (natijalar tarixi saqlanadi)
+          const cs = await getCands(env); const c = cs.find(x => x.id === b.id && (TT.admin || x.by === TT.t.id)); if (!c) return out({error: "Talabgor topilmadi."}, 404);
+          if (!myGid.includes(String(b.gid))) return out({error: "Guruhni tanlang."}, 400);
+          const studs = await getStudents(env); const st = {id: c.id, name: c.name, gid: String(b.gid), pin: newPin(studs)}; studs.push(st); await PUT(env, "students", studs);
+          await PUT(env, "cands", cs.filter(x => x.id !== c.id)); return out({ok: true, student: st}); }
+        if (path === "/teacher/stu/freeze") { const studs = await getStudents(env); const st = studs.find(x => x.id === b.id && myGid.includes(x.gid)); if (!st) return out({error: "O'quvchi topilmadi."}, 404);
+          st.frozen = !!b.frozen; if (!st.frozen) delete st.frozen; await PUT(env, "students", studs); return out({ok: true, frozen: !!st.frozen}); }
         if (path === "/teacher/delresult") { await env.KV.delete(b.key); return out({ok: true}); }
         return out({error: "Noma'lum manzil."}, 404);
       }
@@ -2198,15 +2295,17 @@ const WORKER = {
       /* ---------- O'QUVCHI (PIN yoki umumiy sinf kodi) ---------- */
       const stu = await studentByPin(env, b.code);
       if (!stu && (!env.CLASS_CODE || (b.code || "").trim() !== env.CLASS_CODE)) return out({error: "PIN kod noto'g'ri."}, 401);
-      const gName = async () => stu ? ((await getGroups(env)).find(g => g.id === stu.gid) || {}).title || "" : "";
+      if (stu && !stu.cand && stu.frozen) return out({error: "❄️ Siz muzlatilgansiz — hozircha saytdan foydalana olmaysiz. O'qituvchingizga murojaat qiling.", frozen: true}, 403);
+      const CAND = stu && stu.cand; if (CAND && path !== "/log") { const why = candBlock(CAND); if (why) return out({error: why, frozen: true}, 403); }
+      const gName = async () => CAND ? "Talabgor" : stu ? ((await getGroups(env)).find(g => g.id === stu.gid) || {}).title || "" : "";
 
       if (path === "/log") { if (stu) await addLog(env, stu.id, (b.events || []).slice(0, 80).map(cleanEv)); return out({ok: true}); }
       if (path === "/home") {
         const bank = await allBank(env, kind);
-        const hw = stu ? await hwOf(env, kind, stu.gid) : JSON.parse(await env.KV.get("hw:" + kind) || "null");
-        const nowE = Date.now(); const exams = JSON.parse(await env.KV.get("exams") || "[]").filter(e => e.kind === kind && examOpen(e, nowE) && examFor(e, stu ? stu.gid : null)).map(e => ({id: e.id, name: e.name, at: e.at, due: e.due || null}));
+        const hw = CAND ? null : stu ? await hwOf(env, kind, stu.gid) : JSON.parse(await env.KV.get("hw:" + kind) || "null");
+        const nowE = Date.now(); const exams = CAND && !CAND.perms.exam ? [] : JSON.parse(await env.KV.get("exams") || "[]").filter(e => e.kind === kind && examOpen(e, nowE) && (CAND ? (e.gids || []).includes(stu.gid) : examFor(e, stu ? stu.gid : null))).map(e => ({id: e.id, name: e.name, at: e.at, due: e.due || null}));
         const counts = {}, topics = {};
-        for (const p in bank) { counts[p] = bank[p].length; for (const it of bank[p]) topics[it.topic] = (topics[it.topic] || 0) + 1; }
+        if (!CAND || CAND.perms.baza) for (const p in bank) { counts[p] = bank[p].length; for (const it of bank[p]) topics[it.topic] = (topics[it.topic] || 0) + 1; }
         let homework = null;
         if (hw && hw.ids && hw.ids.length) {
           homework = {title: hw.title, at: hw.at, due: hw.due || null, items: await withImages(env, await findItems(env, kind, hw.ids))};
@@ -2217,7 +2316,7 @@ const WORKER = {
         if (stu) { const P = await getProfile(env, stu.id); const last = (P.h || []).filter(e => e.k === "speaking" && !e.q && ["hw", "baza"].includes(e.m) && Date.now() - e.at < 7 * 864e5).slice(-1)[0];
           if (last) { const rv = await env.KV.getWithMetadata("r:speaking:" + last.at); if (rv.value && !(rv.metadata && rv.metadata.pronHash)) { const r = JSON.parse(rv.value); if ((r.pron || []).length) pron = {key: r.key, at: r.at, title: r.title, student_name: r.student_name, pron: r.pron, kind: "speaking"};
             const pct = {}, left = {}; for (const p of r.pron.slice(0, 30)) { const v = String(await env.KV.get(`pa:${clean(r.key || "", 80)}:${norm(p.word).slice(0, 40)}`) || "0").split("|"); left[p.word] = Math.max(0, 3 - (+v[0] || 0)); if (v[1] !== undefined && v[1] !== "") pct[p.word] = +v[1]; } pron.pct = pct; pron.left = left; } } }
-        return out({homework, exams, counts, topics, pron, me: stu ? {name: stu.name, group: await gName(), linked: !!stu.thread} : null});
+        return out({homework, exams, counts, topics, pron, me: stu ? {name: stu.name, group: await gName(), linked: !!(stu.thread || CAND), ...(CAND ? {cand: {until: CAND.until, exam: !!CAND.perms.exam, baza: !!CAND.perms.baza, left: Math.max(0, kind === "writing" ? CAND.lw - (CAND.uw || 0) : CAND.ls - (CAND.us || 0))}} : {})} : null});
       }
       if (path === "/me") {
         if (!stu) return out({error: "Natijalaringizni ko'rish uchun shaxsiy PIN kod bilan kiring."}, 401);
@@ -2229,10 +2328,12 @@ const WORKER = {
         const bank = await allBank(env, kind);
         const order = kind === "writing" ? WPARTS : SPARTS;
         let items;
+        if (CAND) { if (b.mode === "exam" ? !CAND.perms.exam : !CAND.perms.baza) return out({error: "Bu bo'lim sizning kodingiz uchun ochilmagan."}, 403);
+          const why = candBlock(CAND, kind); if (why) return out({error: why}, 403); }
         if (b.mode === "exam") {
           const e = JSON.parse(await env.KV.get("exams") || "[]").find(x => x.id === b.exam && x.kind === kind);
           if (!e) return out({error: "Imtihon topilmadi."}, 404);
-          if (!examFor(e, stu ? stu.gid : null)) return out({error: "Bu imtihon sizning guruhingiz uchun emas."}, 403);
+          if (CAND ? !(e.gids || []).includes(stu.gid) : !examFor(e, stu ? stu.gid : null)) return out({error: "Bu imtihon sizning guruhingiz uchun emas."}, 403);
           if (!e.active) return out({error: "Imtihon yopilgan."}, 403);
           if (e.from && Date.now() < e.from) return out({error: "Imtihon hali ochilmagan."}, 403);
           if (e.due && Date.now() > e.due) return out({error: "Imtihon muddati tugagan."}, 403);
@@ -2254,7 +2355,8 @@ const WORKER = {
       const tagLine = () => { const t = prevTags(prof); return t.length ? `\nTags already used for this student's earlier mistakes (reuse EXACTLY the same tag text when a mistake is of the same kind): ${t.join(" | ")}` : ""; };
 
       // Uyga vazifa va Baza — kechasi (00:00–05:00) tekshiriladi: hozir faqat qabul qilinadi
-      if ((path === "/writing" || path === "/speaking") && ["hw", "baza"].includes(b.mode) && !b.__night) {
+      if (CAND && (path === "/writing" || path === "/speaking")) { const why = candBlock(CAND, path.slice(1)); if (why) return out({error: why}, 403); if (b.mode === "hw" || (b.mode === "exam" ? !CAND.perms.exam : !CAND.perms.baza)) return out({error: "Bu bo'lim sizning kodingiz uchun ochilmagan."}, 403); }
+      if ((path === "/writing" || path === "/speaking") && ["hw", "baza"].includes(b.mode) && !b.__night && !CAND) { // talabgor — darhol tekshiriladi
         if (!stu) return out({error: "Avval kodingiz bilan kiring."}, 401); const kind = path === "/writing" ? "writing" : "speaking";
         if (L(Date.now()).getUTCHours() < 5) return out({error: "⏰ Ertaroq topshirish kerak edi — endi 05:00 dan keyin topshirasiz.", pause: true}, 423);
         if (path === "/writing" && !(b.images || []).length && !b.text) return out({error: "Rasm yuklang."}, 400);
@@ -2298,14 +2400,14 @@ const WORKER = {
         v.forEach((x, i) => { r.tasks[i].ideal = x.text; r.tasks[i].ideal_verified = !!x.verified; });
         skillTotal(r, r.tasks, WMAX, "task");
         if (stu) { r.student_name = stu.name; r.repeats = markRepeats(r.tasks.map(t => t.errors), ruleCounts(prof)); }
-        r.kind = "writing"; r.mode = clean(b.mode, 10); r.title = clean(b.title, 120); r.at = +b.__night || Date.now(); r.away = away;
+        r.kind = "writing"; r.ids = (b.ids || []).slice(0, 12).map(String); r.mode = clean(b.mode, 10); r.title = clean(b.title, 120); r.at = +b.__night || Date.now(); r.away = away;
         const hi = await hwInfo(); if (hi) r.late = hi.late;
         const prevW = (prof.h || []).filter(e => e.k === "writing" && !e.q && e.at < r.at).slice(-1)[0]; if (prevW) r.prev = {tot: prevW.tot, max: prevW.max, at: prevW.at};
         const sc = {}; r.tasks.forEach(t => sc["t" + t.task.replace(".", "")] = t.overall);
         r.key = `r:writing:${r.at}`;
         await env.KV.put(r.key, JSON.stringify(r), {metadata: {name: r.student_name, sid: stu ? stu.id : null, gid: stu ? stu.gid : null, grp: await gName(), mode: r.mode, title: r.title, total: r.total, max: r.max, s75: r.s75, off: r.tasks.some(t => t.on_topic === false), miss: r.tasks.some(t => t.missing), late: !!r.late, away, at: r.at, ...sc}});
         if (stu) await saveProfile(env, stu, {at: r.at, k: "writing", m: r.mode, t: r.title, tot: r.total, max: r.max, s75: r.s75, tasks: r.tasks.filter(t => !t.missing).map(t => t.task).join(","), cr: critAvg(r.tasks.filter(t => !t.missing)), rules: [...new Set(r.tasks.flatMap(t => (t.errors || []).map(e => String(e.rule || "").toLowerCase().trim()).filter(Boolean)))].slice(0, 20), ...(hi ? {hw: hi.at, late: hi.late} : {})});
-        r.saved = true; r.can_send = !!(stu && stu.thread);
+        r.saved = true; r.can_send = !!(stu && (stu.thread || CAND)); if (CAND) { r.cand = 1; await candUse(env, CAND.id, "writing"); }
         if (stu) await addLog(env, stu.id, [{t: "graded", kind: "writing", mode: r.mode, title: r.title, score: r.total, max: r.max}]);
         await idemDone(env, idem, r.key); IDK = null;
         return out(r);
@@ -2342,7 +2444,7 @@ const WORKER = {
         const v = await verifyIdeals(env, (r.parts || []).map((p, i) => ({id: String(i), label: "Part " + p.part, max: p.max, context: p.question, text: p.overall > 0 ? p.ideal : ""})), S_CRIT.replace(/"Pronunciation"[^,]*,/, ""));
         v.forEach((x, i) => { r.parts[i].ideal = x.text; r.parts[i].ideal_verified = !!x.verified; });
         skillTotal(r, r.parts, SMAX, "part"); r.overall = r.total; // overall = qismlar yig'indisi
-        r.kind = "speaking"; r.student_name = stu ? stu.name : (clean(b.name, 80) || "Noma'lum"); r.mode = clean(b.mode, 10); r.title = clean(b.title, 120); r.at = +b.__night || Date.now(); r.away = away;
+        r.kind = "speaking"; r.ids = (b.ids || []).slice(0, 12).map(String); r.student_name = stu ? stu.name : (clean(b.name, 80) || "Noma'lum"); r.mode = clean(b.mode, 10); r.title = clean(b.title, 120); r.at = +b.__night || Date.now(); r.away = away;
         if (stu) r.repeats = markRepeats(r.parts.map(p => p.errors), ruleCounts(prof));
         const hi = await hwInfo(); if (hi) r.late = hi.late;
         const prevS = (prof.h || []).filter(e => e.k === "speaking" && !BAD_SP(e) && !e.q && e.at < r.at).slice(-1)[0]; if (prevS) r.prev = {tot: prevS.tot, max: prevS.max, at: prevS.at};
@@ -2350,7 +2452,7 @@ const WORKER = {
         await env.KV.put(r.audio_key, JSON.stringify(clips.map(c => ({mime: c.mime, audio: c.audio}))), {expirationTtl: 86400});
         await env.KV.put(r.key, JSON.stringify(r), {metadata: {name: r.student_name, sid: stu ? stu.id : null, gid: stu ? stu.gid : null, grp: await gName(), mode: r.mode, title: r.title, total: r.total, max: r.max, s75: r.s75, ...Object.fromEntries((r.parts || []).map(p => ["p" + p.part.replace(".", ""), p.overall])), parts: (r.parts || []).map(p => p.part).join(","), miss: (r.parts || []).some(p => (p.unanswered || []).length), late: !!r.late, away, at: r.at}});
         if (stu) await saveProfile(env, stu, {at: r.at, k: "speaking", m: r.mode, t: r.title, tot: r.total, max: r.max, s75: r.s75, parts: (r.parts || []).map(p => p.part).join(","), cr: critAvg(r.parts), rules: [...new Set(r.parts.flatMap(p => (p.errors || []).map(e => String(e.rule || "").toLowerCase().trim()).filter(Boolean)))].slice(0, 20), ...(hi ? {hw: hi.at, late: hi.late} : {})});
-        r.saved = true; r.can_send = !!(stu && stu.thread); await idemDone(env, idem, r.key); IDK = null;
+        r.saved = true; r.can_send = !!(stu && (stu.thread || CAND)); if (CAND) { r.cand = 1; await candUse(env, CAND.id, "speaking"); } await idemDone(env, idem, r.key); IDK = null;
         if (stu) { await addLog(env, stu.id, [{t: "graded", kind: "speaking", mode: r.mode, title: r.title, score: r.total, max: r.max, pron: (r.pron || []).length}]);
           if (stu.thread && r.mode === "exam" && (r.pron || []).length) await PUT(env, "pq:" + r.at, {sid: stu.id, gid: stu.gid, words: r.pron.map(p => p.word)}, {expirationTtl: 2 * 86400}); }
         return out(r);
