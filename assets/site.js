@@ -107,3 +107,4 @@ document.querySelectorAll('.aplayer').forEach(el=>{
 });
 document.addEventListener('contextmenu',e=>{if(e.target.closest('audio,.aplayer'))e.preventDefault()},true);
 })();
+;try{const a=document.querySelector('.bar nav a[aria-current="page"]');if(a&&a.parentElement.scrollWidth>a.parentElement.clientWidth)a.parentElement.scrollLeft=a.offsetLeft-(a.parentElement.clientWidth-a.offsetWidth)/2}catch(e){}

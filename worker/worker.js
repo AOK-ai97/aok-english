@@ -2459,6 +2459,12 @@ const WORKER = {
         }
         const v = await verifyIdeals(env, (r.parts || []).map((p, i) => ({id: String(i), label: "Part " + p.part, max: p.max, context: p.question, text: p.overall > 0 ? p.ideal : ""})), S_CRIT.replace(/"Pronunciation"[^,]*,/, ""));
         v.forEach((x, i) => { r.parts[i].ideal = x.text; r.parts[i].ideal_verified = !!x.verified; });
+        { // so'ralgan, lekin natijada yo'q qism (javob berilmagan) — 0 ball bilan qo'shiladi, jami 21 dan hisoblanadi
+          const asked = [...new Set((b.clips || []).map(c => String(c.part || "")).filter(x => SMAX[x]))];
+          for (const pt of asked) if (!r.parts.some(x => x.part === pt))
+            r.parts.push({part: pt, max: SMAX[pt], missing: true, question: "", transcript: "", unanswered: [], errors: [], overall: 0, ideal: "", max_tips: ["Bu qismga ham javob bering — javobsiz qism 0 ball oladi."],
+              criteria: ["Fluency & Coherence", "Lexical Resource", "Grammatical Range & Accuracy", "Pronunciation", "Task Response"].map(n => ({name: n, score: 0, comment: "Javob berilmagan."}))});
+          r.parts.sort((x, y) => ["1.1", "1.2", "2", "3"].indexOf(x.part) - ["1.1", "1.2", "2", "3"].indexOf(y.part)); }
         skillTotal(r, r.parts, SMAX, "part"); r.overall = r.total; // overall = qismlar yig'indisi
         r.kind = "speaking"; r.ids = (b.ids || []).slice(0, 12).map(String); r.student_name = stu ? stu.name : (clean(b.name, 80) || "Noma'lum"); r.mode = clean(b.mode, 10); r.title = clean(b.title, 120); r.at = +b.__night || Date.now(); r.away = away;
         if (stu) r.repeats = markRepeats(r.parts.map(p => p.errors), ruleCounts(prof));

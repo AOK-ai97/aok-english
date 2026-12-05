@@ -212,3 +212,5 @@ body.guarded .shield{display:grid}
 .aplayer .ap-time{font-variant-numeric:tabular-nums;font-size:14px;opacity:.75;min-width:92px}
 .aplayer .ap-rates{display:flex;gap:4px}.aplayer .ap-rates button{border:1px solid rgba(31,56,100,.25);background:transparent;color:inherit;border-radius:8px;padding:4px 7px;font-size:13px;cursor:pointer}
 .aplayer .ap-rates button.on{background:#1E7A46;color:#fff;border-color:#1E7A46}
+/* telefon: menyu alohida qatorda, to'liq kenglikda (tugmalar kesilib qolmasin) */
+@media (max-width:600px){.bar .wrap{flex-wrap:wrap;row-gap:6px}.bar nav{order:3;width:100%;margin-left:0;padding-bottom:2px;scrollbar-width:none}.bar nav::-webkit-scrollbar{display:none}}
