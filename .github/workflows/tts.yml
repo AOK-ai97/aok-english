@@ -1,0 +1,37 @@
+name: TTS (speaking questions audio)
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+  repository_dispatch:
+    types: [tts]
+  push:
+    branches: [main]
+    paths: ["tools/tts_gen.py", ".github/workflows/tts.yml"]
+concurrency: { group: tts, cancel-in-progress: false }
+permissions: { contents: write, pages: write }
+jobs:
+  tts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install edge-tts==7.4.2
+      - name: Fetch list & generate
+        env: { CF: "${{ secrets.CLOUDFLARE_API_TOKEN }}" }
+        run: |
+          export RT=$(printf '%s' "$CF:aok-render-v1" | sha256sum | cut -c1-40)
+          echo "::add-mask::$RT"
+          curl -sf -G "https://aok-checker.ozodbekadilov092.workers.dev/tts/list" --data-urlencode "rt=$RT" -o list.json
+          python tools/tts_gen.py
+          rm -f list.json
+      - name: Commit
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          git add assets/tts
+          if git diff --cached --quiet; then echo "yangi audio yo'q"; exit 0; fi
+          git -c user.name="aok-tts" -c user.email="tts@aok.local" commit -qm "tts: speaking audio ($(git diff --cached --name-only | wc -l))"
+          for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" >/dev/null || true

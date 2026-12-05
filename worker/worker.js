@@ -214,7 +214,14 @@ async function verifyIdeals(env, list, crit){ if (!env.VERIFY_IDEALS) return lis
 
 /* ================= KV: BAZA ================= */
 async function getBank(env, kind, part){ const v = await env.KV.get(`b:${kind}:${part}`); return v ? JSON.parse(v) : []; }
-async function putBank(env, kind, part, arr){ await env.KV.put(`b:${kind}:${part}`, JSON.stringify(arr)); }
+async function putBank(env, kind, part, arr){ await env.KV.put(`b:${kind}:${part}`, JSON.stringify(arr)); if (kind === "speaking") await ttsKick(env); }
+/* ---- Savollarni tabiiy ovozda o'qish: matn → xesh → assets/tts/<h>.mp3 (GitHub Actions edge-tts yasaydi) ---- */
+const ttsNorm = t => String(t || "").replace(/\s+/g, " ").trim();
+function ttsHash(t){ t = ttsNorm(t); let a = 0x811c9dc5, b = 0x01000193 ^ t.length; for (let i = 0; i < t.length; i++){ const c = t.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = Math.imul(b ^ c, 2246822519) >>> 0; b = (b ^ (b >>> 13)) >>> 0; } return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0"); }
+const P3TAIL = " You have one minute to prepare. Then speak for two minutes about both sides.";
+function ttsTexts(it){ const q = it.q || []; if (it.part === "1.1") return q.slice(0, 1); if (it.part === "1.2") return q; if (it.part === "2") return [q.join(" ")]; if (it.part === "3") return [(q[0] || "").replace(/[.!?]*$/, ".") + P3TAIL]; return []; }
+let TTSK = 0; async function ttsKick(env){ if (!env.GH_PAT || Date.now() - TTSK < 60e3) return; TTSK = Date.now();
+  try { await fetch(`https://api.github.com/repos/${env.GH_REPO || "AOK-ai97/aok-english"}/dispatches`, {method: "POST", headers: {Authorization: "Bearer " + env.GH_PAT, Accept: "application/vnd.github+json", "User-Agent": "aok-radar", "content-type": "application/json"}, body: JSON.stringify({event_type: "tts"})}); } catch (e) {} }
 async function allBank(env, kind){ const ps = kind==="writing" ? WPARTS : SPARTS; const o = {}; for (const p of ps) o[p] = await getBank(env, kind, p); return o; }
 async function withImages(env, items){
   return Promise.all(items.map(async it => {
@@ -2058,6 +2065,10 @@ const WORKER = {
       for (const k of keys) { if (k.startsWith("meta:")) { const rv = await env.KV.getWithMetadata(k.slice(5)); out0[k] = {meta: rv.metadata, len: (rv.value || "").length}; continue; }
         if (k.endsWith("*")) { const L0 = await env.KV.list({prefix: k.slice(0, -1), limit: 60}); out0[k] = {}; for (const x of L0.keys) out0[k][x.name] = String(await env.KV.get(x.name) || "").slice(0, 4000); } else out0[k] = String(await env.KV.get(k) || "").slice(0, 20000); }
       return new Response(JSON.stringify(out0), {headers: {"content-type": "application/json"}}); }
+    if (path === "/tts/list") { // GitHub tts workflow: ovozlanadigan barcha speaking matnlari
+      if (!env.RENDER_TOKEN || url.searchParams.get("rt") !== env.RENDER_TOKEN) return new Response("no", {status: 403});
+      const seen = new Set(), out1 = []; for (const p of ["1.1", "1.2", "2", "3"]) for (const it of await getBank(env, "speaking", p)) for (const t of ttsTexts({...it, part: p})) { const n = ttsNorm(t); if (!n) continue; const h = ttsHash(n); if (!seen.has(h)) { seen.add(h); out1.push({h, t: n}); } }
+      return new Response(JSON.stringify(out1), {headers: {"content-type": "application/json"}}); }
     if (path === "/night/next") { // GitHub render: navbatdagi tekshirilgan natija
       if (!env.RENDER_TOKEN || url.searchParams.get("rt") !== env.RENDER_TOKEN) return new Response("no", {status: 403});
       for (const id of await J(env, "rnd", [])) { const job = await J(env, "gj:" + id, null); if (!job || job.st !== "graded") { await nightPosted(env, id); continue; }

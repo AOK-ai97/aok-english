@@ -43,7 +43,7 @@ async function postRetry(path,body,label){
       loading(true,null,label)}
   }
 }
-const step=n=>{$$("[data-step]").forEach(e=>e.hidden=e.dataset.step!==String(n));window.scrollTo({top:0,behavior:"smooth"})};
+const step=n=>{$$("[data-step]").forEach(e=>e.hidden=e.dataset.step!==String(n));document.body.classList.toggle("sp-live",n===3&&PAGE==="speaking");window.scrollTo({top:0,behavior:"smooth"})}; // speaking imtihoni — butun ekran
 const imgSrc=im=>typeof im==="string"?im:im&&im.url?im.url:(im&&im.data?("data:image/jpeg;base64,"+im.data):(im&&im.thumb)||"");
 const b64=blob=>new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result.split(",")[1]);fr.onerror=rej;fr.readAsDataURL(blob)});
 function compress(file,max=1800,q=.85){return new Promise((res,rej)=>{const img=new Image();const u=URL.createObjectURL(file);
@@ -56,12 +56,27 @@ let TTSV=null;function ttsVoice(){if(TTSV)return TTSV;try{const vs=speechSynthes
   const sc=v=>(/natural|neural|online/i.test(v.name)?50:0)+(/google/i.test(v.name)?30:0)+(/(sonia|libby|ryan|aria|jenny|guy|samantha|daniel|serena|karen|moira|arthur|martha)/i.test(v.name)?20:0)+(/en[-_]gb/i.test(v.lang)?8:/en[-_]us/i.test(v.lang)?6:0)+(v.localService?0:3);
   TTSV=vs.sort((a,b)=>sc(b)-sc(a))[0];return TTSV}catch(e){return null}}
 try{speechSynthesis.onvoiceschanged=()=>{TTSV=null}}catch(e){}
-function ttsPrime(){try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}catch(e){}} // iOS: birinchi bosishda ruxsat
-function readAloud(text){return new Promise(res=>{let done=false;const fin=r=>{if(done)return;done=true;clearTimeout(to);try{speechSynthesis.cancel()}catch(e){}CUR=null;res(r)};
-  if(!window.speechSynthesis||!text){return res("none")}
-  const to=setTimeout(()=>fin("time"),Math.min(60000,2500+text.split(/\s+/).length*520));CUR={fin,phase:"read"};
+// Asosiy yo'l: oldindan yasalgan tabiiy ovozli mp3 (assets/tts/<xesh>.mp3, Microsoft Neural ovozi) — har qanday telefon/Telegram brauzerida ishlaydi.
+// mp3 hali yo'q bo'lsa — qurilmaning o'z ovozi (speechSynthesis).
+const ttsNorm=t=>String(t||"").replace(/\s+/g," ").trim();
+function ttsHash(t){t=ttsNorm(t);let a=0x811c9dc5,b=0x01000193^t.length;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,16777619)>>>0;b=Math.imul(b^c,2246822519)>>>0;b=(b^(b>>>13))>>>0}return a.toString(16).padStart(8,"0")+b.toString(16).padStart(8,"0")}
+const P3TAIL=" You have one minute to prepare. Then speak for two minutes about both sides.";
+const SIL="data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+let TTSA=null;
+function ttsPrime(){ // birinchi bosishda (gesture) ovoz qulfini ochish — iOS/Android/Telegram
+  try{if(!TTSA){TTSA=new Audio();TTSA.preload="auto";TTSA.setAttribute("playsinline","")}TTSA.src=SIL;const p=TTSA.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}
+  try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}catch(e){}}
+function speakSynth(text,fin){if(!window.speechSynthesis)return fin("none");
   try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);const v=ttsVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang="en-GB";u.rate=.92;u.pitch=1;
-    u.onend=()=>setTimeout(()=>fin("end"),250);u.onerror=()=>fin("err");speechSynthesis.speak(u)}catch(e){fin("err")}})}
+    u.onend=()=>setTimeout(()=>fin("end"),250);u.onerror=()=>fin("err");speechSynthesis.speak(u)}catch(e){fin("err")}}
+function readAloud(text){text=ttsNorm(text);return new Promise(res=>{let done=false;
+  const fin=r=>{if(done)return;done=true;clearTimeout(to);try{TTSA&&TTSA.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}CUR=null;res(r)};
+  if(!text)return res("none");
+  const to=setTimeout(()=>fin("time"),Math.min(90000,4000+text.split(/\s+/).length*600));CUR={fin,phase:"read"};
+  const url=new URL("../assets/tts/"+ttsHash(text)+".mp3",location.href).href;
+  try{if(!TTSA){TTSA=new Audio();TTSA.setAttribute("playsinline","")}
+    TTSA.onended=()=>setTimeout(()=>fin("end"),200);TTSA.onerror=()=>{if(!done)speakSynth(text,fin)};
+    TTSA.src=url;const p=TTSA.play();if(p&&p.catch)p.catch(()=>{if(!done)speakSynth(text,fin)})}catch(e){speakSynth(text,fin)}})}
 function sayWord(w){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(w);u.lang="en-GB";u.rate=.8;
   const vs=speechSynthesis.getVoices();const v=vs.find(v=>/en-GB/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
 /* IndexedDB — tugallanmagan speakingni saqlash (sahifa yopilsa ham yo'qolmaydi) */
@@ -405,7 +420,8 @@ async function loadMe(){
 
 /* ================= BOSHLASH ================= */
 let RUN=null;
-async function startRun(mode,btn){
+async function startRun(mode,btn){if(PAGE==="speaking")ttsPrime(); // bosish paytida ovoz qulfini ochamiz
+
   msg("");
   if(PAGE==="speaking"&&!ME){const n=$("#ck_name").value.trim();if(!n) return msg("Ism familiyangizni yozing.",true);ls.set("aok_name",n)}
   let data;
@@ -531,7 +547,7 @@ async function speakingRun(resume){
     $("#rQ").innerHTML=(im?`<div class="ex-imgs n${(s.it.images||[]).length}">${im}</div>`:"")+
       (s.p3?`<p class="ex-big">${esc(s.it.q[0])}</p>${p3table(s.it)}`:s.qs?`<ol>${s.qs.map(q=>`<li>${esc(q)}</li>`).join("")}</ol>`:`<p class="ex-big">${esc(s.q)}</p>`);
     // 1) savol ovoz chiqarib o'qiladi → 2) signal → 3) tayyorlanish taymeri → signal → 4) javob taymeri
-    {const rt=s.p3?`${s.it.q[0]}. You have one minute to prepare. Then speak for two minutes about both sides.`:s.qs?s.qs.join(" "):s.q;
+    {const rt=s.p3?String(s.it.q[0]||"").replace(/[.!?]*$/,".")+P3TAIL:s.qs?s.qs.join(" "):s.q;
      $("#rPhase").textContent="🔊 Savolni tinglang";$("#rSkip").textContent="⏭ O'tkazib yuborish";ring(s.prep,s.prep,"read");
      const rr=await readAloud(rt);if(rr==="away"){await vis()}beep(740,260);}
     $("#rPhase").textContent="Tayyorlaning";$("#rSkip").textContent="⏭ Tayyorman";
