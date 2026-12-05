@@ -51,6 +51,17 @@ function compress(file,max=1800,q=.85){return new Promise((res,rej)=>{const img=
     c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);const d=c.toDataURL("image/jpeg",q);res({mime:"image/jpeg",data:d.split(",")[1],thumb:d})};
   img.onerror=()=>rej(new Error("Rasm ochilmadi"));img.src=u})}
 function beep(f=880,ms=220){try{const A=window._ac||(window._ac=new (window.AudioContext||window.webkitAudioContext)());const o=A.createOscillator(),g=A.createGain();o.frequency.value=f;o.connect(g);g.connect(A.destination);g.gain.setValueAtTime(.18,A.currentTime);o.start();o.stop(A.currentTime+ms/1000)}catch(e){}}
+/* Savolni tabiiy ovozda o'qib berish (imtihondagidek): eng yaxshi inglizcha ovoz tanlanadi */
+let TTSV=null;function ttsVoice(){if(TTSV)return TTSV;try{const vs=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang));if(!vs.length)return null;
+  const sc=v=>(/natural|neural|online/i.test(v.name)?50:0)+(/google/i.test(v.name)?30:0)+(/(sonia|libby|ryan|aria|jenny|guy|samantha|daniel|serena|karen|moira|arthur|martha)/i.test(v.name)?20:0)+(/en[-_]gb/i.test(v.lang)?8:/en[-_]us/i.test(v.lang)?6:0)+(v.localService?0:3);
+  TTSV=vs.sort((a,b)=>sc(b)-sc(a))[0];return TTSV}catch(e){return null}}
+try{speechSynthesis.onvoiceschanged=()=>{TTSV=null}}catch(e){}
+function ttsPrime(){try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}catch(e){}} // iOS: birinchi bosishda ruxsat
+function readAloud(text){return new Promise(res=>{let done=false;const fin=r=>{if(done)return;done=true;clearTimeout(to);try{speechSynthesis.cancel()}catch(e){}CUR=null;res(r)};
+  if(!window.speechSynthesis||!text){return res("none")}
+  const to=setTimeout(()=>fin("time"),Math.min(60000,2500+text.split(/\s+/).length*520));CUR={fin,phase:"read"};
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);const v=ttsVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang="en-GB";u.rate=.92;u.pitch=1;
+    u.onend=()=>setTimeout(()=>fin("end"),250);u.onerror=()=>fin("err");speechSynthesis.speak(u)}catch(e){fin("err")}})}
 function sayWord(w){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(w);u.lang="en-GB";u.rate=.8;
   const vs=speechSynthesis.getVoices();const v=vs.find(v=>/en-GB/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
 /* IndexedDB — tugallanmagan speakingni saqlash (sahifa yopilsa ham yo'qolmaydi) */
@@ -509,7 +520,7 @@ async function checkResume(){
 }
 async function speakingRun(resume){
   const steps=buildSteps(RUN.items);if(!steps.length) return msg("Savol topilmadi.",true);
-  const withVideo=!!(ME&&ME.linked&&RUN.mode!=="baza");
+  const withVideo=!!(ME&&ME.linked&&RUN.mode!=="baza");ttsPrime();
   try{STREAM=await getStream(withVideo)}catch(e){return msg("Mikrofonga ruxsat bering: "+e.message,true)}
   if(!resume){CLIPS=[];AWAY={n:0,s:0,t0:0};VSEG=[]}
   RUN.live=true;step(3);if(withVideo)startVideo();
@@ -519,6 +530,10 @@ async function speakingRun(resume){
     const im=s.img?(s.it.images||[]).map(x=>`<img src="${esc(imgSrc(x))}" alt="">`).join(""):"";
     $("#rQ").innerHTML=(im?`<div class="ex-imgs n${(s.it.images||[]).length}">${im}</div>`:"")+
       (s.p3?`<p class="ex-big">${esc(s.it.q[0])}</p>${p3table(s.it)}`:s.qs?`<ol>${s.qs.map(q=>`<li>${esc(q)}</li>`).join("")}</ol>`:`<p class="ex-big">${esc(s.q)}</p>`);
+    // 1) savol ovoz chiqarib o'qiladi → 2) signal → 3) tayyorlanish taymeri → signal → 4) javob taymeri
+    {const rt=s.p3?`${s.it.q[0]}. You have one minute to prepare. Then speak for two minutes about both sides.`:s.qs?s.qs.join(" "):s.q;
+     $("#rPhase").textContent="🔊 Savolni tinglang";$("#rSkip").textContent="⏭ O'tkazib yuborish";ring(s.prep,s.prep,"read");
+     const rr=await readAloud(rt);if(rr==="away"){await vis()}beep(740,260);}
     $("#rPhase").textContent="Tayyorlaning";$("#rSkip").textContent="⏭ Tayyorman";
     let r=await countdown(s.prep,"prep");
     if(r==="away"){await vis();msg("⏸ Siz chiqib ketdingiz — bu savol qaytadan boshlanadi.",true);i--;continue}

@@ -99,7 +99,7 @@
 .run-t{display:flex;align-items:center;gap:20px}
 .ring{width:130px;height:130px;flex:none}.ring circle{fill:none;stroke-width:10}.ring .bg{stroke:#E6ECF5}
 .ring .fg{stroke:#E8A33D;stroke-linecap:round;stroke-dasharray:339.29;transform:rotate(-90deg);transform-origin:60px 60px;transition:stroke-dashoffset 1s linear}
-.ring.ans .fg{stroke:#C62828}.ring .t{font:800 30px Lexend,Arial;fill:#1F3864}
+.ring.ans .fg{stroke:#C62828}.ring.read .fg{stroke:#1F5FBF;opacity:.35}.ring .t{font:800 30px Lexend,Arial;fill:#1F3864}
 .run-ph{font-size:22px;font-weight:800;color:#1F3864}
 /* talaffuz */
 .pron{border:2px solid #1F3864;border-radius:18px;padding:16px;background:#F6F8FC;margin-bottom:16px}
