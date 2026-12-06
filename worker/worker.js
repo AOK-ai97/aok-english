@@ -287,6 +287,17 @@ const getStudents = env => J(env, "students", []);
 const getProfile = (env, sid) => J(env, "p:" + sid, {h: []});
 function stuLeave(st){ st.lgid = st.gid; st.gid = "left:" + st.gid; st.frozen = true; st.left = Date.now(); }
 function stuBack(st){ if (st.lgid) st.gid = st.lgid; delete st.lgid; delete st.left; delete st.frozen; }
+// ulanmagan o'quvchilarga guruhda o'z ismi bilan topic ochib ulaydi (botda «Manage topics» huquqi kerak)
+async function autoTopics(env, g, list){
+  let made = 0, err = ""; const topics = await J(env, "topics:" + g.id, {});
+  for (const s of list) { if (s.thread || made >= 40) continue;
+    const x = await tg(env, "createForumTopic", {chat_id: g.id, name: s.name.slice(0, 120)});
+    if (x && x.ok && x.result && x.result.message_thread_id) { s.thread = x.result.message_thread_id; topics[s.thread] = s.name; made++; await sleep(350); }
+    else { err = (x && x.description) || "noma'lum xato"; break; } }
+  if (made) await PUT(env, "topics:" + g.id, topics);
+  return {made, err};
+}
+const topicErr = e => /not enough rights|CHAT_ADMIN_REQUIRED|rights/i.test(e) ? "botda «Mavzularni boshqarish» (Manage topics) admin huquqi yo'q. Guruh sozlamalari → Adminlar → bot → shu huquqni yoqing." : /not a forum|TOPICS_DISABLED|forum/i.test(e) ? "guruhda Topics (mavzular) yoqilmagan." : e;
 function newPin(studs){ let p; do { p = String(1000 + Math.floor(Math.random() * 9000)); } while (studs.some(s => s.pin === p)); return p; }
 function parseLink(s){ const m = String(s || "").match(/t\.me\/c\/(\d+)\/(\d+)/); return m ? {chat: "-100" + m[1], thread: +m[2]} : null; }
 async function studentByPin(env, pin){
@@ -1273,7 +1284,7 @@ async function groupMenu(env, r, g, edit){
 }
 function settingsKb(g){
   return kb([[{text:"🔗 Kun e'tirozi topic", callback_data:"w:kun:" + g.id}], [{text:"🔗 Results topic", callback_data:"w:res:" + g.id}], [{text:"🔗 Davomat topic", callback_data:"w:dav:" + g.id}], [{text:"🔗 Homework topic", callback_data:"w:hwt:" + g.id}],
-    [{text:"👥 O'quvchilar qo'shish", callback_data:"w:list:" + g.id}], [{text:"🔗 Ulanmagan topiclarni ulash", callback_data:"w:links:" + g.id}],
+    [{text:"👥 O'quvchilar qo'shish", callback_data:"w:list:" + g.id}], [{text:"🔗 Ulanmagan topiclarni ulash", callback_data:"w:links:" + g.id}], [{text:"🆕 Topicsiz o'quvchilarga topic ochish", callback_data:"mkt:" + g.id}],
     [{text: g.quiet ? "🔔 Eslatmalarni yoqish" : "🔕 Eslatmalarni o'chirish", callback_data:"quiet:" + g.id}], [{text:"⬅️ Orqaga", callback_data:"g:" + g.id}]]);
 }
 const ASK = {
@@ -1446,7 +1457,7 @@ async function onPrivate(env, msg){
     return wizardNext(env, w);
   }
   if (w.step === "list") {
-    const studs = await getStudents(env); const topics = await J(env, "topics:" + g.id, {}); let add = 0, linked = 0;
+    const studs = await getStudents(env); const topics = await J(env, "topics:" + g.id, {}); let add = 0, linked = 0; const batch = [];
     for (const raw of text.split(/\n/)) {
       const l = parseLink(raw); const name = raw.replace(/https?:\/\/\S+/g, "").replace(/^\s*\d+[.)]?\s*/, "").replace(/[✅❌🟦🔵🟢🟡🟠🔴⚫⚪🟣🟤️]/gu, "").replace(/[-–—:|]+\s*$/, "").replace(/\s+/g, " ").trim();
       if (name.length < 3 || !/[a-zа-я]/i.test(name)) continue;
@@ -1455,9 +1466,11 @@ async function onPrivate(env, msg){
       if (!s) { s = {id: uid(), gid: g.id, name: name.slice(0, 60), pin: newPin(studs), thread: null, at: Date.now()}; studs.push(s); add++; }
       if (l && l.chat === g.id) { s.thread = l.thread; linked++; }
       else if (!s.thread) { const th = Object.keys(topics).find(k => nn(topics[k]) === nn(s.name)); if (th) { s.thread = +th; linked++; } }
+      if (!batch.includes(s)) batch.push(s);
     }
     await PUT(env, "students", studs); w.listed = true;
-    await pm(env, me, `✅ ${add} ta o'quvchi qo'shildi${linked ? `, ${linked} ta topic ulandi` : ""}.`);
+    const at = await autoTopics(env, g, batch); if (at.made) await PUT(env, "students", studs);
+    await pm(env, me, `✅ ${add} ta o'quvchi qo'shildi${linked ? `, ${linked} ta topic ulandi` : ""}${at.made ? `\n🆕 ${at.made} ta yangi topic ochildi va ulandi` : ""}.${at.err ? `\n⚠️ Topic ochib bo'lmadi: ${H(topicErr(at.err))}` : ""}`);
     if (w.flow !== "setup") return w.type === "new" ? finishWizard(env, w) : askNextLink(env, w);
     return wizardNext(env, w);
   }
@@ -1519,6 +1532,10 @@ async function onCallback(env, cq){
       return tg(env, "editMessageText", {chat_id: chat, message_id: mid, parse_mode: "HTML", text: `✅ <b>${H(st.name)}</b> → <b>${H(g2.title)}</b> guruhiga o'tkazildi.\n🔑 Yangi PIN: <code>${st.pin}</code>\n\nTopic'ini ulash: ⚙️ Sozlamalar → 🔗 Ulanmagan topiclarni ulash.`, ...kb([[{text: "⬅️ Talabgorlar", callback_data: "cl"}]])}); }
     await PUT(env, "cands", cs); return candCard(env, r, cc, mid);
   }
+  if (a === "mkt") { const g2 = gs.find(x => x.id === b); if (!g2 || !canG(r, g2)) return;
+    const studs = await getStudents(env); const list = studs.filter(x => x.gid === g2.id && !x.thread);
+    const at = await autoTopics(env, g2, list); if (at.made) await PUT(env, "students", studs);
+    return pm(env, chat, list.length ? `${at.made ? `🆕 ${at.made} ta o'quvchiga topic ochildi va ulandi ✅` : ""}${at.err ? `\n⚠️ Topic ochib bo'lmadi: ${H(topicErr(at.err))}` : ""}` : "✅ Hamma o'quvchining topici ulangan.", kb([[{text: "⬅️ Guruhga", callback_data: "g:" + g2.id}]])); }
   if (["lvm", "lv", "lvy", "lvl", "lvb"].includes(a)) { const g2 = gs.find(x => x.id === b); if (!g2 || !canG(r, g2)) return;
     if (a === "lvm") return leaveMenu(env, r, g2, mid);
     if (a === "lvl") return leftMenu(env, r, g2, mid);
