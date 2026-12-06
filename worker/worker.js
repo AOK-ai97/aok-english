@@ -285,6 +285,8 @@ const KIND_UZ = {writing: "✍️ Writing", speaking: "🎤 Speaking"};
 const getGroups = env => J(env, "groups", []);
 const getStudents = env => J(env, "students", []);
 const getProfile = (env, sid) => J(env, "p:" + sid, {h: []});
+function stuLeave(st){ st.lgid = st.gid; st.gid = "left:" + st.gid; st.frozen = true; st.left = Date.now(); }
+function stuBack(st){ if (st.lgid) st.gid = st.lgid; delete st.lgid; delete st.left; delete st.frozen; }
 function newPin(studs){ let p; do { p = String(1000 + Math.floor(Math.random() * 9000)); } while (studs.some(s => s.pin === p)); return p; }
 function parseLink(s){ const m = String(s || "").match(/t\.me\/c\/(\d+)\/(\d+)/); return m ? {chat: "-100" + m[1], thread: +m[2]} : null; }
 async function studentByPin(env, pin){
@@ -1255,7 +1257,7 @@ function groupKb(g, r){
   const rows = [[{text:"📝 Darsdan keyin feedback", callback_data:"fb:" + g.id}], [{text:"🎙 Speaking kuni", callback_data:"spd:" + g.id}],
     [{text:"📊 Natijalar", callback_data:"res:" + g.id}, {text:"📋 Davomat", callback_data:"dav:" + g.id}],
     [{text:"🔎 Holat", callback_data:"hol:" + g.id}, {text:"🔑 PIN kodlar", callback_data:"pin:" + g.id}],
-    [{text:"❄️ Muzlatish (pauza)", callback_data:"frz:" + g.id}],
+    [{text:"❄️ Muzlatish (pauza)", callback_data:"frz:" + g.id}, {text:"🚪 Guruhdan chiqarish", callback_data:"lvm:" + g.id}],
     [{text:"📈 Haftalik hisobot", callback_data:"wk:" + g.id}, {text:"⚙️ Sozlamalar", callback_data:"set:" + g.id}]];
   if (r.admin) rows.push([{text:"🗑 Guruhni yopish", callback_data:"del1:" + g.id}]);
   rows.push([{text:"⬅️ Orqaga", callback_data:"menu"}]); return kb(rows);
@@ -1332,6 +1334,20 @@ async function freezeMenu(env, r, g, edit){
   const ss = (await getStudents(env)).filter(s => s.gid === g.id);
   const text = `❄️ <b>${H(g.title)} — muzlatish</b>\nMuzlatilgan o'quvchi saytga kirsa: «Siz muzlatilgansiz» deb chiqadi. Bosib yoqing/o'chiring.\n\n${ss.filter(s => s.frozen).length} ta muzlatilgan.`;
   const rows = ss.map(s => [{text: `${s.frozen ? "❄️" : "🟢"} ${s.name}`, callback_data: `fz:${g.id}:${s.id}`}]); rows.push([{text: "⬅️ Orqaga", callback_data: "g:" + g.id}]);
+  return edit ? tg(env, "editMessageText", {chat_id: r.uid, message_id: edit, text, parse_mode: "HTML", ...kb(rows)}) : pm(env, r.uid, text, kb(rows));
+}
+async function leaveMenu(env, r, g, edit){
+  const all = await getStudents(env); const ss = all.filter(s => s.gid === g.id); const nl = all.filter(s => s.gid === "left:" + g.id).length;
+  const text = `🚪 <b>${H(g.title)} — guruhdan chiqarish</b>\nChiqariladigan o'quvchini tanlang. Chiqarilgan o'quvchi ro'yxatdan olinadi va saytda <b>avtomatik muzlatiladi</b> (PIN ishlamaydi). Natijalar tarixi saqlanadi.`;
+  const rows = ss.map(s => [{text: `🚪 ${s.name}`, callback_data: `lv:${g.id}:${s.id}`}]);
+  if (nl) rows.push([{text: `♻️ Chiqarilganlar (${nl})`, callback_data: "lvl:" + g.id}]);
+  rows.push([{text: "⬅️ Orqaga", callback_data: "g:" + g.id}]);
+  return edit ? tg(env, "editMessageText", {chat_id: r.uid, message_id: edit, text, parse_mode: "HTML", ...kb(rows)}) : pm(env, r.uid, text, kb(rows));
+}
+async function leftMenu(env, r, g, edit){
+  const ss = (await getStudents(env)).filter(s => s.gid === "left:" + g.id);
+  const text = `♻️ <b>${H(g.title)} — chiqarilganlar</b>\n` + (ss.length ? ss.map((s, i) => `${i + 1}. ${H(s.name)} — ${ddmm(s.left)} da chiqarilgan`).join("\n") + "\n\nQaytarish uchun bosing — o'quvchi eski PIN bilan guruhga qaytadi." : "Hech kim chiqarilmagan.");
+  const rows = ss.map(s => [{text: `↩️ ${s.name}`, callback_data: `lvb:${g.id}:${s.id}`}]); rows.push([{text: "⬅️ Orqaga", callback_data: "lvm:" + g.id}]);
   return edit ? tg(env, "editMessageText", {chat_id: r.uid, message_id: edit, text, parse_mode: "HTML", ...kb(rows)}) : pm(env, r.uid, text, kb(rows));
 }
 async function teachersMenu(env, uid, edit){
@@ -1435,6 +1451,7 @@ async function onPrivate(env, msg){
       const l = parseLink(raw); const name = raw.replace(/https?:\/\/\S+/g, "").replace(/^\s*\d+[.)]?\s*/, "").replace(/[✅❌🟦🔵🟢🟡🟠🔴⚫⚪🟣🟤️]/gu, "").replace(/[-–—:|]+\s*$/, "").replace(/\s+/g, " ").trim();
       if (name.length < 3 || !/[a-zа-я]/i.test(name)) continue;
       let s = studs.find(x => x.gid === g.id && nn(x.name) === nn(name));
+      if (!s) { s = studs.find(x => x.gid === "left:" + g.id && nn(x.name) === nn(name)); if (s) stuBack(s); }
       if (!s) { s = {id: uid(), gid: g.id, name: name.slice(0, 60), pin: newPin(studs), thread: null, at: Date.now()}; studs.push(s); add++; }
       if (l && l.chat === g.id) { s.thread = l.thread; linked++; }
       else if (!s.thread) { const th = Object.keys(topics).find(k => nn(topics[k]) === nn(s.name)); if (th) { s.thread = +th; linked++; } }
@@ -1501,6 +1518,16 @@ async function onCallback(env, cq){
       const studs = await getStudents(env); const st = {id: cc.id, name: cc.name, gid: g2.id, pin: newPin(studs)}; studs.push(st); await PUT(env, "students", studs); await PUT(env, "cands", cs.filter(x => x.id !== cc.id));
       return tg(env, "editMessageText", {chat_id: chat, message_id: mid, parse_mode: "HTML", text: `✅ <b>${H(st.name)}</b> → <b>${H(g2.title)}</b> guruhiga o'tkazildi.\n🔑 Yangi PIN: <code>${st.pin}</code>\n\nTopic'ini ulash: ⚙️ Sozlamalar → 🔗 Ulanmagan topiclarni ulash.`, ...kb([[{text: "⬅️ Talabgorlar", callback_data: "cl"}]])}); }
     await PUT(env, "cands", cs); return candCard(env, r, cc, mid);
+  }
+  if (["lvm", "lv", "lvy", "lvl", "lvb"].includes(a)) { const g2 = gs.find(x => x.id === b); if (!g2 || !canG(r, g2)) return;
+    if (a === "lvm") return leaveMenu(env, r, g2, mid);
+    if (a === "lvl") return leftMenu(env, r, g2, mid);
+    const studs = await getStudents(env);
+    if (a === "lv") { const st = studs.find(x => x.id === c && x.gid === g2.id); if (!st) return leaveMenu(env, r, g2, mid);
+      return tg(env, "editMessageText", {chat_id: chat, message_id: mid, parse_mode: "HTML", text: `🚪 <b>${H(st.name)}</b> guruhdan chiqarilsinmi?\n\nRo'yxatdan olinadi va saytda muzlatiladi. Keyin «♻️ Chiqarilganlar» orqali qaytarish mumkin.`,
+        ...kb([[{text: "✅ Ha, chiqarish", callback_data: `lvy:${g2.id}:${st.id}`}, {text: "❌ Yo'q", callback_data: "lvm:" + g2.id}]])}); }
+    if (a === "lvy") { const st = studs.find(x => x.id === c && x.gid === g2.id); if (st) { stuLeave(st); await PUT(env, "students", studs); } return leaveMenu(env, r, g2, mid); }
+    if (a === "lvb") { const st = studs.find(x => x.id === c && x.gid === "left:" + g2.id); if (st) { stuBack(st); await PUT(env, "students", studs); } return leftMenu(env, r, g2, mid); }
   }
   if (a === "fz" || a === "frz") { const g2 = gs.find(x => x.id === b); if (!g2 || !canG(r, g2)) return;
     if (a === "fz") { const studs = await getStudents(env); const st = studs.find(x => x.id === c && x.gid === g2.id); if (st) { if (st.frozen) delete st.frozen; else st.frozen = true; await PUT(env, "students", studs); } }
@@ -2185,7 +2212,7 @@ const WORKER = {
           if (env.__kvfull) return out({error: "Server bugungi limitga yetdi — savollar shu qurilmada saqlandi. 05:00 dan keyin yana «Saqlash»ni bosing.", kvfull: true}, 503);
           return out({ok: true, set: e}); }
         if (path === "/teacher/login") { const sv = await env.KV.get("seed:v1"); return out({ok: true, seeded: !!sv, seedv: +(sv || 0), name: TT.name, admin: TT.admin}); }
-        if (path === "/teacher/groups") return out({groups: myG, students: (await getStudents(env)).filter(s => myGid.includes(s.gid))});
+        if (path === "/teacher/groups") return out({groups: myG, students: (await getStudents(env)).filter(s => myGid.includes(s.gid) || (s.lgid && myGid.includes(s.lgid)))});
         if (path === "/teacher/ai") { await aiCount(env, null, null, true); const days = [];
           for (let i = 0; i < 7; i++) { const d = qDay(Date.now() - i * 864e5); days.push({d, ...aiUsageView(await J(env, "aiu:" + d, {}))}); }
           return out({keys: gKeys(env).length, days, cap: aiCapacity(env, days[0])}); }
@@ -2302,6 +2329,8 @@ const WORKER = {
           if (!myGid.includes(String(b.gid))) return out({error: "Guruhni tanlang."}, 400);
           const studs = await getStudents(env); const st = {id: c.id, name: c.name, gid: String(b.gid), pin: newPin(studs)}; studs.push(st); await PUT(env, "students", studs);
           await PUT(env, "cands", cs.filter(x => x.id !== c.id)); return out({ok: true, student: st}); }
+        if (path === "/teacher/stu/leave") { const studs = await getStudents(env); const st = studs.find(x => x.id === b.id && (myGid.includes(x.gid) || (x.lgid && myGid.includes(x.lgid)))); if (!st) return out({error: "O'quvchi topilmadi."}, 404);
+          if (b.back) stuBack(st); else if (!st.left) stuLeave(st); await PUT(env, "students", studs); return out({ok: true, left: !!st.left}); }
         if (path === "/teacher/stu/freeze") { const studs = await getStudents(env); const st = studs.find(x => x.id === b.id && myGid.includes(x.gid)); if (!st) return out({error: "O'quvchi topilmadi."}, 404);
           st.frozen = !!b.frozen; if (!st.frozen) delete st.frozen; await PUT(env, "students", studs); return out({ok: true, frozen: !!st.frozen}); }
         if (path === "/teacher/delresult") { await env.KV.delete(b.key); return out({ok: true}); }
@@ -2311,6 +2340,7 @@ const WORKER = {
       /* ---------- O'QUVCHI (PIN yoki umumiy sinf kodi) ---------- */
       const stu = await studentByPin(env, b.code);
       if (!stu && (!env.CLASS_CODE || (b.code || "").trim() !== env.CLASS_CODE)) return out({error: "PIN kod noto'g'ri."}, 401);
+      if (stu && !stu.cand && stu.left) return out({error: "🚪 Siz guruhdan chiqarilgansiz — saytdan foydalana olmaysiz. O'qituvchingizga murojaat qiling.", frozen: true}, 403);
       if (stu && !stu.cand && stu.frozen) return out({error: "❄️ Siz muzlatilgansiz — hozircha saytdan foydalana olmaysiz. O'qituvchingizga murojaat qiling.", frozen: true}, 403);
       const CAND = stu && stu.cand; if (CAND && path !== "/log") { const why = candBlock(CAND); if (why) return out({error: why, frozen: true}, 403); }
       const gName = async () => CAND ? "Talabgor" : stu ? ((await getGroups(env)).find(g => g.id === stu.gid) || {}).title || "" : "";

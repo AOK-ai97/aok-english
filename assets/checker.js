@@ -756,10 +756,14 @@ if(PAGE==="teacher"){
     await load()});
   /* --- o'quvchilar --- */
   async function loadStudents(){const j=await post("/teacher/groups",{tcode:T()});const S=j.students||[];
-    $("#stuList").innerHTML=(j.groups||[]).length?j.groups.map(g=>{const L=S.filter(s=>s.gid===g.id);return `<details class="tg" open><summary>📚 ${esc(g.title)} <small>${L.length}</small></summary>
-      <table class="rep-tb"><tr><th>#</th><th>O'quvchi</th><th>PIN</th><th>Topic</th><th>Holat</th></tr>${L.map((s,i)=>`<tr${s.frozen?' style="opacity:.6"':""}><td>${i+1}</td><td>${esc(s.name)}</td><td><b>${esc(s.pin)}</b></td><td>${s.thread?"✅":"⚠️ ulanmagan"}</td><td><button data-fz="${esc(s.id)}" data-v="${s.frozen?0:1}">${s.frozen?"❄️ Muzlatilgan · ochish":"🟢 Faol · muzlatish"}</button></td></tr>`).join("")}</table></details>`}).join("")
+    $("#stuList").innerHTML=(j.groups||[]).length?j.groups.map(g=>{const L=S.filter(s=>s.gid===g.id),LL=S.filter(s=>s.gid==="left:"+g.id);return `<details class="tg" open><summary>📚 ${esc(g.title)} <small>${L.length}</small></summary>
+      <table class="rep-tb"><tr><th>#</th><th>O'quvchi</th><th>PIN</th><th>Topic</th><th>Holat</th><th></th></tr>${L.map((s,i)=>`<tr${s.frozen?' style="opacity:.6"':""}><td>${i+1}</td><td>${esc(s.name)}</td><td><b>${esc(s.pin)}</b></td><td>${s.thread?"✅":"⚠️ ulanmagan"}</td><td><button data-fz="${esc(s.id)}" data-v="${s.frozen?0:1}">${s.frozen?"❄️ Muzlatilgan · ochish":"🟢 Faol · muzlatish"}</button></td><td><button data-lv="${esc(s.id)}" data-n="${esc(s.name)}" title="Guruhdan chiqarish">🚪 Chiqarish</button></td></tr>`).join("")}</table>
+      ${LL.length?`<details class="tg-left"><summary>♻️ Chiqarilganlar <small>${LL.length}</small></summary><table class="rep-tb">${LL.map(s=>`<tr style="opacity:.7"><td>${esc(s.name)}</td><td>${esc(s.pin)}</td><td>🚪 ${s.left?new Date(s.left).toLocaleDateString("uz"):""} · saytda muzlatilgan</td><td><button data-lvb="${esc(s.id)}">↩️ Qaytarish</button></td></tr>`).join("")}</table></details>`:""}</details>`}).join("")
       :`<div class="ck-msg">Hali guruh yo'q. Telegram'da <b>Support Teacher</b> botni guruhga qo'shib admin qiling — o'quvchilar va PIN'lar shu yerda chiqadi.</div>`}
-  $("#stuList").addEventListener("click",async e=>{const b=e.target.closest("button[data-fz]");if(!b)return;b.disabled=true;
+  $("#stuList").addEventListener("click",async e=>{const lb=e.target.closest("button[data-lv],button[data-lvb]");
+    if(lb){if(lb.dataset.lv&&!confirm(`«${lb.dataset.n}» guruhdan chiqarilsinmi?\nRo'yxatdan olinadi va saytda avtomatik muzlatiladi. Keyin «♻️ Chiqarilganlar»dan qaytarish mumkin.`))return;lb.disabled=true;
+      try{await post("/teacher/stu/leave",{tcode:T(),id:lb.dataset.lv||lb.dataset.lvb,back:!!lb.dataset.lvb});await loadStudents()}catch(err){alert(err.message);lb.disabled=false}return}
+    const b=e.target.closest("button[data-fz]");if(!b)return;b.disabled=true;
     try{await post("/teacher/stu/freeze",{tcode:T(),id:b.dataset.fz,frozen:b.dataset.v==="1"});await loadStudents()}catch(err){alert(err.message);b.disabled=false}});
   /* --- 👤 talabgorlar --- */
   let CANDS=[],CGROUPS=[];
