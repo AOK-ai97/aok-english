@@ -128,7 +128,7 @@ const GOOD = {};
 const EXH = {}, OVL = {}; // key|model → qachongacha band (limit tugagan)
 const gKeys = env => [...new Set([env.GEMINI_KEY, ...Array.from({length: 11}, (_, i) => env["GEMINI_KEY" + (i + 2)])].filter(Boolean).flatMap(k => String(k).split(/[,\s]+/)).filter(Boolean))];
 const USE = {c: {}, n: 0, t: Date.now()};
-function aiTag(sys){ const m = [["Support Teacher\", the Telegram","eslatma/maqtov"],["end-of-lesson feedback","dars feedback"],["SHADOWING","shadowing"],["speaking examiner chatting","speaking suhbat"],["FINAL result of a speaking","speaking suhbat xulosa"],["extract CEFR","vazifa kiritish"],["homework post","homework o'qish"],["Target word","talaffuz"],["model answers","namuna tekshiruvi"],["pronunciation coach","talaffuz mashqi"],["AOK support teacher review","uy vazifa tekshiruvi"],["AOK support teacher exercise","mashq tekshiruvi"],["AOK support teacher chat","suhbat (support)"]];
+function aiTag(sys){ const m = [["Support Teacher\", the Telegram","eslatma/maqtov"],["end-of-lesson feedback","dars feedback"],["SHADOWING","shadowing"],["speaking examiner chatting","speaking suhbat"],["FINAL result of a speaking","speaking suhbat xulosa"],["extract CEFR","vazifa kiritish"],["homework post","homework o'qish"],["Target word","talaffuz"],["model answers","namuna tekshiruvi"],["pronunciation coach","talaffuz mashqi"],["AOK support teacher review","uy vazifa tekshiruvi"],["AOK support teacher exercise","mashq tekshiruvi"],["AOK support teacher chat","suhbat (support)"],["AOK skill challenge maker","kunlik challenge"],["AOK skill challenge check","challenge tekshiruvi"]];
   const low = sys.toLowerCase(); for (const [k, v] of m) if (low.includes(k.toLowerCase())) return v; return /writing/i.test(sys.slice(0, 400)) ? "writing tekshiruv" : /speaking/i.test(sys.slice(0, 400)) ? "speaking tekshiruv" : /pronunc/i.test(sys.slice(0, 400)) ? "talaffuz" : "boshqa"; }
 async function aiCount(env, tag, model, force, ki, status){
   if (tag) { const k = tag + (model && /lite/.test(model) ? " (lite)" : ""); const inc = x => USE.c[x] = (USE.c[x] || 0) + 1;
@@ -1269,6 +1269,7 @@ function groupKb(g, r){
     [{text:"📊 Natijalar", callback_data:"res:" + g.id}, {text:"📋 Davomat", callback_data:"dav:" + g.id}],
     [{text:"🔎 Holat", callback_data:"hol:" + g.id}, {text:"🔑 PIN kodlar", callback_data:"pin:" + g.id}],
     [{text:"❄️ Muzlatish (pauza)", callback_data:"frz:" + g.id}, {text:"🚪 Guruhdan chiqarish", callback_data:"lvm:" + g.id}],
+    [{text:"🧭 O'sish nazorati (5 ko'nikma)", callback_data:"gro:" + g.id}],
     [{text:"📈 Haftalik hisobot", callback_data:"wk:" + g.id}, {text:"⚙️ Sozlamalar", callback_data:"set:" + g.id}]];
   if (r.admin) rows.push([{text:"🗑 Guruhni yopish", callback_data:"del1:" + g.id}]);
   rows.push([{text:"⬅️ Orqaga", callback_data:"menu"}]); return kb(rows);
@@ -1393,6 +1394,7 @@ async function onPrivate(env, msg){
   if (/^\/natijalar/.test(text)) { const g = await pickG("res"); return g && cbAction(env, r, "res", g); }
   if (/^\/davomat/.test(text)) { const g = await pickG("dav"); return g && cbAction(env, r, "dav", g); }
   if (/^\/holat/.test(text)) { const g = await pickG("hol"); return g && cbAction(env, r, "hol", g); }
+  if (/^\/nazorat/.test(text)) { const g = await pickG("gro"); return g && growMenu(env, r, g); }
   if (/^\/pinlar/.test(text)) { for (const g of one) await pm(env, me, await pinText(env, g)); return; }
   if (/^\/hisobot/.test(text)) { const g = await pickG("wk"); return g && cbAction(env, r, "wk", g); }
   if (/^\/debug/.test(text) && r.admin) { // diagnostika: holat + cron'ni hozir ishga tushirish
@@ -1564,6 +1566,9 @@ async function onCallback(env, cq){
   }
   const g = gs.find(x => x.id === (c || b)); if (g && !canG(r, g)) return;
   if (a === "g" && g) return groupMenu(env, r, g, mid);
+  if (a === "gro" && g) return growMenu(env, r, g, mid);
+  if (a === "grs") { const g2 = gs.find(x => x.id === b); if (g2 && canG(r, g2)) return growCard(env, r, g2, c); return; }
+  if (a === "chq" && g) { g.chOff = !g.chOff; await PUT(env, "groups", gs); return growMenu(env, r, g, mid); }
   if (["res", "dav", "hol", "pin", "wk"].includes(a) && g) return cbAction(env, r, a, g);
   if (a === "set" && g) return tg(env, "editMessageText", {chat_id: chat, message_id: mid, text: `⚙️ <b>${H(g.title)}</b> — sozlamalar`, parse_mode: "HTML", ...settingsKb(g)});
   if (a === "quiet" && g) { g.quiet = !g.quiet; await PUT(env, "groups", gs); return tg(env, "editMessageReplyMarkup", {chat_id: chat, message_id: mid, ...settingsKb(g)}); }
@@ -1659,7 +1664,8 @@ Do what a real support teacher does:
 2) "corrections": the student's real mistakes from ALL items — written work AND speech (listen to voice/video audio carefully). Max 12, most important first. "item" = item number, "wrong" exactly as written/said, "right" = corrected version, "why_uz" = very short Uzbek reason. Crossed-out words and words in ( ) are the student's own self-corrections — never mistakes. Never invent mistakes.
 3) "topics": group the mistakes into the student's most frequent weak GRAMMAR/VOCABULARY/PRONUNCIATION topics — at most 3, only topics that really appear (fewer is fine). For each: "name_uz" (e.g. "Past Simple — noto'g'ri fe'llar"), "problem_uz" (what exactly the student does wrong, with their own example), "rule_uz" (a short clear explanation in Uzbek, 2–4 lines, like a teacher at the board), "examples" (2 correct English examples), "exercises" (3 short exercises that practise exactly this weakness; each "q" is self-contained — gap-fill, correct-the-mistake or translate-into-English — and "a" is the correct answer).
 4) "writing_items": numbers of photo items that are a CEFR Writing task answer (a full letter/email/essay). "speaking_items": numbers of audio/video items that answer the assigned Speaking questions, in the order the questions were answered.
-5) "score" 0–10 for all homework together, "praise_uz" one sincere specific praise, "summary_uz" one-line overall comment, "transcript" = all the student's written answers as plain text (max 1500 chars; for copy detection).
+5) "skills": rate today's evidence for each skill 0–10 — speaking (from audio/video), writing (from written texts), grammar (accuracy in all items), listening (only if a listening task was done), reading (only if a reading task was done); use -1 when there is no evidence for that skill. "memory_uz": 0–3 short Uzbek notes worth remembering about THIS student for future lessons (a repeated weakness, a clear improvement compared with the teacher's earlier notes, an interest). If a mistake from the earlier notes appears again, say so in "problem_uz".
+6) "score" 0–10 for all homework together, "praise_uz" one sincere specific praise, "summary_uz" one-line overall comment, "transcript" = all the student's written answers as plain text (max 1500 chars; for copy detection).
 Write all Uzbek in Latin script, friendly and simple.`;
 const SR_SCHEMA = {type: "OBJECT", properties: {
   tasks: {type: "ARRAY", items: {type: "OBJECT", properties: {task: {type: "STRING"}, status: {type: "STRING", enum: ["ok", "partial", "miss"]}, note_uz: {type: "STRING"}}, required: ["task", "status"]}},
@@ -1667,6 +1673,7 @@ const SR_SCHEMA = {type: "OBJECT", properties: {
   topics: {type: "ARRAY", items: {type: "OBJECT", properties: {name_uz: {type: "STRING"}, problem_uz: {type: "STRING"}, rule_uz: {type: "STRING"}, examples: {type: "ARRAY", items: {type: "STRING"}},
     exercises: {type: "ARRAY", items: {type: "OBJECT", properties: {q: {type: "STRING"}, a: {type: "STRING"}}, required: ["q", "a"]}}}, required: ["name_uz", "exercises"]}},
   writing_items: {type: "ARRAY", items: {type: "INTEGER"}}, speaking_items: {type: "ARRAY", items: {type: "INTEGER"}},
+  skills: {type: "OBJECT", properties: {speaking: {type: "INTEGER"}, writing: {type: "INTEGER"}, grammar: {type: "INTEGER"}, listening: {type: "INTEGER"}, reading: {type: "INTEGER"}}}, memory_uz: {type: "ARRAY", items: {type: "STRING"}},
   score: {type: "INTEGER"}, praise_uz: {type: "STRING"}, summary_uz: {type: "STRING"}, transcript: {type: "STRING"}}, required: ["corrections", "topics"]};
 const SX_SYS = `You are the "AOK support teacher exercise check": check a student's answers to the exercises you gave, like a kind real teacher. For each exercise: "ok" true/false, "right" = the correct answer, "why_uz" = short Uzbek explanation only if wrong. Then "reply_uz": 1–2 warm sentences (praise what is right, encourage) and invite the student to ask anything or to chat in English.`;
 const SX_SCHEMA = {type: "OBJECT", properties: {res: {type: "ARRAY", items: {type: "OBJECT", properties: {n: {type: "INTEGER"}, ok: {type: "BOOLEAN"}, right: {type: "STRING"}, why_uz: {type: "STRING"}}, required: ["n", "ok"]}}, reply_uz: {type: "STRING"}}, required: ["res"]};
@@ -1712,8 +1719,8 @@ async function tsReview(env, gid, sid, why){ // hamma yig'ilgan ishni bitta teks
   const studs = await getStudents(env); const s = studs.find(x => x.id === sid); const g = (await getGroups(env)).find(x => x.id === gid); if (!s || !g) return;
   const keys = await J(env, tscL(gid, sid), []); const items = (await Promise.all(keys.map(k => J(env, k, null)))).filter(Boolean); if (!items.length) return;
   const th = s.thread || items[0].th; const hp = await recentHp(env, g); const whw = await hwOf(env, "writing", gid); const sp = await spSteps(env, gid);
-  const wits = whw ? await findItems(env, "writing", whw.ids || []) : [];
-  const ctx = `HOMEWORK POST:\n${hp ? clean(hp.text, 2500) : "(no homework post)"}\n\nASSIGNED WRITING: ${wits.map(it => it.wtype === "T1" ? `Task 1.1: ${it.t11 || "-"} | Task 1.2: ${it.t12 || "-"} (email: ${clean(it.email, 300)})` : `Task 2: ${it.essay}`).join(" || ") || "none"}\nASSIGNED SPEAKING QUESTIONS: ${sp ? sp.steps.map((x, i) => `${i + 1}) [Part ${x.part}] ${x.q}`).join(" ") : "none"}\n\nSTUDENT: ${s.name}. Items follow.`;
+  const wits = whw ? await findItems(env, "writing", whw.ids || []) : []; const sk0 = await skGet(env, sid);
+  const ctx = `HOMEWORK POST:\n${hp ? clean(hp.text, 2500) : "(no homework post)"}\n\nASSIGNED WRITING: ${wits.map(it => it.wtype === "T1" ? `Task 1.1: ${it.t11 || "-"} | Task 1.2: ${it.t12 || "-"} (email: ${clean(it.email, 300)})` : `Task 2: ${it.essay}`).join(" || ") || "none"}\nASSIGNED SPEAKING QUESTIONS: ${sp ? sp.steps.map((x, i) => `${i + 1}) [Part ${x.part}] ${x.q}`).join(" ") : "none"}\n\nSTUDENT: ${s.name}.\nTEACHER'S EARLIER NOTES ABOUT THIS STUDENT:\n${skMemText(sk0)}\n\nItems follow.`;
   const parts = [{text: ctx}]; const used = []; let total = 0;
   for (const it of items) { const n = used.length + 1;
     if (it.kd === "text") { parts.push({text: `Item ${n} (text):\n${it.text}`}); used.push(it); continue; }
@@ -1739,6 +1746,9 @@ async function tsReview(env, gid, sid, why){ // hamma yig'ilgan ishni bitta teks
     await toTopic(env, gid, th, M.join("\n").slice(0, 4000));
     await toTopic(env, gid, th, [`✍️ <b>Mashqlar</b> — qoidani o'qib bo'lgach bajaring:`, "", ...ex.map((e, i) => `${i + 1}. ${H(e.q)}`), "", `Javoblarni <b>bitta xabarda</b> raqam bilan yozing:\n<code>1) … 2) … 3) …</code>\nTekshirib, sizga javob beraman 🙂`].join("\n").slice(0, 4000)); }
   await PUT(env, "tsx:" + s.id, {gid, th, ex, at: Date.now(), stage: ex.length ? "ex" : "chat", hist: []}, {expirationTtl: 3 * 86400});
+  { const sk = await skGet(env, sid); const SM = {speaking: "S", writing: "W", grammar: "G", listening: "L", reading: "R"}; // o'sish nazorati: ko'nikmalar + xotira
+    for (const [n, k] of Object.entries(SM)) { const v = r.skills && r.skills[n]; if (v != null && v >= 0) skPush(sk, k, Math.min(10, v) * 10, "rv"); }
+    skMem(sk, r.memory_uz); if (ex.length) sk.exq = [...(sk.exq || []), Date.now()].slice(-20); await skPut(env, sid, sk); }
   // Writing / Speaking — AOK Checker'ga (rasmiy ball va A4 feedback kechasi keladi)
   const wi = (r.writing_items || []).map(n => used[n - 1]).filter(x => x && x.kd === "photo" && x.b64);
   if (whw && wi.length) await wJob(env, g, s, whw, wi.slice(0, 6).map(x => ({data: x.b64, mime: x.m})));
@@ -1762,13 +1772,172 @@ async function tsTalk(env, g, s, msg, st){ // mashq javobini tekshirish, keyin o
   if (st.stage === "ex" && st.ex.length) { let r; try { r = await gemini(env, SX_SYS, [{text: `EXERCISES:\n${st.ex.map((e, i) => `${i + 1}. ${e.q}  [correct: ${e.a}]`).join("\n")}\n\nSTUDENT'S ANSWERS:\n${clean(msg.text, 2000)}`}], SX_SCHEMA, 0.2, true); } catch (e) { return say(env, g.id, "⏳ Biroz bandman — bir ozdan keyin yana yozib yuboring 🙂", rp); }
     const ok = (r.res || []).filter(x => x.ok).length; const L0 = [`📝 <b>Natija: ${ok}/${st.ex.length}</b>`];
     (r.res || []).forEach(x => L0.push(x.ok ? `${x.n}. ✅` : `${x.n}. ❌ → <b>${H(x.right || (st.ex[x.n - 1] || {}).a || "")}</b>${x.why_uz ? " — " + H(x.why_uz) : ""}`));
-    if (r.reply_uz) L0.push("", H(r.reply_uz)); st.stage = "chat"; st.hist = [{u: msg.text.slice(0, 400)}, {b: (r.reply_uz || "").slice(0, 400)}];
+    if (r.reply_uz) L0.push("", H(r.reply_uz)); st.stage = "chat";
+    { const sk = await skGet(env, s.id); skPush(sk, "G", ok / st.ex.length * 100, "ex"); sk.exa = [...(sk.exa || []), Date.now()].slice(-20); await skPut(env, s.id, sk); } st.hist = [{u: msg.text.slice(0, 400)}, {b: (r.reply_uz || "").slice(0, 400)}];
     await PUT(env, "tsx:" + s.id, st, {expirationTtl: 3 * 86400}); return say(env, g.id, L0.join("\n").slice(0, 4000), rp); }
   const hist = (st.hist || []).slice(-10).map(h => h.u ? "Student: " + h.u : "Teacher: " + h.b).join("\n");
-  let r; try { r = await gemini(env, SC_SYS, [{text: `Student: ${s.name}. Their weak topics: ${[...new Set((st.ex || []).map(e => e.t))].join(", ") || "-"}\n\nCONVERSATION:\n${hist}\nStudent: ${clean(msg.text, 1500)}`}], SC_SCHEMA, 0.6, true); } catch (e) { return; }
+  const skm = await skGet(env, s.id);
+  let r; try { r = await gemini(env, SC_SYS, [{text: `Student: ${s.name}. Their weak topics: ${[...new Set((st.ex || []).map(e => e.t))].join(", ") || "-"}\nWhat you remember about them:\n${skMemText(skm)}\n\nCONVERSATION:\n${hist}\nStudent: ${clean(msg.text, 1500)}`}], SC_SCHEMA, 0.6, true); } catch (e) { return; }
   st.hist = [...(st.hist || []), {u: msg.text.slice(0, 400)}, {b: r.reply.slice(0, 400)}].slice(-12); await PUT(env, "tsx:" + s.id, st, {expirationTtl: 3 * 86400});
   return say(env, g.id, H(r.reply).slice(0, 3500), rp);
 }
+
+/* ---------------- O'sish nazorati: har o'quvchini eslab qoladi, 5 ko'nikma (Speaking, Writing, Grammar, Listening, Reading), kunlik challenge ---------------- */
+const SKL = ["S", "W", "G", "L", "R"];
+const SKN = {S: "Speaking", W: "Writing", G: "Grammar", L: "Listening", R: "Reading"};
+const SKI = {S: "🎤", W: "✍️", G: "🧩", L: "🎧", R: "📖"};
+const GRMAP = {speaking: "S", dialog: "S", writing: "W", grammar: "G", structure: "G", lugat: "G", translate: "G", listening: "L", reading: "R"}; // darsdagi baholar → ko'nikma
+const CH_H = 17; // kunlik challenge vaqti (mahalliy)
+const skK = sid => "sk:" + sid;
+async function skGet(env, sid){ const o = await J(env, skK(sid), null); return {S: [], W: [], G: [], L: [], R: [], mem: [], dn: {}, exq: [], exa: [], ...(o || {})}; }
+function skPush(sk, k, v, src, t = Date.now()){ if (v == null || isNaN(v) || !sk[k]) return; sk[k] = [...sk[k], [t, Math.max(0, Math.min(100, Math.round(v))), src]].slice(-30); }
+function skMem(sk, notes){ for (const n of (notes || []).map(x => clean(x, 140)).filter(Boolean)) sk.mem = [...(sk.mem || []).filter(m => m.t !== n), {t: n, at: Date.now()}].slice(-10); }
+const skPut = (env, sid, sk) => PUT(env, skK(sid), sk, {expirationTtl: 180 * 86400});
+const skMemText = sk => (sk.mem || []).map(m => "- " + m.t).join("\n") || "-";
+const chDay = (t = Date.now()) => dayKey(t - CH_H * 3600e3); // challenge kuni: 17:00 dan ertasi 17:00 gacha
+function skSeries(sk, prof, grDays, sid){ // har ko'nikma bo'yicha barcha belgilar: support teacher + AOK Checker + darsdagi baholar
+  const o = {}; for (const k of SKL) o[k] = [...(sk[k] || [])];
+  for (const e of (prof.h || [])) { if (e.q || BAD_SP(e)) continue; const k = e.k === "writing" ? "W" : e.k === "speaking" ? "S" : null; if (k && e.tot != null) o[k].push([e.at, e.tot / (e.max || (k === "W" ? 10 : 5)) * 100, "chk"]); }
+  for (const [t, d] of grDays) { const rec = d[sid]; if (!rec || !rec.it) continue; for (const [n, v] of Object.entries(rec.it)) { const k = GRMAP[n]; if (k && v.l != null) o[k].push([t, Math.min(v.l, 5) * 20, "dars"]); } }
+  for (const k of SKL) o[k].sort((a, b) => a[0] - b[0]); return o; }
+function skStat(a, now){ const D = 864e5; const rec = a.filter(x => x[0] > now - 14 * D).map(x => x[1]), old = a.filter(x => x[0] <= now - 14 * D && x[0] > now - 42 * D).map(x => x[1]);
+  let d = rec.length && old.length ? avg(rec) - avg(old) : null;
+  if (d == null && a.length >= 4) { const v = a.slice(-6).map(x => x[1]), m = Math.floor(v.length / 2); d = avg(v.slice(m)) - avg(v.slice(0, m)); }
+  const cur = rec.length ? avg(rec) : a.length ? avg(a.slice(-3).map(x => x[1])) : null;
+  return {cur, d, n7: a.filter(x => x[0] > now - 7 * D).length, n: a.length}; }
+const tArrow = d => d == null ? "" : d >= 4 ? "↑" : d <= -4 ? "↓" : "→";
+async function growData(env, g, studs){ // guruh bo'yicha: seriyalar, e'tiborsizlik, nazorat darajasi
+  const now = Date.now(), D = 864e5; const grDays = [], chs = [];
+  for (let i = 0; i < 42; i++) { const t = now - i * D; const d = await env.KV.get(`gr:${g.id}:${dayKey(t)}`); if (d) grDays.push([t, JSON.parse(d)]); }
+  for (let i = 1; i <= 7; i++) { const dk = chDay(now - i * D); const c = await J(env, `chg:${g.id}:${dk}`, null); if (c) chs.push([dk, c]); }
+  const cur = await J(env, `chg:${g.id}:${chDay(now)}`, null);
+  const out = [];
+  for (const s of studs) { const [sk, p] = await Promise.all([skGet(env, s.id), getProfile(env, s.id)]); const ser = skSeries(sk, p, grDays, s.id);
+    const st = {}; for (const k of SKL) st[k] = skStat(ser[k], now);
+    const chGiven = chs.filter(([, c]) => c.items && c.items[s.id]).map(([dk]) => dk); const chMiss = chGiven.filter(dk => sk.dn[dk] == null);
+    const exq = (sk.exq || []).filter(t => t > now - 7 * D).length, exa = (sk.exa || []).filter(t => t > now - 7 * D).length;
+    const hw = (p.hwc || []).filter(e => e.at > now - 8 * D && e.total); const hwD = hw.reduce((a, e) => a + e.done, 0), hwT = hw.reduce((a, e) => a + e.total, 0);
+    const absent = grDays.filter(([t, d]) => t > now - 7 * D && d[s.id] && d[s.id].st).length;
+    const days = new Set(); SKL.forEach(k => ser[k].forEach(x => { if (x[0] > now - 7 * D) days.add(dayKey(x[0])); })); Object.keys(sk.dn || {}).forEach(dk => { if (dk >= chDay(now - 7 * D)) days.add(dk); });
+    (p.h || []).forEach(e => { if (e.at > now - 7 * D) days.add(dayKey(e.at)); });
+    const pts = SKL.reduce((a, k) => a + st[k].n7, 0) + exa;
+    const ignore = []; if (chMiss.length) ignore.push(`${chMiss.length}/${chGiven.length} challenge`); if (exq > exa) ignore.push(`${exq - exa} ta mashq`); if (hwT && hwD < hwT) ignore.push(`uy vazifa ${hwD}/${hwT}`); if (absent) ignore.push(`${absent} dars qoldirgan`);
+    const ign = (chMiss.length >= 2 && chMiss.length * 2 >= chGiven.length) || (hwT >= 3 && hwD / hwT < 0.4) || (exq >= 2 && !exa) || (absent >= 2);
+    const ds = SKL.map(k => st[k].d).filter(x => x != null); const trend = ds.length ? avg(ds) : null; const has = SKL.some(k => st[k].n);
+    const status = !has && !chGiven.length ? "nodata" : ign ? "ignore" : trend == null ? "new" : trend >= 4 ? "up" : trend <= -4 ? "down" : "flat";
+    const ctrl = pts >= 6 && days.size >= 3 ? "🟢" : pts >= 2 ? "🟡" : "🔴";
+    const streak = (() => { let n = 0; for (let i = (sk.dn[chDay(now)] != null ? 0 : 1); i < 60; i++) { if (sk.dn[chDay(now - i * D)] != null) n++; else break; } return n; })();
+    out.push({s, sk, ser, st, chGiven, chMiss, exq, exa, hwD, hwT, absent, days: days.size, pts, ignore, status, trend, ctrl, streak, curCh: cur && cur.items && cur.items[s.id] ? {...cur.items[s.id], done: sk.dn[chDay(now)] != null} : null}); }
+  return out; }
+const STAT_UZ = {ignore: "🙈 E'tiborsiz", down: "📉 Tushmoqda", up: "📈 O'smoqda", flat: "➖ Barqaror", new: "🆕 Kuzatilmoqda", nodata: "❔ Ma'lumot yo'q"};
+const sc0 = v => v == null ? "—" : String(Math.round(v));
+async function growMenu(env, r, g, mid){
+  const studs = (await getStudents(env)).filter(s => s.gid === g.id && !s.frozen); const rows0 = await growData(env, g, studs);
+  const ord = {ignore: 0, down: 1, nodata: 2, new: 3, flat: 4, up: 5}; rows0.sort((a, b) => ord[a.status] - ord[b.status] || (a.trend ?? 0) - (b.trend ?? 0));
+  const cnt = k => rows0.filter(x => x.status === k).length;
+  let t = `🧭 <b>O'sish nazorati — ${H(g.title)}</b>\n<i>Oxirgi 14 kun avvalgi 14 kun bilan solishtirildi</i>\n📈 ${cnt("up")} · ➖ ${cnt("flat") + cnt("new")} · 📉 ${cnt("down")} · 🙈 ${cnt("ignore")}${cnt("nodata") ? ` · ❔ ${cnt("nodata")}` : ""}\n`;
+  for (const x of rows0) { t += `\n${STAT_UZ[x.status].split(" ")[0]} <b>${H(x.s.name)}</b> ${x.ctrl}${x.streak >= 2 ? ` 🔥${x.streak}` : ""}\n   ${SKL.map(k => `${SKI[k]}${sc0(x.st[k].cur)}${tArrow(x.st[k].d)}`).join(" ")}`;
+    if (x.ignore.length) t += `\n   ⚠️ ${H(x.ignore.join(", "))}`; }
+  t += `\n\n🎤 Speaking ✍️ Writing 🧩 Grammar 🎧 Listening 📖 Reading (0–100)\n↑ o'sdi · ↓ tushdi · → o'zgarmadi\nNazorat: 🟢 yaxshi kuzatilmoqda · 🟡 kam · 🔴 deyarli ma'lumot yo'q\n🔥 challenge seriyasi (kun)\n\n<i>O'quvchini bosing — batafsil.</i>`;
+  const kbr = rows0.map(x => [{text: `${STAT_UZ[x.status].split(" ")[0]} ${x.s.name}`, callback_data: `grs:${g.id}:${x.s.id}`}]);
+  kbr.push([{text: g.chOff ? "🎯 Kunlik challenge: o'chiq → yoqish" : "🎯 Kunlik challenge: yoniq → o'chirish", callback_data: "chq:" + g.id}]);
+  kbr.push([{text: "🔄 Yangilash", callback_data: "gro:" + g.id}, {text: "⬅️ Orqaga", callback_data: "g:" + g.id}]);
+  const body = {chat_id: r.uid, parse_mode: "HTML", text: t.slice(0, 4000), ...kb(kbr)};
+  if (mid) { const e = await tg(env, "editMessageText", {...body, message_id: mid}); if (e && e.ok) return e; }
+  return tg(env, "sendMessage", body); }
+const bar = v => { const n = v == null ? 0 : Math.round(v / 10); return "█".repeat(n) + "░".repeat(10 - n); };
+async function growCard(env, r, g, sid){
+  const s = (await getStudents(env)).find(x => x.id === sid && x.gid === g.id); if (!s) return;
+  const [x] = await growData(env, g, [s]); const now = Date.now();
+  const L0 = [`👤 <b>${H(s.name)}</b> — ${STAT_UZ[x.status]}`, `Nazorat: ${x.ctrl} · 7 kunda ${x.pts} ta belgi, ${x.days} kun faol${x.streak ? ` · 🔥 ${x.streak} kun seriya` : ""}`, ""];
+  for (const k of SKL) { const a = x.st[k]; const lt = x.ser[k].length ? x.ser[k][x.ser[k].length - 1][0] : 0; const old = lt && now - lt > 14 * 864e5 ? `, oxirgisi ${Math.round((now - lt) / 864e5)} kun oldin` : "";
+    L0.push(`${SKI[k]} <b>${SKN[k]}</b>  <code>${bar(a.cur)}</code> ${sc0(a.cur)}${a.d != null ? ` ${tArrow(a.d)} ${a.d > 0 ? "+" : ""}${Math.round(a.d)}` : ""}  <i>(${a.n} ta${old})</i>`); }
+  const weak = SKL.filter(k => x.st[k].cur != null).sort((a, b) => x.st[a].cur - x.st[b].cur);
+  const none = SKL.filter(k => !x.st[k].n);
+  L0.push("", "📋 <b>Oxirgi 7 kun:</b>", `🎯 Challenge: ${x.chGiven.length - x.chMiss.length}/${x.chGiven.length} bajarildi`, `✍️ Mashqlar (tekshiruvdan keyin): ${x.exa}/${x.exq}`, `🏠 Uy vazifa: ${x.hwT ? x.hwD + "/" + x.hwT : "—"}`, `📚 Dars qoldirgan: ${x.absent}`);
+  if (x.curCh) L0.push(`Bugungi challenge (${SKI[x.curCh.k]} ${SKN[x.curCh.k]}): ${x.curCh.done ? "✅ bajarildi" : "⏳ hali yo'q"}`);
+  if (x.ignore.length) L0.push("", `⚠️ <b>E'tiborsiz qoldirgan:</b> ${H(x.ignore.join(", "))}`);
+  if ((x.sk.mem || []).length) L0.push("", "🧠 <b>Bot eslab qolgan:</b>", ...x.sk.mem.slice(-6).map(m => "• " + H(m.t)));
+  L0.push("", "💡 <b>Tavsiya:</b>");
+  if (weak.length) L0.push(`Eng zaif: ${SKI[weak[0]]} ${SKN[weak[0]]} (${sc0(x.st[weak[0]].cur)}) — challenge'lar shunga ko'proq beriladi.`);
+  if (none.length) L0.push(`Ma'lumot yo'q: ${none.map(k => SKN[k]).join(", ")} — darsda baholang yoki challenge kutib turing.`);
+  if (x.status === "ignore") L0.push("Shaxsan gaplashing: vazifalarni e'tiborsiz qoldiryapti.");
+  if (x.status === "down") L0.push("Pasaymoqda — sababini so'rang, qo'shimcha mashq bering.");
+  if (x.status === "up") L0.push("O'smoqda — guruh oldida maqtab qo'ying 👏");
+  const labs = SKL.map(k => SKN[k]); const prev = SKL.map(k => { const a = x.ser[k].filter(y => y[0] <= now - 14 * 864e5 && y[0] > now - 42 * 864e5); return a.length ? Math.round(avg(a.map(y => y[1]))) : null; });
+  const cfg = {type: "radar", data: {labels: labs, datasets: [{label: "Hozir (14 kun)", data: SKL.map(k => x.st[k].cur == null ? 0 : Math.round(x.st[k].cur)), borderColor: "#2E7D32", backgroundColor: "rgba(46,125,50,0.25)"}, {label: "Avval", data: prev.map(v => v ?? 0), borderColor: "#9E9E9E", backgroundColor: "rgba(158,158,158,0.15)"}]}, options: {title: {display: true, text: s.name}, scale: {ticks: {min: 0, max: 100, stepSize: 20}}}};
+  await tg(env, "sendPhoto", {chat_id: r.uid, photo: "https://quickchart.io/chart?w=600&h=520&bkg=white&c=" + encodeURIComponent(JSON.stringify(cfg))});
+  return pm(env, r.uid, L0.join("\n").slice(0, 4000), kb([[{text: "⬅️ Ro'yxatga", callback_data: "gro:" + g.id}]])); }
+
+const CH_SYS = `You are the "AOK skill challenge maker" — a creative English teacher in Uzbekistan who makes ONE short, fun daily challenge for each student (A2–B1 learners preparing for the CEFR exam). For every student you get: id, first name, rough level, the TARGET skill, and the teacher's notes about the student (weak points, interests). Make the challenge practise exactly that skill and, where possible, the student's own weak points and interests. Make it feel like a game, not homework: mini-mysteries, "fix the robot's mistakes", riddles, fun facts, real-life situations, "you are a tour guide…", emoji stories. Keep it doable in 5–10 minutes.
+By skill:
+- G (Grammar): "passage" = ""; 5 short items in "questions" (gap-fill, find-the-mistake, choose the right form); "a" = correct answer.
+- R (Reading): "passage" = an interesting English text, 70–120 words, at the student's level; 3–4 questions (true/false, short answer, which word means…); "a" = answer.
+- L (Listening): "passage" = an English script of 50–90 words that will be READ ALOUD to the student (not shown); 3 questions about it; "a" = answer.
+- S (Speaking): "passage" = ""; "task" = one speaking task in English, answered by a voice message of 30–60 seconds, with 2–3 short guiding points; "questions" = [].
+- W (Writing): "passage" = ""; "task" = one writing task in English (40–70 words: a message, a short story ending, a review…); "questions" = [].
+"title_uz": a catchy short Uzbek title with one emoji. "intro_uz": one fun Uzbek sentence that sets the scene. Different students must get different challenges. Uzbek in Latin script.`;
+const CH_SCHEMA = {type: "OBJECT", properties: {items: {type: "ARRAY", items: {type: "OBJECT", properties: {sid: {type: "STRING"}, title_uz: {type: "STRING"}, intro_uz: {type: "STRING"}, passage: {type: "STRING"}, task: {type: "STRING"},
+  questions: {type: "ARRAY", items: {type: "OBJECT", properties: {q: {type: "STRING"}, a: {type: "STRING"}}, required: ["q", "a"]}}}, required: ["sid", "title_uz"]}}}, required: ["items"]};
+const CK_SYS = `You are the "AOK skill challenge check" — a kind, lively English teacher checking a student's answer to a daily challenge. You get the challenge (skill, passage/script, questions with the correct answers or the task) and the student's answer (text, or audio for speaking).
+Return: "score" 0–10 (fair for an A2–B1 learner; for questions = share of correct answers), "res" for each question {n, ok, right} (empty for speaking/writing), "corrections" — the student's real language mistakes (max 5; "wrong" exactly as written/said, "right", "why_uz" very short Uzbek), "reply_uz" — 2–3 warm, specific Uzbek sentences (praise + one tip), "memory_uz" — 0–2 short Uzbek notes worth remembering about THIS student for future lessons (a repeated weakness, a strength, an interest they mentioned). Never invent mistakes. Uzbek in Latin script.`;
+const CK_SCHEMA = {type: "OBJECT", properties: {score: {type: "INTEGER"}, res: {type: "ARRAY", items: {type: "OBJECT", properties: {n: {type: "INTEGER"}, ok: {type: "BOOLEAN"}, right: {type: "STRING"}}, required: ["n", "ok"]}},
+  corrections: {type: "ARRAY", items: {type: "OBJECT", properties: {wrong: {type: "STRING"}, right: {type: "STRING"}, why_uz: {type: "STRING"}}, required: ["wrong", "right"]}}, reply_uz: {type: "STRING"}, memory_uz: {type: "ARRAY", items: {type: "STRING"}}}, required: ["score"]};
+const lvlOf = v => v == null ? "A2" : v >= 80 ? "B2" : v >= 60 ? "B1" : v >= 40 ? "A2" : "A1";
+async function chMake(env, g){ // guruhga kunlik challenge: har o'quvchiga eng zaif / kam kuzatilgan ko'nikmasi bo'yicha
+  const dk = chDay(); const studs = (await getStudents(env)).filter(s => s.gid === g.id && !s.frozen && s.thread); if (!studs.length) return {items: {}};
+  const prev = await J(env, `chg:${g.id}:${chDay(Date.now() - 864e5)}`, null); const data = await growData(env, g, studs); const now = Date.now();
+  const plan = data.map(x => { const last = prev && prev.items && prev.items[x.s.id] ? prev.items[x.s.id].k : null; let best = null, bs = 1e9;
+    for (const k of SKL) { if (k === last) continue; const a = x.st[k]; const sc = (a.cur ?? 45) + 8 * a.n7 + Math.random() * 6; if (sc < bs) { bs = sc; best = k; } }
+    const vals = SKL.map(k => x.st[k].cur).filter(v => v != null); return {x, k: best, lvl: lvlOf(vals.length ? avg(vals) : null)}; });
+  const items = {};
+  for (let i = 0; i < plan.length; i += 6) { const ch = plan.slice(i, i + 6);
+    const r = await gemini(env, CH_SYS, [{text: ch.map(p => `id: ${p.x.s.id}\nname: ${first(p.x.s.name)}\nlevel: ${p.lvl}\nTARGET: ${p.k} (${SKN[p.k]})\nteacher notes:\n${skMemText(p.x.sk)}`).join("\n\n")}], CH_SCHEMA, 0.9, true);
+    for (const it of (r.items || [])) { const p = ch.find(z => z.x.s.id === it.sid); if (p) items[p.x.s.id] = {k: p.k, title: clean(it.title_uz, 80), intro: clean(it.intro_uz, 300), passage: clean(it.passage, 900), task: clean(it.task, 500), q: (it.questions || []).slice(0, 5).map(q => ({q: clean(q.q, 200), a: clean(q.a, 120)}))}; } }
+  for (const s of studs) { const c = items[s.id]; if (!c) continue; const x = data.find(y => y.s.id === s.id);
+    const head = `🎯 <b>Kunlik challenge · ${SKI[c.k]} ${SKN[c.k]}</b>\n<b>${H(c.title)}</b>\n${H(c.intro)}`;
+    const qs = c.q.map((q, i) => `${i + 1}. ${H(q.q)}`).join("\n");
+    const how = c.k === "S" ? "🎙 Shu xabarga <b>reply</b> qilib <b>ovozli xabar</b> yuboring (30–60 soniya)." : c.k === "W" ? "✍️ Javobni shu xabarga <b>reply</b> qilib yozing." : "Javobni shu xabarga <b>reply</b> qilib yozing:\n<code>1) … 2) … 3) …</code>";
+    const tail = `\n\n${how}\n⏳ Ertaga ${CH_H}:00 gacha${x && x.streak ? ` · 🔥 Seriya: ${x.streak} kun — uzmang!` : ""}`;
+    let res = null;
+    if (c.k === "L" && c.passage) { try { const mp3 = await ttsMp3(c.passage); if (mp3) { const fd = new FormData(); fd.append("chat_id", String(g.id)); if (s.thread > 1) fd.append("message_thread_id", String(s.thread));
+        fd.append("voice", new Blob([mp3], {type: "audio/mpeg"}), "listening.mp3"); fd.append("caption", `${head}\n\n🎧 Tinglang (2 marta tinglash mumkin) va javob bering:\n${qs}${tail}`.slice(0, 1024)); fd.append("parse_mode", "HTML"); res = await tgForm(env, "sendVoice", fd); } } catch (e) {}
+      if (!res || !res.ok) res = await toTopic(env, g.id, s.thread, `${head}\n\n🎧 <i>(audio ishlamadi — matnni o'qing)</i>\n<blockquote>${H(c.passage)}</blockquote>\n${qs}${tail}`); }
+    else res = await toTopic(env, g.id, s.thread, `${head}${c.passage ? `\n\n<blockquote>${H(c.passage)}</blockquote>` : ""}${c.task ? `\n\n📝 <b>${H(c.task)}</b>` : ""}${qs ? "\n\n" + qs : ""}${tail}`.slice(0, 4000));
+    if (res && res.ok && res.result) c.mid = res.result.message_id; else delete items[s.id]; }
+  const o = {at: Date.now(), items}; await PUT(env, `chg:${g.id}:${dk}`, o, {expirationTtl: 21 * 86400}); return o; }
+let CHRUN = 0;
+async function chSweep(env){ if (env.__kvfull) return; const h = L().getUTCHours(); if (h < CH_H || h >= 21 || Date.now() - CHRUN < 50e3) return;
+  const lk = await J(env, "chrun", null); if (lk && Date.now() - lk < 110e3) return;
+  for (const g of (await getGroups(env)).filter(g => g.active !== false && !g.chOff)) { const k = `chg:${g.id}:${chDay()}`; if (await env.KV.get(k)) continue;
+    const fk = `chf:${g.id}:${chDay()}`; const nf = +(await env.KV.get(fk) || 0); if (nf >= 4) continue;
+    CHRUN = Date.now(); await PUT(env, "chrun", Date.now(), {expirationTtl: 180});
+    try { await chMake(env, g); } catch (e) { console.log("chm", e.message); await PUT(env, fk, String(nf + 1), {expirationTtl: 2 * 86400}); }
+    await env.KV.delete("chrun"); return; } }
+async function chFind(env, g, s, msg, exPending){ // bu xabar challenge javobimi?
+  const dk = chDay(); const c = await J(env, `chg:${g.id}:${dk}`, null); const it = c && c.items && c.items[s.id]; if (!it) return null;
+  const rpl = msg.reply_to_message && msg.reply_to_message.message_id === it.mid; const audio = msg.voice || msg.audio || msg.video_note || msg.video;
+  if (rpl && (msg.text || audio)) return {dk, it};
+  if (!rpl && !exPending && msg.text && it.q.length && /^\s*1\s*[).:-]/.test(msg.text)) { const sk = await skGet(env, s.id); if (sk.dn[dk] == null) return {dk, it}; }
+  return null; }
+async function chCheck(env, g, s, msg, f){
+  const th = msg.message_thread_id || s.thread; const rp = {message_thread_id: th, reply_to_message_id: msg.message_id, allow_sending_without_reply: true}; const {dk, it} = f;
+  const sk = await skGet(env, s.id); if (sk.dn[dk] != null) return say(env, g.id, `✅ Bu challenge'ni allaqachon bajargansiz (${sk.dn[dk]}/10). Ertangisini kuting 😉`, rp);
+  await react(env, g.id, msg.message_id, "👀");
+  const ctx = `SKILL: ${it.k} (${SKN[it.k]})\nTITLE: ${it.title}\n${it.passage ? "PASSAGE/SCRIPT:\n" + it.passage + "\n" : ""}${it.task ? "TASK: " + it.task + "\n" : ""}${it.q.length ? "QUESTIONS:\n" + it.q.map((q, i) => `${i + 1}. ${q.q} [correct: ${q.a}]`).join("\n") : ""}\nTEACHER NOTES ABOUT THE STUDENT:\n${skMemText(sk)}\n\nSTUDENT'S ANSWER:`;
+  const parts = [{text: ctx}]; const md = msg.voice || msg.audio || msg.video_note || msg.video;
+  if (md) { const fl = await tgFileB64(env, md.file_id, 10e6); if (!fl) return say(env, g.id, "⚠️ Faylni ocholmadim — qisqaroq qilib qayta yuboring.", rp); parts.push({inline_data: {mime_type: msg.voice ? "audio/ogg" : msg.audio ? (md.mime_type || "audio/mpeg") : "video/mp4", data: fl.data}}); }
+  if (msg.text || msg.caption) parts.push({text: clean(msg.text || msg.caption, 2500)});
+  let r; try { r = await gemini(env, CK_SYS, parts, CK_SCHEMA, 0.2, !md); } catch (e) { return say(env, g.id, "⏳ Biroz bandman — bir ozdan keyin javobni yana yuboring 🙂", rp); }
+  const sc = Math.max(0, Math.min(10, r.score | 0)); sk.dn = {...sk.dn, [dk]: sc}; const keys = Object.keys(sk.dn).sort().slice(-40); sk.dn = Object.fromEntries(keys.map(k => [k, sk.dn[k]]));
+  skPush(sk, it.k, sc * 10, "ch"); if ((r.corrections || []).length && it.k !== "G") skPush(sk, "G", Math.max(30, 100 - r.corrections.length * 12), "ch"); skMem(sk, r.memory_uz); await skPut(env, s.id, sk);
+  let streak = 0; for (let i = 0; i < 60; i++) { if (sk.dn[chDay(Date.now() - i * 864e5)] != null) streak++; else break; }
+  const L0 = [`🎯 <b>Challenge natijasi: ${sc}/10</b> ${sc >= 9 ? "🏆" : sc >= 7 ? "🌟" : sc >= 5 ? "👍" : "💪"}`];
+  (r.res || []).forEach(x => L0.push(x.ok ? `${x.n}. ✅` : `${x.n}. ❌ → <b>${H(x.right || (it.q[x.n - 1] || {}).a || "")}</b>`));
+  if ((r.corrections || []).length) { L0.push("", "✏️ <b>Tuzatishlar:</b>"); r.corrections.slice(0, 5).forEach(m => L0.push(`❌ <s>${H(m.wrong)}</s> → ✅ <b>${H(m.right)}</b>${m.why_uz ? " — <i>" + H(m.why_uz) + "</i>" : ""}`)); }
+  if (r.reply_uz) L0.push("", H(r.reply_uz));
+  L0.push("", `🔥 Seriya: <b>${streak} kun</b>${streak >= 3 ? " — zo'r ketyapsiz!" : ""} · ⭐ Jami: ${Object.keys(sk.dn).length} ta challenge`);
+  return say(env, g.id, L0.join("\n").slice(0, 4000), rp); }
 
 async function onGroupMessage(env, msg){
   const gid = String(msg.chat.id); const gs = await getGroups(env); let g = gs.find(x => x.id === gid);
@@ -1856,6 +2025,7 @@ async function onGroupMessage(env, msg){
     const st = await J(env, "tsx:" + s.id, null); const hpN = await J(env, "hp:" + gid, null);
     if (msg.text && isDone(msg.text)) { await react(env, gid, msg.message_id, "👀"); if ((await J(env, tscL(gid, s.id), [])).length) { await listAdd(env, "tsrq", `${gid}|${s.id}|done`); return toTopic(env, gid, th, `👌 ${H(first(s.name))}, qabul qildim — hammasini ko'rib chiqib, bir necha daqiqada shu yerga yozaman.`); } return toTopic(env, gid, th, `🤔 ${H(first(s.name))}, bugun hali hech narsa yubormagansiz-ku. Vazifalarni shu yerga tashlab, keyin «topshirib bo'ldim» deb yozing.`); }
     const fresh = st && st.gid === gid && (!hpN || hpN.at < st.at);
+    const chf = await chFind(env, g, s, msg, fresh && st.stage === "ex"); if (chf) return chCheck(env, g, s, msg, chf); // kunlik challenge javobi
     if (msg.text && fresh && (st.stage === "ex" || st.stage === "chat") && !(msg.text.length >= 150 && st.stage === "chat")) return tsTalk(env, g, s, msg, st);
     if (msg.text && isQuestion(msg.text)) return tsTalk(env, g, s, msg, {gid, th, ex: [], stage: "chat", hist: [], at: Date.now()});
   }
@@ -2227,7 +2397,7 @@ function safeEnv(env){ if (env.__safe) return env; const kv = env.KV; const e = 
     return f.bind(t); }});
   return e; }
 const WORKER = {
-  async scheduled(ev, env, ctx){ env = safeEnv(env); ctx.waitUntil((ev.cron === "* * * * *" ? Promise.all([shRegrade(env).catch(e => console.log("shrg", e.message)), tsSweep(env).catch(e => console.log("tss", e.message)), shadowQueue(env), spkSweep(env), impSweep(env), nightRun(env, WORKER).catch(e => console.log("night", e.message))]) : Promise.all([nightFallback(env).catch(e => console.log("nfb", e.message)), cron(env), aiCount(env, null, null, true).then(() => limRefresh(env))])).catch(e => console.log("cron", e.stack || e.message))); },
+  async scheduled(ev, env, ctx){ env = safeEnv(env); ctx.waitUntil((ev.cron === "* * * * *" ? Promise.all([shRegrade(env).catch(e => console.log("shrg", e.message)), tsSweep(env).catch(e => console.log("tss", e.message)), chSweep(env).catch(e => console.log("chs", e.message)), shadowQueue(env), spkSweep(env), impSweep(env), nightRun(env, WORKER).catch(e => console.log("night", e.message))]) : Promise.all([nightFallback(env).catch(e => console.log("nfb", e.message)), cron(env), aiCount(env, null, null, true).then(() => limRefresh(env))])).catch(e => console.log("cron", e.stack || e.message))); },
   async fetch(req, env, ctx){ env = safeEnv(env);
     const url = new URL(req.url); const path = url.pathname;
     if (path === "/diag") { // diagnostika (faqat GitHub Actions token bilan; natija shifrlanib chiqariladi)
