@@ -1675,8 +1675,8 @@ const SR_SCHEMA = {type: "OBJECT", properties: {
   writing_items: {type: "ARRAY", items: {type: "INTEGER"}}, speaking_items: {type: "ARRAY", items: {type: "INTEGER"}},
   skills: {type: "OBJECT", properties: {speaking: {type: "INTEGER"}, writing: {type: "INTEGER"}, grammar: {type: "INTEGER"}, listening: {type: "INTEGER"}, reading: {type: "INTEGER"}}}, memory_uz: {type: "ARRAY", items: {type: "STRING"}},
   score: {type: "INTEGER"}, praise_uz: {type: "STRING"}, summary_uz: {type: "STRING"}, transcript: {type: "STRING"}}, required: ["corrections", "topics"]};
-const SX_SYS = `You are the "AOK support teacher exercise check": check a student's answers to the exercises you gave, like a kind real teacher. For each exercise: "ok" true/false, "right" = the correct answer, "why_uz" = short Uzbek explanation only if wrong. Then "reply_uz": 1–2 warm sentences (praise what is right, encourage) and invite the student to ask anything or to chat in English.`;
-const SX_SCHEMA = {type: "OBJECT", properties: {res: {type: "ARRAY", items: {type: "OBJECT", properties: {n: {type: "INTEGER"}, ok: {type: "BOOLEAN"}, right: {type: "STRING"}, why_uz: {type: "STRING"}}, required: ["n", "ok"]}}, reply_uz: {type: "STRING"}}, required: ["res"]};
+const SX_SYS = `You are the "AOK support teacher exercise check": check a student's answers to the exercises you gave, like a kind real teacher. Return "res" ONLY for the exercises the student answered in THIS message: "n" = exercise number, "given" = the student's answer as written/said (short), "ok" true/false (accept small spelling slips in handwriting if the grammar point is right), "right" = the correct answer, "why_uz" = short Uzbek explanation only if wrong. If the message contains no exercise answers, return an empty "res". Then "reply_uz": 1–2 warm sentences (praise what is right, encourage) and invite the student to ask anything or to chat in English.`;
+const SX_SCHEMA = {type: "OBJECT", properties: {res: {type: "ARRAY", items: {type: "OBJECT", properties: {n: {type: "INTEGER"}, given: {type: "STRING"}, ok: {type: "BOOLEAN"}, right: {type: "STRING"}, why_uz: {type: "STRING"}}, required: ["n", "ok"]}}, reply_uz: {type: "STRING"}}, required: ["res"]};
 const SC_SYS = `You are the "AOK support teacher chat" — the student's friendly English teacher talking with them in their Telegram topic, like a real person (not a robot). Keep replies short (1–4 sentences), warm, natural. If the student writes in English, answer in simple English and, if there is a mistake, gently show the correct version at the end ("✏️ …"). If they write in Uzbek, answer in Uzbek (Latin). Help with questions about English, homework and the CEFR exam; never write the whole homework for them. Stay appropriate for a teacher–student relationship.`;
 const SC_SCHEMA = {type: "OBJECT", properties: {reply: {type: "STRING"}}, required: ["reply"]};
 const isQuestion = t => { const x = String(t || "").trim(); return x.length >= 3 && x.length <= 600 && (/\?\s*$/.test(x) || /^(ustoz|teacher|domla|savol|qanday|nima uchun|nega|qaysi|tushunmadim|what|how|why|which|is it|can i)\b/i.test(x)); };
@@ -1746,7 +1746,7 @@ async function tsReview(env, gid, sid, why){ // hamma yig'ilgan ishni bitta teks
     T.forEach((t, i) => { M.push("", `${["1️⃣", "2️⃣", "3️⃣"][i]} <b>${H(t.name_uz)}</b>`); if (t.problem_uz) M.push(`😕 ${H(t.problem_uz)}`); if (t.rule_uz) M.push(`📖 <b>Qoida:</b> ${H(t.rule_uz)}`); if ((t.examples || []).length) M.push(`💬 ${t.examples.slice(0, 2).map(e => "<i>" + H(e) + "</i>").join(" · ")}`);
       t.exercises.slice(0, 4).forEach(e => ex.push({q: e.q, a: e.a, t: t.name_uz})); });
     await toTopic(env, gid, th, M.join("\n").slice(0, 4000));
-    await toTopic(env, gid, th, [`✍️ <b>Mashqlar</b> — qoidani o'qib bo'lgach bajaring:`, "", ...ex.map((e, i) => `${i + 1}. ${H(e.q)}`), "", `Javoblarni <b>bitta xabarda</b> raqam bilan yozing:\n<code>1) … 2) … 3) …</code>\nTekshirib, sizga javob beraman 🙂`].join("\n").slice(0, 4000)); }
+    await toTopic(env, gid, th, [`✍️ <b>Mashqlar</b> — qoidani o'qib bo'lgach bajaring:`, "", ...ex.map((e, i) => `${i + 1}. ${H(e.q)}`), "", `Javobni o'zingizga qulay usulda yuboring:\n💬 bitta xabarda yoki birma-bir: <code>1) … 2) …</code>\n🎙 ovozli xabarda aytib\n📷 daftarga yozib, rasmini tashlab\nHar biriga tekshirib javob beraman 🙂`].join("\n").slice(0, 4000)); }
   await PUT(env, "tsx:" + s.id, {gid, th, ex, at: Date.now(), stage: ex.length ? "ex" : "chat", hist: []}, {expirationTtl: 3 * 86400});
   { const sk = await skGet(env, sid); const SM = {speaking: "S", writing: "W", grammar: "G", listening: "L", reading: "R"}; // o'sish nazorati: ko'nikmalar + xotira
     for (const [n, k] of Object.entries(SM)) { const v = r.skills && r.skills[n]; if (v != null && v >= 0) skPush(sk, k, Math.min(10, v) * 10, "rv"); }
@@ -1771,15 +1771,31 @@ async function tsSweep(env){ if (env.__kvfull) return; const now = Date.now(); c
 async function tsTalk(env, g, s, msg, st){ // mashq javobini tekshirish, keyin odamdek suhbat
   const th = msg.message_thread_id || s.thread; const rp = {message_thread_id: th, reply_to_message_id: msg.message_id, allow_sending_without_reply: true};
   const dk = `tsc#:${s.id}:${dayKey()}`; const n = +(await env.KV.get(dk) || 0); if (n >= 40) return; await PUT(env, dk, String(n + 1), {expirationTtl: 2 * 86400});
-  if (st.stage === "ex" && st.ex.length) { let r; try { r = await gemini(env, SX_SYS, [{text: `EXERCISES:\n${st.ex.map((e, i) => `${i + 1}. ${e.q}  [correct: ${e.a}]`).join("\n")}\n\nSTUDENT'S ANSWERS:\n${clean(msg.text, 2000)}`}], SX_SCHEMA, 0.2, true); } catch (e) { return say(env, g.id, "⏳ Biroz bandman — bir ozdan keyin yana yozib yuboring 🙂", rp); }
-    const ok = (r.res || []).filter(x => x.ok).length; const L0 = [`📝 <b>Natija: ${ok}/${st.ex.length}</b>`];
-    (r.res || []).forEach(x => L0.push(x.ok ? `${x.n}. ✅` : `${x.n}. ❌ → <b>${H(x.right || (st.ex[x.n - 1] || {}).a || "")}</b>${x.why_uz ? " — " + H(x.why_uz) : ""}`));
+  if (st.stage === "ex" && st.ex.length && !(msg.text && isQuestion(msg.text) && !/(^|\s)\d\s*[).:]/.test(msg.text))) { // mashq javoblari: matn (bittada yoki ketma-ket), ovoz, daftar rasmi
+    const md = msg.photo ? msg.photo[msg.photo.length - 1] : msg.voice || msg.audio || msg.video_note || msg.video || msg.document || null;
+    const done = st.res || {}; const left = st.ex.map((e, i) => i + 1).filter(n => !done[n]);
+    const parts = [{text: `EXERCISES:\n${st.ex.map((e, i) => `${i + 1}. ${e.q}  [correct: ${e.a}]`).join("\n")}\n\nALREADY ANSWERED: ${Object.keys(done).join(", ") || "none"}. STILL WAITING FOR: ${left.join(", ")}.\nThe student may answer all exercises at once or one by one, as text, as a voice message (listen) or as a PHOTO of their notebook (read the handwriting). If the answers are not numbered, match them in order to the exercises still waiting.\n\nSTUDENT'S MESSAGE:`}];
+    if (md) { const kd = msg.photo || /^image\//.test(md.mime_type || "") ? "image" : "av"; const fl = await tgFileB64(env, md.file_id, 10e6);
+      if (!fl) return say(env, g.id, "⚠️ Faylni ocholmadim — qayta yuboring yoki yozib yuboring.", rp);
+      parts.push({inline_data: {mime_type: kd === "image" ? (md.mime_type && /^image\//.test(md.mime_type) ? md.mime_type : "image/jpeg") : msg.voice ? "audio/ogg" : msg.audio ? (md.mime_type || "audio/mpeg") : "video/mp4", data: fl.data}}); }
+    if (msg.text || msg.caption) parts.push({text: clean(msg.text || msg.caption, 2000)});
+    let r; try { r = await gemini(env, SX_SYS, parts, SX_SCHEMA, 0.2, !md); } catch (e) { return say(env, g.id, "⏳ Biroz bandman — bir ozdan keyin yana yuboring 🙂", rp); }
+    const got = (r.res || []).filter(x => x.n >= 1 && x.n <= st.ex.length);
+    if (!got.length && md) { await tcAdd(env, g, s, msg); return; } // mashqqa aloqasi yo'q rasm/ovoz — uy vazifa sifatida yig'iladi
+    if (got.length) {
+    for (const x of got) done[x.n] = {ok: !!x.ok, right: x.right || (st.ex[x.n - 1] || {}).a || "", why: x.why_uz || "", g: x.given || ""};
+    st.res = done; const L0 = got.sort((a, b) => a.n - b.n).map(x => x.ok ? `${x.n}. ✅${x.given ? " " + H(x.given) : ""}` : `${x.n}. ❌${x.given ? " <s>" + H(x.given) + "</s>" : ""} → <b>${H(done[x.n].right)}</b>${x.why_uz ? " — " + H(x.why_uz) : ""}`);
+    const rest = st.ex.map((e, i) => i + 1).filter(n => !done[n]);
+    if (rest.length) { await PUT(env, "tsx:" + s.id, st, {expirationTtl: 3 * 86400}); return say(env, g.id, [...L0, "", `👍 Qabul qildim. Qolganlari: <b>${rest.join(", ")}</b> — davom eting.`].join("\n").slice(0, 4000), rp); }
+    const ok = Object.values(done).filter(x => x.ok).length; L0.unshift(`📝 <b>Natija: ${ok}/${st.ex.length}</b>${ok === st.ex.length ? " 🏆" : ""}`);
+    if (got.length < st.ex.length) { L0.push("", "<b>Hammasi:</b> " + st.ex.map((e, i) => `${i + 1}${done[i + 1].ok ? "✅" : "❌"}`).join(" ")); }
     if (r.reply_uz) L0.push("", H(r.reply_uz)); st.stage = "chat";
-    { const sk = await skGet(env, s.id); skPush(sk, "G", ok / st.ex.length * 100, "ex"); sk.exa = [...(sk.exa || []), Date.now()].slice(-20); await skPut(env, s.id, sk); } st.hist = [{u: msg.text.slice(0, 400)}, {b: (r.reply_uz || "").slice(0, 400)}];
-    await PUT(env, "tsx:" + s.id, st, {expirationTtl: 3 * 86400}); return say(env, g.id, L0.join("\n").slice(0, 4000), rp); }
+    { const sk = await skGet(env, s.id); skPush(sk, "G", ok / st.ex.length * 100, "ex"); sk.exa = [...(sk.exa || []), Date.now()].slice(-20); await skPut(env, s.id, sk); } st.hist = [{u: (msg.text || "[mashq javoblari]").slice(0, 400)}, {b: (r.reply_uz || "").slice(0, 400)}];
+    await PUT(env, "tsx:" + s.id, st, {expirationTtl: 3 * 86400}); return say(env, g.id, L0.join("\n").slice(0, 4000), rp); } } // javob topilmasa — oddiy suhbat
+  if (!msg.text) return;
   const hist = (st.hist || []).slice(-10).map(h => h.u ? "Student: " + h.u : "Teacher: " + h.b).join("\n");
   const skm = await skGet(env, s.id);
-  let r; try { r = await gemini(env, SC_SYS, [{text: `Student: ${s.name}. Their weak topics: ${[...new Set((st.ex || []).map(e => e.t))].join(", ") || "-"}\nWhat you remember about them:\n${skMemText(skm)}\n\nCONVERSATION:\n${hist}\nStudent: ${clean(msg.text, 1500)}`}], SC_SCHEMA, 0.6, true); } catch (e) { return; }
+  let r; try { r = await gemini(env, SC_SYS, [{text: `Student: ${s.name}. Their weak topics: ${[...new Set((st.ex || []).map(e => e.t))].join(", ") || "-"}${st.stage === "ex" ? `\nThe student still has unanswered exercises (${st.ex.map((e, i) => i + 1).filter(n => !(st.res || {})[n]).join(", ")}) — after replying, kindly remind them in Uzbek they can send answers as text, voice or a notebook photo.` : ""}\nWhat you remember about them:\n${skMemText(skm)}\n\nCONVERSATION:\n${hist}\nStudent: ${clean(msg.text, 1500)}`}], SC_SCHEMA, 0.6, true); } catch (e) { return; }
   st.hist = [...(st.hist || []), {u: msg.text.slice(0, 400)}, {b: r.reply.slice(0, 400)}].slice(-12); await PUT(env, "tsx:" + s.id, st, {expirationTtl: 3 * 86400});
   return say(env, g.id, H(r.reply).slice(0, 3500), rp);
 }
@@ -2028,7 +2044,9 @@ async function onGroupMessage(env, msg){
     if (msg.text && isDone(msg.text)) { await react(env, gid, msg.message_id, "👀"); if ((await J(env, tscL(gid, s.id), [])).length) { await listAdd(env, "tsrq", `${gid}|${s.id}|done`); return toTopic(env, gid, th, `👌 ${H(first(s.name))}, qabul qildim — hammasini ko'rib chiqib, bir necha daqiqada shu yerga yozaman.`); } return toTopic(env, gid, th, `🤔 ${H(first(s.name))}, bugun hali hech narsa yubormagansiz-ku. Vazifalarni shu yerga tashlab, keyin «topshirib bo'ldim» deb yozing.`); }
     const fresh = st && st.gid === gid && (!hpN || hpN.at < st.at);
     const chf = await chFind(env, g, s, msg, fresh && st.stage === "ex"); if (chf) return chCheck(env, g, s, msg, chf); // kunlik challenge javobi
-    if (msg.text && fresh && (st.stage === "ex" || st.stage === "chat") && !(msg.text.length >= 150 && st.stage === "chat")) return tsTalk(env, g, s, msg, st);
+    const exMedia = msg.photo || msg.voice || msg.audio || msg.video_note || (msg.document && /^(image|audio)\//.test(msg.document.mime_type || ""));
+    if (fresh && st.stage === "ex" && (msg.text || exMedia)) return tsTalk(env, g, s, msg, st); // mashq javoblari — matn, ovoz yoki daftar rasmi
+    if (msg.text && fresh && st.stage === "chat" && msg.text.length < 150) return tsTalk(env, g, s, msg, st);
     if (msg.text && isQuestion(msg.text)) return tsTalk(env, g, s, msg, {gid, th, ex: [], stage: "chat", hist: [], at: Date.now()});
   }
   { const ses = await J(env, spsK(s.id), null); // Speaking kuni suhbati davom etmoqda
