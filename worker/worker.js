@@ -128,7 +128,7 @@ const GOOD = {};
 const EXH = {}, OVL = {}; // key|model → qachongacha band (limit tugagan)
 const gKeys = env => [...new Set([env.GEMINI_KEY, ...Array.from({length: 11}, (_, i) => env["GEMINI_KEY" + (i + 2)])].filter(Boolean).flatMap(k => String(k).split(/[,\s]+/)).filter(Boolean))];
 const USE = {c: {}, n: 0, t: Date.now()};
-function aiTag(sys){ const m = [["Support Teacher\", the Telegram","eslatma/maqtov"],["end-of-lesson feedback","dars feedback"],["SHADOWING","shadowing"],["speaking examiner chatting","speaking suhbat"],["FINAL result of a speaking","speaking suhbat xulosa"],["extract CEFR","vazifa kiritish"],["homework post","homework o'qish"],["Target word","talaffuz"],["model answers","namuna tekshiruvi"],["pronunciation coach","talaffuz mashqi"],["AOK support teacher review","uy vazifa tekshiruvi"],["AOK support teacher exercise","mashq tekshiruvi"],["AOK support teacher chat","suhbat (support)"],["AOK skill challenge maker","kunlik challenge"],["AOK skill challenge check","challenge tekshiruvi"]];
+function aiTag(sys){ const m = [["Support Teacher\", the Telegram","eslatma/maqtov"],["end-of-lesson feedback","dars feedback"],["SHADOWING","shadowing"],["speaking examiner chatting","speaking suhbat"],["FINAL result of a speaking","speaking suhbat xulosa"],["extract CEFR","vazifa kiritish"],["homework post","homework o'qish"],["Target word","talaffuz"],["model answers","namuna tekshiruvi"],["pronunciation coach","talaffuz mashqi"],["AOK support teacher review","uy vazifa tekshiruvi"],["AOK support teacher exercise","mashq tekshiruvi"],["AOK support teacher chat","suhbat (support)"],["AOK skill challenge maker","kunlik challenge"],["AOK speaking run check","Speaking Run"],["AOK speaking run","Speaking Run savollari"],["AOK skill challenge check","challenge tekshiruvi"]];
   const low = sys.toLowerCase(); for (const [k, v] of m) if (low.includes(k.toLowerCase())) return v; return /writing/i.test(sys.slice(0, 400)) ? "writing tekshiruv" : /speaking/i.test(sys.slice(0, 400)) ? "speaking tekshiruv" : /pronunc/i.test(sys.slice(0, 400)) ? "talaffuz" : "boshqa"; }
 async function aiCount(env, tag, model, force, ki, status){
   if (tag) { const k = tag + (model && /lite/.test(model) ? " (lite)" : ""); const inc = x => USE.c[x] = (USE.c[x] || 0) + 1;
@@ -1568,6 +1568,7 @@ async function onCallback(env, cq){
   if (a === "g" && g) return groupMenu(env, r, g, mid);
   if (a === "gro" && g) return growMenu(env, r, g, mid);
   if (a === "grs") { const g2 = gs.find(x => x.id === b); if (g2 && canG(r, g2)) return growCard(env, r, g2, c); return; }
+  if (a === "rns" && g) { const n = await runSendAll(env, g); return pm(env, r.uid, `🏃 Speaking Run tugmasi ${n} ta o'quvchining topic'iga yuborildi. Har bir tugma faqat o'sha o'quvchiniki (kirish avtomatik).`); }
   if (a === "chq" && g) { g.chOff = !g.chOff; await PUT(env, "groups", gs); return growMenu(env, r, g, mid); }
   if (["res", "dav", "hol", "pin", "wk"].includes(a) && g) return cbAction(env, r, a, g);
   if (a === "set" && g) return tg(env, "editMessageText", {chat_id: chat, message_id: mid, text: `⚙️ <b>${H(g.title)}</b> — sozlamalar`, parse_mode: "HTML", ...settingsKb(g)});
@@ -1859,6 +1860,7 @@ async function growMenu(env, r, g, mid){
   t += `\n\n🎤 Speaking ✍️ Writing 🧩 Grammar 🎧 Listening 📖 Reading (0–100)\n↑ o'sdi · ↓ tushdi · → o'zgarmadi\nNazorat: 🟢 yaxshi kuzatilmoqda · 🟡 kam · 🔴 deyarli ma'lumot yo'q\n🔥 challenge seriyasi (kun)\n\n<i>O'quvchini bosing — batafsil.</i>`;
   const kbr = rows0.map(x => [{text: `${STAT_UZ[x.status].split(" ")[0]} ${x.s.name}`, callback_data: `grs:${g.id}:${x.s.id}`}]);
   kbr.push([{text: g.chOff ? "🎯 Kunlik challenge: o'chiq → yoqish" : "🎯 Kunlik challenge: yoniq → o'chirish", callback_data: "chq:" + g.id}]);
+  kbr.push([{text: "🏃 Speaking Run tugmasini har o'quvchiga yuborish", callback_data: "rns:" + g.id}]);
   kbr.push([{text: "🔄 Yangilash", callback_data: "gro:" + g.id}, {text: "⬅️ Orqaga", callback_data: "g:" + g.id}]);
   const body = {chat_id: r.uid, parse_mode: "HTML", text: t.slice(0, 4000), ...kb(kbr)};
   if (mid) { const e = await tg(env, "editMessageText", {...body, message_id: mid}); if (e && e.ok) return e; }
@@ -1873,6 +1875,7 @@ async function growCard(env, r, g, sid){
   const weak = SKL.filter(k => x.st[k].cur != null).sort((a, b) => x.st[a].cur - x.st[b].cur);
   const none = SKL.filter(k => !x.st[k].n);
   L0.push("", "📋 <b>Oxirgi 7 kun:</b>", `🎯 Challenge: ${x.chGiven.length - x.chMiss.length}/${x.chGiven.length} bajarildi`, `✍️ Mashqlar (tekshiruvdan keyin): ${x.exa}/${x.exq}`, `🏠 Uy vazifa: ${x.hwT ? x.hwD + "/" + x.hwT : "—"}`, `📚 Dars qoldirgan: ${x.absent}`);
+  if (x.sk.run && x.sk.run.games) { const rb = x.sk.run.best; L0.push(`🏃 Speaking Run: ${x.sk.run.games} o'yin, ${x.sk.run.wins} marta finish${rb ? ` · rekord: ${rb.won ? "🏁 " + Math.floor(rb.secs / 60) + ":" + String(rb.secs % 60).padStart(2, "0") : rb.got + "/15"}` : ""}`); }
   if (x.curCh) L0.push(`Bugungi challenge (${SKI[x.curCh.k]} ${SKN[x.curCh.k]}): ${x.curCh.done ? "✅ bajarildi" : "⏳ hali yo'q"}`);
   if (x.ignore.length) L0.push("", `⚠️ <b>E'tiborsiz qoldirgan:</b> ${H(x.ignore.join(", "))}`);
   if ((x.sk.mem || []).length) L0.push("", "🧠 <b>Bot eslab qolgan:</b>", ...x.sk.mem.slice(-6).map(m => "• " + H(m.t)));
@@ -1919,9 +1922,9 @@ async function chMake(env, g){ // guruhga kunlik challenge: har o'quvchiga eng z
     const tail = `\n\n${how}\n⏳ Ertaga ${CH_H}:00 gacha${x && x.streak ? ` · 🔥 Seriya: ${x.streak} kun — uzmang!` : ""}`;
     let res = null;
     if (c.k === "L" && c.passage) { try { const mp3 = await ttsMp3(c.passage); if (mp3) { const fd = new FormData(); fd.append("chat_id", String(g.id)); if (s.thread > 1) fd.append("message_thread_id", String(s.thread));
-        fd.append("voice", new Blob([mp3], {type: "audio/mpeg"}), "listening.mp3"); fd.append("caption", `${head}\n\n🎧 Tinglang (2 marta tinglash mumkin) va javob bering:\n${qs}${tail}`.slice(0, 1024)); fd.append("parse_mode", "HTML"); res = await tgForm(env, "sendVoice", fd); } } catch (e) {}
+        fd.append("voice", new Blob([mp3], {type: "audio/mpeg"}), "listening.mp3"); fd.append("caption", `${head}\n\n🎧 Tinglang (2 marta tinglash mumkin) va javob bering:\n${qs}${tail}`.slice(0, 1024)); fd.append("parse_mode", "HTML"); fd.append("reply_markup", JSON.stringify({inline_keyboard: [[await runBtn(env, s)]]})); res = await tgForm(env, "sendVoice", fd); } } catch (e) {}
       if (!res || !res.ok) res = await toTopic(env, g.id, s.thread, `${head}\n\n🎧 <i>(audio ishlamadi — matnni o'qing)</i>\n<blockquote>${H(c.passage)}</blockquote>\n${qs}${tail}`); }
-    else res = await toTopic(env, g.id, s.thread, `${head}${c.passage ? `\n\n<blockquote>${H(c.passage)}</blockquote>` : ""}${c.task ? `\n\n📝 <b>${H(c.task)}</b>` : ""}${qs ? "\n\n" + qs : ""}${tail}`.slice(0, 4000));
+    else res = await toTopic(env, g.id, s.thread, `${head}${c.passage ? `\n\n<blockquote>${H(c.passage)}</blockquote>` : ""}${c.task ? `\n\n📝 <b>${H(c.task)}</b>` : ""}${qs ? "\n\n" + qs : ""}${tail}`.slice(0, 4000), kb([[await runBtn(env, s)]]));
     if (res && res.ok && res.result) c.mid = res.result.message_id; else delete items[s.id]; }
   const o = {at: Date.now(), items}; await PUT(env, `chg:${g.id}:${dk}`, o, {expirationTtl: 21 * 86400}); return o; }
 let CHRUN = 0;
@@ -1956,6 +1959,67 @@ async function chCheck(env, g, s, msg, f){
   if (r.reply_uz) L0.push("", H(r.reply_uz));
   L0.push("", `🔥 Seriya: <b>${streak} kun</b>${streak >= 3 ? " — zo'r ketyapsiz!" : ""} · ⭐ Jami: ${Object.keys(sk.dn).length} ta challenge`);
   return say(env, g.id, L0.join("\n").slice(0, 4000), rp); }
+
+/* ---------------- 🏃 Speaking Run — arra quvlaydigan speaking o'yini ---------------- */
+const RUN_N = 15, RUN_TWO = 13; // 15 savol; 13-dan boshlab 2 gap
+const RUN_EVERY = ["What is your name and where are you from?", "What do you usually eat for breakfast?", "What is your favourite food? Why?", "Do you like tea or coffee?", "What time do you usually get up?", "What do you do in the evening?", "Who is your best friend?", "What is your favourite colour?", "Do you have any brothers or sisters?", "What is your favourite season? Why?", "What do you like doing at the weekend?", "What is your favourite subject at school?", "Do you like sport? Which one?", "What is the weather like today?", "What did you do yesterday?", "Where do you live? Do you like it?", "What is your favourite film or cartoon?", "Do you like music? What kind?", "How do you go to school or work?", "What do you usually do on Sundays?", "Do you have a pet? Would you like one?", "What is your favourite place in your town?", "What is your favourite holiday?", "What do you want to be in the future?", "Do you like cooking? What can you cook?", "What did you eat yesterday?", "Do you like reading books?", "What is your favourite day of the week? Why?", "Do you play computer games?", "What are you going to do tomorrow?", "Do you like shopping?", "What is your favourite fruit?", "How many people are there in your family?", "What do you do to relax?", "Do you like your phone? What do you use it for?", "What was the last thing you bought?", "Do you prefer summer or winter?", "Who do you live with?", "What is your favourite animal? Why?", "Do you get up early or late?"];
+const RUN_SYS = `You are the "AOK speaking run" — you write very simple CEFR Speaking Part 1.1 style questions (A2–B1) on a given topic for a fast speaking game. Each question must be short (max 12 words), personal, and easy to answer in one sentence ("Do you like…?", "What do you usually…?", "How often do you…?", "Why do you…?"). No two questions alike.`;
+const RUN_SCH = {type: "OBJECT", properties: {qs: {type: "ARRAY", items: {type: "STRING"}}}, required: ["qs"]};
+const RUN_CK = `You are the "AOK speaking run check" — a fast, kind judge in a speaking game for A2–B1 learners. You hear (or read) the student's answer to ONE question. Decide quickly:
+- "heard": what the student said, in English, exactly (short).
+- "sentences": how many complete English sentences/clauses with a subject and a verb they said (e.g. "I like tea because it is warm" = 1; "Yes" / "Tea" / "I… tea" = 0; "I like tea. It is warm." = 2).
+- "relevant": true if it answers THIS question (any honest personal answer is fine).
+- "english": true if spoken mainly in English.
+- "ok": true only if english AND relevant AND sentences >= NEED. Small grammar mistakes are OK — the goal is a fast, full answer.
+- "tip_uz": if not ok — one very short Uzbek hint how to say a full answer, with a tiny English example; if ok — a 2–4 word Uzbek praise. Uzbek in Latin script.`;
+const RUN_CKS = {type: "OBJECT", properties: {heard: {type: "STRING"}, sentences: {type: "INTEGER"}, relevant: {type: "BOOLEAN"}, english: {type: "BOOLEAN"}, ok: {type: "BOOLEAN"}, tip_uz: {type: "STRING"}}, required: ["ok"]};
+async function runTok(env, sid){ const k = await crypto.subtle.importKey("raw", new TextEncoder().encode("aok-run:" + (env.TG_TOKEN || env.TEACHER_CODE || "x")), {name: "HMAC", hash: "SHA-256"}, false, ["sign"]);
+  const s = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode("run:" + sid)); return sid + "." + [...new Uint8Array(s)].slice(0, 9).map(b => b.toString(16).padStart(2, "0")).join(""); }
+async function runStu(env, b){ // kirish: shaxsiy havola tokeni, Telegram Mini App initData yoki PIN
+  const studs = await getStudents(env);
+  if (b.rt) { const sid = String(b.rt).split(".")[0]; if (await runTok(env, sid) === b.rt) return studs.find(s => s.id === sid) || null; }
+  if (b.tg && env.TG_TOKEN) { const p = new URLSearchParams(String(b.tg)); const hash = p.get("hash"); p.delete("hash"); const dcs = [...p].map(([k, v]) => k + "=" + v).sort().join("\n");
+    const k1 = await crypto.subtle.importKey("raw", new TextEncoder().encode("WebAppData"), {name: "HMAC", hash: "SHA-256"}, false, ["sign"]); const sk = await crypto.subtle.sign("HMAC", k1, new TextEncoder().encode(env.TG_TOKEN));
+    const k2 = await crypto.subtle.importKey("raw", sk, {name: "HMAC", hash: "SHA-256"}, false, ["sign"]); const h = [...new Uint8Array(await crypto.subtle.sign("HMAC", k2, new TextEncoder().encode(dcs)))].map(b => b.toString(16).padStart(2, "0")).join("");
+    if (h === hash && Date.now() / 1000 - +(p.get("auth_date") || 0) < 86400) { const u = JSON.parse(p.get("user") || "{}"); const id = String(u.id || ""); return studs.find(s => s.gid && !String(s.gid).startsWith("left:") && ((s.tgs || []).includes(id) || s.tg === id)) || null; } }
+  if (b.code) return studentByPin(env, b.code);
+  return null; }
+const weekKey = (t = Date.now()) => { const d = L(t); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
+async function runTopicQs(env, gid){ const wk = weekKey(); const k = `runq:${gid}:${wk}`; const c = await J(env, k, null); if (c) return c;
+  const hs = await hwOf(env, "speaking", gid), hw = await hwOf(env, "writing", gid); const topic = clean((hs && hs.title) || (hw && hw.title) || "daily life, hobbies and free time", 120);
+  let qs = []; try { const r = await gemini(env, RUN_SYS, [{text: `TOPIC: ${topic}\nWrite 16 questions.`}], RUN_SCH, 0.8, true); qs = (r.qs || []).map(q => clean(q, 120)).filter(q => q.length > 8).slice(0, 16); } catch (e) {}
+  const o = {topic, qs}; if (qs.length >= 8 && !env.__kvfull) await PUT(env, k, o, {expirationTtl: 10 * 86400}); return o; }
+const shuf = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const RUNLIM = {};
+async function runApi(env, path, b){ // /run/start, /run/check, /run/end
+  const s = await runStu(env, b); if (!s) return [{error: "Kirish kodi noto'g'ri yoki eskirgan. Topic'ingizdagi tugmadan qayta kiring yoki PIN yozing.", login: true}, 401];
+  if (s.frozen || String(s.gid || "").startsWith("left:")) return [{error: "Siz hozircha faol emassiz — o'qituvchiga murojaat qiling."}, 403];
+  if (path === "/run/start") { const tq = s.gid ? await runTopicQs(env, s.gid) : {topic: "", qs: []};
+    const ev = shuf(RUN_EVERY).slice(0, 6), tp = shuf(tq.qs).slice(0, RUN_N - 6); const all = [...ev, ...tp, ...shuf(RUN_EVERY).filter(q => !ev.includes(q))].slice(0, RUN_N);
+    const sk = await skGet(env, s.id); const extra = shuf(RUN_EVERY).filter(q => !all.includes(q)).slice(0, 10);
+    return [{name: first(s.name), full: s.name, topic: tq.topic, qs: all.map((q, i) => ({q, need: i + 1 >= RUN_TWO ? 2 : 1})), spare: extra, best: (sk.run || {}).best || null, rt: await runTok(env, s.id)}]; }
+  if (path === "/run/check") { const dk = s.id + ":" + dayKey(); RUNLIM[dk] = (RUNLIM[dk] || 0) + 1; if (RUNLIM[dk] > 300) return [{error: "Bugungi o'yin limiti tugadi — ertaga davom eting 🙂"}, 429];
+    const q = clean(b.q, 160), need = b.need === 2 ? 2 : 1; const parts = [{text: `QUESTION: ${q}\nNEED: ${need} sentence(s)\nSTUDENT'S ANSWER:`}];
+    if (b.audio) { if (String(b.audio).length > 2.6e6) return [{error: "Javob juda uzun — qisqaroq gapiring."}, 400]; parts.push({inline_data: {mime_type: clean(b.mime, 40) || "audio/webm", data: String(b.audio)}}); }
+    else if (b.text) parts.push({text: clean(b.text, 600)}); else return [{error: "Javob yo'q."}, 400];
+    env.__aiTO = 14e3; let r; try { r = await gemini(env, RUN_CK, parts, RUN_CKS, 0.1, true); } catch (e) { return [{error: "busy", busy: true}, 503]; }
+    const ok = !!r.ok && r.english !== false && r.relevant !== false && (r.sentences == null || r.sentences >= need);
+    return [{ok, heard: clean(r.heard, 300), sentences: r.sentences ?? null, tip: clean(r.tip_uz, 200)}]; }
+  if (path === "/run/end") { const got = Math.max(0, Math.min(RUN_N, b.got | 0)), won = !!b.won && got >= RUN_N, secs = Math.max(0, Math.min(7200, b.secs | 0)), lives = Math.max(0, Math.min(3, b.lives | 0));
+    const sk = await skGet(env, s.id); const run = sk.run || {games: 0, wins: 0, best: null};
+    run.games++; if (won) run.wins++; run.last = {at: Date.now(), got, won, secs, lives};
+    const better = won && (!run.best || !run.best.won || secs < run.best.secs) || (!won && (!run.best || (!run.best.won && got > run.best.got)));
+    if (better) run.best = {got, won, secs, lives, at: Date.now()}; sk.run = run;
+    if (got >= 3) skPush(sk, "S", Math.min(100, 40 + got * 3 + (won ? 15 : 0) + lives * 3), "run"); await skPut(env, s.id, sk);
+    if (won && s.thread && s.gid) { const g = (await getGroups(env)).find(x => x.id === s.gid); const mm = Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0");
+      if (g) await toTopic(env, g.id, s.thread, `🏁 <b>${H(first(s.name))} Speaking Run'ni yakunladi!</b>\n✅ ${got}/${RUN_N} savol · ⏱ ${mm} · ${"❤️".repeat(lives)}${better ? "\n🏆 Yangi shaxsiy rekord!" : ""}`); }
+    return [{ok: true, best: run.best, better}]; }
+  return [{error: "?"}, 404]; }
+const RUN_URL = env => (env.SITE_URL || "https://aok-ai97.github.io/aok-english") + "/checker/run.html";
+async function runBtn(env, s){ return {text: "🏃 Speaking Run — o'ynash", url: RUN_URL(env) + "?rt=" + encodeURIComponent(await runTok(env, s.id))}; }
+async function runSendAll(env, g){ let n = 0; for (const s of (await getStudents(env)).filter(x => x.gid === g.id && !x.frozen && x.thread)) {
+    const r = await toTopic(env, g.id, s.thread, `🏃 <b>Speaking Run</b> — yangi o'yin!\n\nSavollarga <b>ovoz bilan, to'liq gap</b> bilan tez javob bering. Orqangizdan katta 🪚 arra quvlab keladi — kechiksangiz yetib oladi! 15 ta savoldan o'tib 🏁 finishga yeting. 3 ta ❤️ jon bor.\n\n👇 Bu tugma — faqat sizniki.`, kb([[await runBtn(env, s)]])); if (r && r.ok) n++; }
+  return n; }
 
 async function onGroupMessage(env, msg){
   const gid = String(msg.chat.id); const gs = await getGroups(env); let g = gs.find(x => x.id === gid);
@@ -2672,6 +2736,7 @@ const WORKER = {
         return out({error: "Noma'lum manzil."}, 404);
       }
 
+      if (path.startsWith("/run/")) { const [o, st] = await runApi(env, path, b); return out(o, st || 200); } // 🏃 Speaking Run
       /* ---------- O'QUVCHI (PIN yoki umumiy sinf kodi) ---------- */
       const stu = await studentByPin(env, b.code);
       if (!stu && (!env.CLASS_CODE || (b.code || "").trim() !== env.CLASS_CODE)) return out({error: "PIN kod noto'g'ri."}, 401);
