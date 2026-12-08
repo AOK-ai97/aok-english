@@ -128,7 +128,7 @@ const GOOD = {};
 const EXH = {}, OVL = {}; // key|model → qachongacha band (limit tugagan)
 const gKeys = env => [...new Set([env.GEMINI_KEY, ...Array.from({length: 11}, (_, i) => env["GEMINI_KEY" + (i + 2)])].filter(Boolean).flatMap(k => String(k).split(/[,\s]+/)).filter(Boolean))];
 const USE = {c: {}, n: 0, t: Date.now()};
-function aiTag(sys){ const m = [["Support Teacher\", the Telegram","eslatma/maqtov"],["end-of-lesson feedback","dars feedback"],["SHADOWING","shadowing"],["speaking examiner chatting","speaking suhbat"],["FINAL result of a speaking","speaking suhbat xulosa"],["extract CEFR","vazifa kiritish"],["homework post","homework o'qish"],["Target word","talaffuz"],["model answers","namuna tekshiruvi"],["pronunciation coach","talaffuz mashqi"]];
+function aiTag(sys){ const m = [["Support Teacher\", the Telegram","eslatma/maqtov"],["end-of-lesson feedback","dars feedback"],["SHADOWING","shadowing"],["speaking examiner chatting","speaking suhbat"],["FINAL result of a speaking","speaking suhbat xulosa"],["extract CEFR","vazifa kiritish"],["homework post","homework o'qish"],["Target word","talaffuz"],["model answers","namuna tekshiruvi"],["pronunciation coach","talaffuz mashqi"],["AOK homework checker","uy vazifa tekshiruvi"],["AOK student question","savol-javob"]];
   const low = sys.toLowerCase(); for (const [k, v] of m) if (low.includes(k.toLowerCase())) return v; return /writing/i.test(sys.slice(0, 400)) ? "writing tekshiruv" : /speaking/i.test(sys.slice(0, 400)) ? "speaking tekshiruv" : /pronunc/i.test(sys.slice(0, 400)) ? "talaffuz" : "boshqa"; }
 async function aiCount(env, tag, model, force, ki, status){
   if (tag) { const k = tag + (model && /lite/.test(model) ? " (lite)" : ""); const inc = x => USE.c[x] = (USE.c[x] || 0) + 1;
@@ -1496,6 +1496,12 @@ async function cbAction(env, r, a, g){
 }
 async function onCallback(env, cq){
   const r = await roleOf(env, cq.from.id);
+  if ((cq.data || "").startsWith("tsb:")) { const studs = await getStudents(env); const s = studs.find(x => x.id === cq.data.slice(4)); const fid = String(cq.from.id);
+    if (!s) return tg(env, "answerCallbackQuery", {callback_query_id: cq.id, text: "O'quvchi topilmadi.", show_alert: true});
+    const ids = s.tgs || (s.tg ? [s.tg] : []); if (ids.length && !ids.includes(fid) && !r) return tg(env, "answerCallbackQuery", {callback_query_id: cq.id, text: `Bu tugma ${first(s.name)} uchun 🙂`, show_alert: true});
+    const g = (await getGroups(env)).find(x => x.id === s.gid); if (!g) return; await tg(env, "answerCallbackQuery", {callback_query_id: cq.id, text: "Boshladik! 🎙"});
+    await tg(env, "editMessageReplyMarkup", {chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: {inline_keyboard: []}});
+    return tsStart(env, g, s, cq.message.message_thread_id || s.thread); }
   if ((cq.data || "").startsWith("spk:")) { // o'quvchi "Boshlaymiz" tugmasini bosdi
     const studs = await getStudents(env); const s = studs.find(x => x.id === cq.data.slice(4)); const fid = String(cq.from.id);
     if (!s) return tg(env, "answerCallbackQuery", {callback_query_id: cq.id, text: "O'quvchi topilmadi.", show_alert: true});
@@ -1652,6 +1658,137 @@ async function react(env, chat, mid, emoji){ let last = null; const al = await a
 }
 const TRT = {};
 async function trace(env, gid, o){ if (Date.now() - (TRT[gid] || 0) < 60e3) return; TRT[gid] = Date.now(); try { const k = "tr:" + gid; const a = await J(env, k, []); a.unshift({t: Date.now(), ...o}); await PUT(env, k, a.slice(0, 8), {expirationTtl: 7 * 86400}); } catch (e) {} }
+/* ---------------- Support Teacher: o'quvchi topic'ida tekshiruv, savol-javob, Writing/Speaking yo'naltirish ---------------- */
+const TS_SYS = `You are the "AOK homework checker" — a warm but strict English teacher in Uzbekistan who checks a student's homework that was sent as photo(s) or text into the student's Telegram topic.
+You get: the teacher's HOMEWORK POST (what was assigned), the assigned WRITING TASKS (if any) and the student's work.
+1) Decide "kind":
+ - "writing": the work is an email / letter / essay that answers a CEFR Writing Task 1.1, 1.2 or 2 (several connected sentences in paragraphs, usually starting "Dear …", "Hi …" or an essay).
+ - "exercise": worksheet exercises, gap-fills, word lists, translations, separate sentences, grammar tasks, vocabulary, notebook work.
+ - "other": not homework (selfie, random picture, empty page, unreadable).
+2) For "exercise": compare with the homework post. List each assigned task you can recognise with status ok / partial / miss and a short Uzbek note. Find real mistakes (spelling, grammar, wrong word, wrong answer) — max 8, most important first: "wrong" exactly as the student wrote, "right" = correct version, "why_uz" = very short Uzbek reason. Crossed-out words and words in ( ) are the student's own self-corrections — never count them as mistakes. Give "score" 0–10 for the whole work (10 = everything done and correct).
+3) "transcript": the student's answers as plain text (max 1500 chars) — used to detect copying between students.
+4) "praise_uz": one short, specific, sincere praise in Uzbek (Latin). "advice_uz": one short, concrete next step in Uzbek. "task_match": which homework item this is (short, Uzbek).
+Never invent mistakes. If the handwriting is unreadable, set "unreadable": true.`;
+const TS_SCHEMA = {type: "OBJECT", properties: {kind: {type: "STRING", enum: ["writing", "exercise", "other"]}, task_match: {type: "STRING"}, unreadable: {type: "BOOLEAN"},
+  done: {type: "ARRAY", items: {type: "OBJECT", properties: {task: {type: "STRING"}, status: {type: "STRING", enum: ["ok", "partial", "miss"]}, note_uz: {type: "STRING"}}, required: ["task", "status"]}},
+  mistakes: {type: "ARRAY", items: {type: "OBJECT", properties: {wrong: {type: "STRING"}, right: {type: "STRING"}, why_uz: {type: "STRING"}}, required: ["wrong", "right"]}},
+  score: {type: "INTEGER"}, praise_uz: {type: "STRING"}, advice_uz: {type: "STRING"}, transcript: {type: "STRING"}}, required: ["kind"]};
+const TQ_SYS = `You are the "AOK student question" helper — a kind, clear English teacher in Uzbekistan answering a student's question in the student's Telegram topic (CEFR exam preparation: grammar, vocabulary, Speaking, Writing, homework).
+Answer in Uzbek (Latin script), short and practical (max ~6 lines), with 1–2 English examples when useful. If the question is about the homework, use the homework post. If it is not a question to the teacher (greeting, thanks, chat), set "is_question" false and leave "answer_uz" empty. Never write the whole homework for the student — guide them.`;
+const TQ_SCHEMA = {type: "OBJECT", properties: {is_question: {type: "BOOLEAN"}, answer_uz: {type: "STRING"}}, required: ["is_question"]};
+const isQuestion = t => { const x = String(t || "").trim(); return x.length >= 3 && x.length <= 600 && (/\?\s*$/.test(x) || /^(ustoz|teacher|domla|savol|qanday|nima uchun|nega|qaysi|tushunmadim|what|how|why|which|is it|can i)\b/i.test(x)); };
+const tqKey = (gid, sid, mid) => `tq:${gid}:${sid}:${mid}`;
+async function listAdd(env, key, val, max = 300){ for (let i = 0; i < 3; i++) { const L0 = await J(env, key, []); if (L0.includes(val)) return; L0.push(val); await PUT(env, key, L0.slice(-max)); if ((await J(env, key, [])).includes(val)) return; await sleep(150 + Math.random() * 400); } }
+async function tqAdd(env, g, s, msg){ // rasm / uzun matn — 25 s kutib (albom to'liq kelsin), keyin cron tekshiradi
+  const doc = msg.document && /^image\//.test(msg.document.mime_type || "") ? msg.document : null; const ph = msg.photo ? msg.photo[msg.photo.length - 1] : null;
+  const part = ph ? {id: ph.file_id, fu: ph.file_unique_id} : doc ? {id: doc.file_id, fu: doc.file_unique_id, mime: doc.mime_type} : null;
+  const k = tqKey(g.id, s.id, msg.message_id);
+  await PUT(env, k, {gid: g.id, sid: s.id, th: msg.message_thread_id || s.thread, mid: msg.message_id, mg: msg.media_group_id || null, part, text: clean(msg.caption || msg.text || "", 4000), at: Date.now()}, {expirationTtl: 3 * 86400});
+  await listAdd(env, "tql", k);
+  if (part && part.fu) { const ck = `cpf:${g.id}:${part.fu}`; const o = await J(env, ck, null);
+    if (o && o.sid !== s.id) await copyAlert(env, g, s, o.sid, "aynan bir xil rasm (boshqa o'quvchining rasmi forward qilingan)", true);
+    else if (!o) await PUT(env, ck, {sid: s.id, t: Date.now()}, {expirationTtl: 14 * 86400}); }
+}
+async function copyAlert(env, g, s, otherSid, why, sure){
+  const dk = `cpa:${g.id}:${[s.id, otherSid].sort().join(":")}:${dayKey()}`; if (await env.KV.get(dk)) return; await PUT(env, dk, "1", {expirationTtl: 2 * 86400});
+  const o = (await getStudents(env)).find(x => x.id === otherSid);
+  for (const id of await staffIds(env, g)) await pm(env, id, `${sure ? "🚨" : "⚠️"} <b>Ko'chirish ${sure ? "aniqlandi" : "shubhasi"}</b> — ${H(g.title)}\n👤 ${H(s.name)} ↔ ${H(o ? o.name : "?")}\n🔎 ${H(why)}\n<i>${sure ? "Tekshirib ko'ring." : "AI taxmini — tekshirib ko'ring."}</i>`);
+}
+const shingles = t => { const w = String(t || "").toLowerCase().replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean); const S = new Set(); for (let i = 0; i + 2 < w.length; i++) S.add(w[i] + " " + w[i + 1] + " " + w[i + 2]); return {S, n: w.length}; };
+function similar(a, b){ const A = shingles(a), B = shingles(b); if (A.n < 25 || B.n < 25 || !A.S.size || !B.S.size) return 0; let c = 0; for (const x of A.S) if (B.S.has(x)) c++; return c / Math.min(A.S.size, B.S.size); }
+async function copyCheck(env, g, s, hp, transcript){ if (!hp || !transcript) return;
+  const lk = `tcpl:${g.id}:${hp.id}`; const L0 = await J(env, lk, []);
+  for (const sid of L0) { if (sid === s.id) continue; const t = await env.KV.get(`tcp:${g.id}:${hp.id}:${sid}`); const sim = t ? similar(transcript, t) : 0; if (sim >= 0.6) await copyAlert(env, g, s, sid, `javoblar ${Math.round(sim * 100)}% bir xil`, sim >= 0.85); }
+  await env.KV.put(`tcp:${g.id}:${hp.id}:${s.id}`, String(transcript).slice(0, 4000), {expirationTtl: 14 * 86400}); await listAdd(env, lk, s.id, 60);
+}
+function tsReply(s, r){
+  const L0 = [`👩‍🏫 ${H(first(s.name))}, vazifangizni ko'rib chiqdim!${r.task_match ? ` — <i>${H(r.task_match)}</i>` : ""}`];
+  if (r.unreadable) { L0.push("", "📷 Yozuv yaxshi o'qilmadi. Yorug' joyda, tekis qilib qayta rasmga olib yuboring 🙏"); return L0.join("\n"); }
+  if ((r.done || []).length) { L0.push("", "📋 <b>Bajarilgani:</b>"); r.done.slice(0, 8).forEach(d => L0.push(`${d.status === "ok" ? "✅" : d.status === "partial" ? "⚠️" : "❌"} ${H(d.task)}${d.note_uz ? " — " + H(d.note_uz) : ""}`)); }
+  const M = (r.mistakes || []).slice(0, 8); if (M.length) { L0.push("", "✏️ <b>Xatolar:</b>"); M.forEach((m, i) => L0.push(`${i + 1}. <s>${H(m.wrong)}</s> → <b>${H(m.right)}</b>${m.why_uz ? " — " + H(m.why_uz) : ""}`)); }
+  else L0.push("", "✏️ Xato topilmadi — barakalla! 👏");
+  if (r.score != null) L0.push("", `⭐ Baho: <b>${Math.max(0, Math.min(10, r.score))}/10</b>`);
+  if (r.praise_uz) L0.push(`👍 ${H(r.praise_uz)}`); if (r.advice_uz) L0.push(`💡 ${H(r.advice_uz)}`);
+  return L0.join("\n").slice(0, 3900);
+}
+async function wJob(env, g, s, hw, images, text){ // Writing → kechki AOK Checker navbati (saytdagidek)
+  const at = Date.now(), id = `writing:${s.id}:${at}`; const b = {code: s.pin, mode: "hw", ids: hw.ids, images, text: text || "", title: hw.title || "Uyga vazifa", src: "tg"};
+  await env.KV.put("gj:" + id, JSON.stringify({id, kind: "writing", sid: s.id, gid: g.id, at, late: !!(hw.due && at > hw.due), st: "q", n: 0, b: {...b, __night: at}}), {expirationTtl: 10 * 86400});
+  await listAdd(env, "gjl", id);
+  const its = await findItems(env, "writing", hw.ids || []); const exp = [...new Set(its.flatMap(it => it.wtype === "T1" ? ["1.1", "1.2"] : ["2"]))].join(",");
+  await saveProfile(env, s, {at, k: "writing", m: "hw", t: clean(hw.title, 120), tot: 0, max: 0, q: 1, hw: hw.at, tasks: exp}); await addLog(env, s.id, [{t: "queued", kind: "writing", mode: "hw", title: clean(hw.title, 80), src: "tg"}]);
+}
+async function tqProcess(env, keys){
+  const items = (await Promise.all(keys.map(k => J(env, k, null)))).filter(Boolean); if (!items.length) return;
+  const x0 = items[0]; const studs = await getStudents(env); const s = studs.find(y => y.id === x0.sid); const g = (await getGroups(env)).find(y => y.id === x0.gid); if (!s || !g) return;
+  const th = x0.th || s.thread; const hp = await recentHp(env, g); const whw = await hwOf(env, "writing", g.id);
+  const text = items.map(i => i.text).filter(Boolean).join("\n").trim(); const imgs = [];
+  for (const it of items.filter(i => i.part).slice(0, 6)) { const f = await tgFileB64(env, it.part.id, 8e6); if (f) imgs.push({data: f.data, mime: it.part.mime || "image/jpeg"}); }
+  if (!imgs.length && text.length < 40) return;
+  const wits = whw ? await findItems(env, "writing", whw.ids || []) : [];
+  const wctx = wits.map(it => it.wtype === "T1" ? `Task 1 (${it.sender}): ${clean(it.email, 600)}${it.t11 ? " | Task 1.1: " + it.t11 : ""}${it.t12 ? " | Task 1.2: " + it.t12 : ""}` : `Task 2: ${it.essay}`).join("\n");
+  const parts = [{text: `HOMEWORK POST:\n${hp ? clean(hp.text, 2500) : "(no homework post)"}\n\nHOMEWORK ITEMS: ${hp ? hp.items.map(i => `${i.title} [${i.type}]`).join("; ") : "-"}\n\nASSIGNED WRITING TASKS:\n${wctx || "(none)"}\n\nSTUDENT: ${s.name}`}];
+  imgs.forEach((im, i) => { parts.push({text: `Photo ${i + 1}:`}); parts.push({inline_data: {mime_type: im.mime, data: im.data}}); });
+  if (text) parts.push({text: "Student's text:\n" + clean(text, 4000)});
+  let r; try { r = await gemini(env, TS_SYS, parts, TS_SCHEMA, 0.2); } catch (e) { const n = (x0.n || 0) + 1; if (n < 6) { for (const k of keys) { const v = await J(env, k, null); if (v) { v.n = n; v.next = Date.now() + 10 * 60e3; await PUT(env, k, v, {expirationTtl: 3 * 86400}); } } throw e; } return; }
+  const rp = {message_thread_id: th, reply_to_message_id: x0.mid, allow_sending_without_reply: true};
+  if (r.kind === "writing" && whw) { await wJob(env, g, s, whw, imgs, imgs.length ? "" : text);
+    return say(env, g.id, `✍️ ${H(first(s.name))}, Writing javobingiz qabul qilindi va <b>AOK Checker</b>ga yuborildi ✅\nKechasi (00:00–05:00) tekshiriladi — ball va feedback shu yerga tushadi. Qayta yuborish shart emas.`, rp); }
+  if (r.kind === "writing" && !whw && hp && hp.items.some(i => i.type === "site_writing")) return say(env, g.id, `✍️ ${H(first(s.name))}, Writing'ni ko'rdim, lekin saytda hali Writing vazifasi belgilanmagan. Ustoz qo'shgach, AOK Checker'da tekshiriladi.`, rp);
+  if (r.kind !== "exercise") return;
+  await say(env, g.id, tsReply(s, r), rp);
+  await copyCheck(env, g, s, hp, r.transcript);
+}
+async function tqSweep(env){ if (env.__kvfull) return; const L0 = await J(env, "tql", []); if (!L0.length) return;
+  const now = Date.now(), t0 = now; const all = (await Promise.all(L0.map(async k => [k, await J(env, k, null)]))); const drop = [], groups = {};
+  for (const [k, v] of all) { if (!v) { drop.push(k); continue; } if ((v.next || 0) > now) continue; const gk = v.sid + "|" + (v.mg || v.mid); (groups[gk] = groups[gk] || []).push([k, v]); }
+  for (const arr of Object.values(groups)) { if (Date.now() - t0 > 45e3) break; const last = Math.max(...arr.map(a => a[1].at)); if (now - last < 25e3) continue;
+    const keys = arr.map(a => a[0]); try { await tqProcess(env, keys); drop.push(...keys); } catch (e) { console.log("tq", e.message); if ((arr[0][1].n || 0) >= 5) drop.push(...keys); } }
+  if (drop.length) { const cur = await J(env, "tql", []); await PUT(env, "tql", cur.filter(k => !drop.includes(k))); }
+}
+async function tsAnswer(env, g, s, msg){ // o'quvchining savoliga ustozdek javob
+  const dk = `tqa:${s.id}:${dayKey()}`; const n = +(await env.KV.get(dk) || 0); if (n >= 15) return false;
+  const hp = await recentHp(env, g);
+  let r; try { r = await gemini(env, TQ_SYS, [{text: `HOMEWORK POST:\n${hp ? clean(hp.text, 1500) : "(none)"}\n\nSTUDENT (${s.name}) ASKS:\n${clean(msg.text, 600)}`}], TQ_SCHEMA, 0.3, true); } catch (e) { return false; }
+  if (!r.is_question || !r.answer_uz) return true;
+  await PUT(env, dk, String(n + 1), {expirationTtl: 2 * 86400});
+  await say(env, g.id, `👩‍🏫 ${H(r.answer_uz).slice(0, 3500)}`, {message_thread_id: msg.message_thread_id || s.thread, reply_to_message_id: msg.message_id, allow_sending_without_reply: true}); return true;
+}
+/* Speaking — topic'ning o'zida, savollar ketma-ket, javob ovozli xabar bilan → AOK Checker */
+const tspK = sid => "tsp:" + sid;
+async function tsItems(env, gid){ const hw = await hwOf(env, "speaking", gid); if (!hw) return null; const items = await findItems(env, "speaking", hw.ids || []); if (!items.length) return null;
+  const S = []; const by = p => items.filter(x => x.part === p);
+  by("1.1").forEach(it => S.push({part: "1.1", q: it.q[0], iid: it.id}));
+  by("1.2").forEach(it => it.q.forEach((q, i) => S.push({part: "1.2", q, iid: it.id, img: !i})));
+  by("2").forEach(it => S.push({part: "2", q: it.q.join(" "), qs: it.q, iid: it.id, img: true}));
+  by("3").forEach(it => S.push({part: "3", q: `${it.q[0]} FOR: ${(it.for || []).join("; ")}. AGAINST: ${(it.against || []).join("; ")}.`, qs: [it.q[0]], iid: it.id}));
+  return {hw, steps: S}; }
+async function tsImgs(env, gid, th, iid){ const [it] = await withImages(env, await findItems(env, "speaking", [iid])); const ims = (it && it.images) || [];
+  for (const im of ims.slice(0, 2)) { if (im.url && /^https?:/.test(im.url)) await tg(env, "sendPhoto", {chat_id: gid, message_thread_id: th, photo: im.url});
+    else { const raw = String(im.data || im.url || "").replace(/^data:[^,]+,/, ""); if (!raw) continue; const bin = Uint8Array.from(atob(raw), c => c.charCodeAt(0)); const fd = new FormData(); fd.append("chat_id", gid); fd.append("message_thread_id", String(th)); fd.append("photo", new Blob([bin], {type: "image/jpeg"}), "pic.jpg"); await tgForm(env, "sendPhoto", fd); } } }
+async function tsAsk(env, g, ses){ const st = ses.steps[ses.i]; if (st.img) await tsImgs(env, g.id, ses.th, st.iid);
+  const head = `🎤 <b>Speaking · Part ${st.part}</b> — ${ses.i + 1}/${ses.steps.length}`;
+  const q = st.qs ? st.qs.map((x, i) => `${i + 1}. ${H(x)}`).join("\n") : H(st.q);
+  const tip = st.part === "2" || st.part === "3" ? "⏱ 1 daqiqa o'ylang, keyin <b>2 daqiqa</b> gapiring" : st.part === "1.2" && st.img ? "⏱ ~45 soniya" : "⏱ ~30 soniya";
+  return toTopic(env, g.id, ses.th, `${head}\n\n<b>${q}</b>\n\n${tip} — javobni 🎙 <b>ovozli xabar</b> (yoki dumaloq video) bilan yuboring.`); }
+async function tsStart(env, g, s, th){ const t = await tsItems(env, g.id); if (!t) return toTopic(env, g.id, th, `🎤 ${H(first(s.name))}, hozir Speaking uyga vazifasi belgilanmagan.`);
+  const ses = {gid: g.id, th, sid: s.id, hwAt: t.hw.at, steps: t.steps, i: 0, clips: [], at: Date.now()}; await PUT(env, tspK(s.id), ses, {expirationTtl: 2 * 86400});
+  await toTopic(env, g.id, th, `🎤 <b>Speaking uyga vazifasi</b> — ${t.steps.length} ta savol. Har biriga <b>ovozli xabar</b> bilan javob bering; oxirida hammasi AOK Checker'ga ketadi.\n<i>To'xtatish: «stop» deb yozing.</i>`);
+  return tsAsk(env, g, ses); }
+async function tsTurn(env, g, s, ses, msg){ const md = msg.voice || msg.audio || msg.video_note || msg.video || msg.document; const st = ses.steps[ses.i];
+  ses.clips.push({fid: md.file_id, mime: msg.voice ? "audio/ogg" : msg.video_note || msg.video ? "video/mp4" : (md.mime_type || "audio/ogg"), part: st.part, question: st.q}); ses.i++;
+  await PUT(env, tspK(s.id), ses, {expirationTtl: 2 * 86400}); await react(env, g.id, msg.message_id, "👌");
+  if (ses.i < ses.steps.length) return tsAsk(env, g, ses);
+  const hw = await hwOf(env, "speaking", g.id); const clips = [];
+  for (const c of ses.clips) { const f = await tgFileB64(env, c.fid, 12e6); if (f) clips.push({audio: f.data, mime: c.mime, part: c.part, question: c.question}); }
+  await env.KV.delete(tspK(s.id)); if (!clips.length || !hw) return toTopic(env, g.id, ses.th, "⚠️ Ovozlarni yuklab bo'lmadi — «speaking» deb yozib, qayta boshlang.");
+  const at = Date.now(), id = `speaking:${s.id}:${at}`;
+  await env.KV.put("gj:" + id, JSON.stringify({id, kind: "speaking", sid: s.id, gid: g.id, at, late: !!(hw.due && at > hw.due), st: "q", n: 0, b: {code: s.pin, mode: "hw", ids: hw.ids, clips, title: hw.title || "Uyga vazifa", src: "tg", __night: at}}), {expirationTtl: 10 * 86400});
+  await listAdd(env, "gjl", id);
+  await saveProfile(env, s, {at, k: "speaking", m: "hw", t: clean(hw.title, 120), tot: 0, max: 5, q: 1, hw: hw.at, parts: [...new Set(clips.map(c => c.part))].join(",")});
+  await addLog(env, s.id, [{t: "queued", kind: "speaking", mode: "hw", title: clean(hw.title, 80), src: "tg"}]);
+  return toTopic(env, g.id, ses.th, `✅ ${H(first(s.name))}, ${clips.length} ta javobingiz <b>AOK Checker</b>ga yuborildi! Kechasi (00:00–05:00) tekshiriladi — ball va feedback shu yerga tushadi 🎉`); }
+
 async function onGroupMessage(env, msg){
   const gid = String(msg.chat.id); const gs = await getGroups(env); let g = gs.find(x => x.id === gid);
   if (msg.migrate_to_chat_id) { if (g) { g.id = String(msg.migrate_to_chat_id); await PUT(env, "groups", gs); } return; }
@@ -1734,11 +1871,23 @@ async function onGroupMessage(env, msg){
   if (s) { s.tgs = s.tgs || (s.tg ? [s.tg] : []); if (!s.tgs.includes(fid)) { s.tgs = [...s.tgs, fid].slice(-3); s.tg = s.tg || fid; await PUT(env, "students", studs); } } // o'z topic'i: ikkinchi telefon ham shu o'quvchi
   else s = studs.find(x => x.gid === gid && (x.tg === fid || (x.tgs || []).includes(fid))); // Results yoki boshqa topic'da — Telegram ID orqali
   if (!s) return;
+  { const tsp = await J(env, tspK(s.id), null); // topic'dagi Speaking uyga vazifasi davom etmoqda
+    if (tsp && tsp.gid === gid) { const md = msg.voice || msg.audio || msg.video_note || msg.video || (msg.document && /^(audio|video)\//.test(msg.document.mime_type || "") && msg.document);
+      if (md) return tsTurn(env, g, s, tsp, msg);
+      if (msg.text && /^\s*(stop|to'xta|bekor)/i.test(msg.text)) { await env.KV.delete(tspK(s.id)); return toTopic(env, gid, tsp.th, "⏹ Speaking to'xtatildi. Qayta boshlash: «speaking» deb yozing."); } } }
+  if (msg.text && /^\s*\/?(speaking|gapirish)\b/i.test(msg.text)) return tsStart(env, g, s, th || s.thread);
+  if (msg.text && isQuestion(msg.text) && th === s.thread) { if (await tsAnswer(env, g, s, msg)) return; }
+  if (th === s.thread && (msg.photo || (msg.document && /^image\//.test(msg.document.mime_type || "")) || (msg.text && msg.text.length >= 40 && !isQuestion(msg.text)))) await tqAdd(env, g, s, msg);
   { const ses = await J(env, spsK(s.id), null); // Speaking kuni suhbati davom etmoqda
     if (ses && ses.st !== "done" && ses.gid === gid && (!th || th === ses.th)) { const md = msg.voice || msg.audio || (msg.document && /^audio\//.test(msg.document.mime_type || "") && msg.document) || msg.video_note;
       if (md) { if (msg.video_note) msg = {...msg, document: {...msg.video_note, mime_type: "video/mp4"}}; return spkTurn(env, g, s, ses, msg); }
       if (msg.text) return toTopic(env, gid, ses.th, `🎤 ${H(first(s.name))}, suhbatda <b>ovozli xabar</b> bilan javob bering 🙂`); } }
-  const hp = await J(env, "hp:" + gid, null); if (!hp || hp.st === "done" || !hp.items.length) return;
+  const hp = await J(env, "hp:" + gid, null);
+  const vmedia = msg.voice || msg.video_note || msg.audio;
+  if (vmedia && th === s.thread && !(hp && hp.st !== "done" && hp.items.some(i => i.type === "shadowing"))) { const shw = await hwOf(env, "speaking", gid);
+    if (shw) { const fk = `tsn:${s.id}:${shw.at}`; if (!(await env.KV.get(fk))) { await PUT(env, fk, "1", {expirationTtl: 14 * 86400});
+      await say(env, gid, `🎤 ${H(first(s.name))}, Speaking vazifasini shu yerning o'zida topshirishingiz mumkin: bot savollarni birma-bir beradi, siz ovozli javob yuborasiz — AOK Checker tekshiradi.`, {message_thread_id: th, reply_to_message_id: msg.message_id, allow_sending_without_reply: true, ...kb([[{text: "▶️ Speaking'ni boshlash", callback_data: "tsb:" + s.id}]])}); } } }
+  if (!hp || hp.st === "done" || !hp.items.length) return;
   const media = msg.voice || msg.audio || (msg.document && /^audio\//.test(msg.document.mime_type || "") && msg.document);
   if (media && hp.items.some(i => i.type === "shadowing")) {
     const fo = msg.forward_origin; const fwdUid = fo && fo.type === "user" && fo.sender_user ? fo.sender_user.id : msg.forward_from ? msg.forward_from.id : null;
@@ -2099,7 +2248,7 @@ function safeEnv(env){ if (env.__safe) return env; const kv = env.KV; const e = 
     return f.bind(t); }});
   return e; }
 const WORKER = {
-  async scheduled(ev, env, ctx){ env = safeEnv(env); ctx.waitUntil((ev.cron === "* * * * *" ? Promise.all([shRegrade(env).catch(e => console.log("shrg", e.message)), shadowQueue(env), spkSweep(env), impSweep(env), nightRun(env, WORKER).catch(e => console.log("night", e.message))]) : Promise.all([nightFallback(env).catch(e => console.log("nfb", e.message)), cron(env), aiCount(env, null, null, true).then(() => limRefresh(env))])).catch(e => console.log("cron", e.stack || e.message))); },
+  async scheduled(ev, env, ctx){ env = safeEnv(env); ctx.waitUntil((ev.cron === "* * * * *" ? Promise.all([shRegrade(env).catch(e => console.log("shrg", e.message)), tqSweep(env).catch(e => console.log("tqs", e.message)), shadowQueue(env), spkSweep(env), impSweep(env), nightRun(env, WORKER).catch(e => console.log("night", e.message))]) : Promise.all([nightFallback(env).catch(e => console.log("nfb", e.message)), cron(env), aiCount(env, null, null, true).then(() => limRefresh(env))])).catch(e => console.log("cron", e.stack || e.message))); },
   async fetch(req, env, ctx){ env = safeEnv(env);
     const url = new URL(req.url); const path = url.pathname;
     if (path === "/diag") { // diagnostika (faqat GitHub Actions token bilan; natija shifrlanib chiqariladi)
