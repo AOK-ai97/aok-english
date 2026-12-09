@@ -2635,6 +2635,14 @@ const WORKER = {
       if (!env.RENDER_TOKEN || url.searchParams.get("rt") !== env.RENDER_TOKEN) return new Response("no", {status: 403});
       const seen = new Set(), out1 = []; for (const p of ["1.1", "1.2", "2", "3"]) for (const it of await getBank(env, "speaking", p)) for (const t of ttsTexts({...it, part: p})) { const n = ttsNorm(t); if (!n) continue; const h = ttsHash(n); if (!seen.has(h)) { seen.add(h); out1.push({h, t: n}); } }
       return new Response(JSON.stringify(out1), {headers: {"content-type": "application/json"}}); }
+    if (path === "/bk/import" && req.method === "POST") { // 📚 GitHub (shifrlangan fayldan ochilgan) kitob bazasi
+      if (!env.RENDER_TOKEN || url.searchParams.get("rt") !== env.RENDER_TOKEN) return new Response("no", {status: 403});
+      let d; try { d = await req.json(); } catch (e) { return new Response("bad json", {status: 400}); }
+      const items = (d.items || []).filter(x => x && x.id && Array.isArray(x.q) && x.q.length); let ch = 0;
+      for (const x of items) { const old = await env.KV.get("bk:" + x.id); const nw = JSON.stringify(x); if (old !== nw) { await env.KV.put("bk:" + x.id, nw); ch++; } }
+      const idx = new Set(await J(env, "bkidx", [])); const n0 = idx.size; items.forEach(x => idx.add(x.id)); if (idx.size !== n0) await PUT(env, "bkidx", [...idx].sort());
+      if (ch) await pm(env, env.OWNER_ID, `📚 <b>Kitob bazasi yangilandi</b>: ${ch} ta mashq (${d.title || d.book || ""}). Bazada jami ${idx.size} ta mashq.`);
+      return new Response(JSON.stringify({ok: true, items: items.length, changed: ch, total: idx.size}), {headers: {"content-type": "application/json"}}); }
     if (path === "/night/next") { // GitHub render: navbatdagi tekshirilgan natija
       if (!env.RENDER_TOKEN || url.searchParams.get("rt") !== env.RENDER_TOKEN) return new Response("no", {status: 403});
       for (const id of await J(env, "rnd", [])) { const job = await J(env, "gj:" + id, null); if (!job || job.st !== "graded") { await nightPosted(env, id); continue; }

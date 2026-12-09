@@ -1,0 +1,17 @@
+name: Kitob bazasi (bot)
+on:
+  push:
+    branches: [main]
+    paths: ["data/bk/**", "tools/bk-sync.mjs", ".github/workflows/bk-sync.yml"]
+  workflow_dispatch:
+concurrency: { group: bk-sync, cancel-in-progress: false }
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Ochish va botga yuklash
+        env: { CF: "${{ secrets.CLOUDFLARE_API_TOKEN }}" }
+        run: node tools/bk-sync.mjs
