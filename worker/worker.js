@@ -1793,11 +1793,16 @@ async function tsTalk(env, g, s, msg, st){ // mashq javobini tekshirish, keyin o
     if (r.reply_uz) L0.push("", H(r.reply_uz)); st.stage = "chat";
     { const sk = await skGet(env, s.id); skPush(sk, "G", ok / st.ex.length * 100, "ex"); sk.exa = [...(sk.exa || []), Date.now()].slice(-20); await skPut(env, s.id, sk); } st.hist = [{u: (msg.text || "[mashq javoblari]").slice(0, 400)}, {b: (r.reply_uz || "").slice(0, 400)}];
     await PUT(env, "tsx:" + s.id, st, {expirationTtl: 3 * 86400}); return say(env, g.id, L0.join("\n").slice(0, 4000), rp); } } // javob topilmasa — oddiy suhbat
-  if (!msg.text) return;
+  // suhbatda ovozli xabar / dumaloq video: AI eshitadi; matn ovozli xabarga reply bo'lsa — o'sha ovoz ham qo'shiladi
+  const rm = msg.reply_to_message || {}; const av = msg.voice || msg.audio || msg.video_note || msg.video || (msg.text && (rm.voice || rm.audio || rm.video_note)) || null;
+  if (!msg.text && !av) return;
+  let media = null; if (av) { const fl = await tgFileB64(env, av.file_id, 10e6); if (fl) media = {inline_data: {mime_type: av === msg.voice || av === rm.voice ? "audio/ogg" : (av === msg.audio || av === rm.audio) ? (av.mime_type || "audio/mpeg") : "video/mp4", data: fl.data}}; }
+  if (av && !media && !msg.text) return say(env, g.id, "⚠️ Ovozli xabarni ocholmadim — qisqaroq qilib qayta yuboring.", rp);
+  const utext = msg.text ? clean(msg.text, 1500) : "[voice message — listen to it]";
   const hist = (st.hist || []).slice(-10).map(h => h.u ? "Student: " + h.u : "Teacher: " + h.b).join("\n");
   const skm = await skGet(env, s.id);
-  let r; try { r = await gemini(env, SC_SYS, [{text: `Student: ${s.name}. Their weak topics: ${[...new Set((st.ex || []).map(e => e.t))].join(", ") || "-"}${st.stage === "ex" ? `\nThe student still has unanswered exercises (${st.ex.map((e, i) => i + 1).filter(n => !(st.res || {})[n]).join(", ")}) — after replying, kindly remind them in Uzbek they can send answers as text, voice or a notebook photo.` : ""}\nWhat you remember about them:\n${skMemText(skm)}\n\nCONVERSATION:\n${hist}\nStudent: ${clean(msg.text, 1500)}`}], SC_SCHEMA, 0.6, true); } catch (e) { return; }
-  st.hist = [...(st.hist || []), {u: msg.text.slice(0, 400)}, {b: r.reply.slice(0, 400)}].slice(-12); await PUT(env, "tsx:" + s.id, st, {expirationTtl: 3 * 86400});
+  let r; try { r = await gemini(env, SC_SYS, [{text: `Student: ${s.name}. Their weak topics: ${[...new Set((st.ex || []).map(e => e.t))].join(", ") || "-"}${st.stage === "ex" ? `\nThe student still has unanswered exercises (${st.ex.map((e, i) => i + 1).filter(n => !(st.res || {})[n]).join(", ")}) — after replying, kindly remind them in Uzbek they can send answers as text, voice or a notebook photo.` : ""}\nWhat you remember about them:\n${skMemText(skm)}\n\nCONVERSATION:\n${hist}\nStudent: ${utext}${media ? "\n(The student's voice message is attached: LISTEN to it and reply to what they actually said. If they answered an English question, react to the content and gently correct 1–2 mistakes with ✏️.)" : ""}`}, ...(media ? [media] : [])], SC_SCHEMA, 0.6, !media); } catch (e) { return say(env, g.id, "⏳ Biroz bandman — bir ozdan keyin yana yozing 🙂", rp); }
+  st.lt = Date.now(); st.hist = [...(st.hist || []), {u: (msg.text || "[ovozli xabar]").slice(0, 400)}, {b: r.reply.slice(0, 400)}].slice(-12); await PUT(env, "tsx:" + s.id, st, {expirationTtl: 3 * 86400});
   return say(env, g.id, H(r.reply).slice(0, 3500), rp);
 }
 
@@ -2111,6 +2116,8 @@ async function onGroupMessage(env, msg){
     const exMedia = msg.photo || msg.voice || msg.audio || msg.video_note || (msg.document && /^(image|audio)\//.test(msg.document.mime_type || ""));
     if (fresh && st.stage === "ex" && (msg.text || exMedia)) return tsTalk(env, g, s, msg, st); // mashq javoblari — matn, ovoz yoki daftar rasmi
     if (msg.text && fresh && st.stage === "chat" && msg.text.length < 150) return tsTalk(env, g, s, msg, st);
+    const vAns = msg.voice || msg.video_note || msg.audio; // suhbat davomida yuborilgan ovoz — bot eshitib javob beradi (uy vazifa sifatida ham yig'iladi)
+    if (vAns && fresh && st.stage === "chat" && (Date.now() - (st.lt || st.at) < 20 * 60e3 || (msg.reply_to_message && msg.reply_to_message.from && msg.reply_to_message.from.is_bot))) { await tcAdd(env, g, s, msg).catch(() => {}); return tsTalk(env, g, s, msg, st); }
     if (msg.text && isQuestion(msg.text)) return tsTalk(env, g, s, msg, {gid, th, ex: [], stage: "chat", hist: [], at: Date.now()});
   }
   { const ses = await J(env, spsK(s.id), null); // Speaking kuni suhbati davom etmoqda
