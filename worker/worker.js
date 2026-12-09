@@ -1040,6 +1040,7 @@ function hpTable(hp){
     (hp.refs && hp.refs.length ? `\n\n🎧 Shadowing audiolari: ${hp.refs.map(r => H(r.name)).join(", ")}` : "");
 }
 const hpLessonStart = (g, hp) => atLocal(dayKey(nextLesson(g, dayKey(hp.at))), lessonStart(g)); // keyingi dars boshlanishi
+const HP_RES_AFTER = 30 * 60e3;
 const hpEnd = (g, hp) => Math.max(...hp.items.filter(i => i.due).map(i => i.due), nextLesson(g, dayKey(hp.at)));
 async function hpConfirm(env, g, hp){
   if (hp.items.some(i => i.type === "shadowing")) { const rf = await hpRefs(env, g.id, hp); if (rf.length > (hp.refs || []).length) { hp.refs = rf; await PUT(env, "hp:" + g.id, hp, {expirationTtl: 30 * 86400}); } } // forward qilingan asl audiolarni to'liq ko'rsatish
@@ -1051,7 +1052,7 @@ async function hpProgress(env, g, hp, s, prof){
   const sub = await J(env, hsubKey(hp, s.id), {it: {}}); prof = prof || await getProfile(env, s.id);
   const res = {};
   for (const it of hp.items.filter(i => SUBMIT(i.type))) {
-    let n = 0, info = "", doneAt = null;
+    let n = 0, info = "", doneAt = null, fp = null;
     if (it.type === "site_writing" || it.type === "site_speaking") { const k = it.type === "site_writing" ? "writing" : "speaking";
       const e = (prof.h || []).filter(x => x.k === k && x.at >= hp.at).sort((a, b) => b.at - a.at); if (e[0]) info = e[0].q ? "⏳ kechasi tekshiriladi" : `${fmtN(e[0].tot)}/${e[0].max}`;
       // bitta topshiriqda bir nechta Task/Part bo'lishi mumkin — har xil Task/Part soni hisoblanadi
@@ -1059,10 +1060,11 @@ async function hpProgress(env, g, hp, s, prof){
       for (const x of asc) { const u = String((k === "writing" ? x.tasks : x.parts) || "").split(",").map(z => z.trim()).filter(Boolean);
         if (u.length) u.forEach(z => seen.add(z)); else seen.add("#" + x.at); if (!doneAt && seen.size >= it.count) doneAt = x.at; }
       n = Math.min(it.count, seen.size); }
-    else if (it.type === "bk") { n = 0; let best = []; for (const id of it.bk || []) { const b = await J(env, bksK(s.id, id), null); if (b && b.done) { n++; best.push(b.first); doneAt = Math.max(doneAt || 0, b.doneAt || 0); } else if (b) best.push(b.first); }
-      if (best.length) info = Math.round(best.reduce((a, v) => a + (v || 0), 0) / best.length) + "% (1-urinish)"; if (n < it.count) doneAt = null; }
+    else if (it.type === "bk") { n = 0; let fs = [], any = false; for (const id of it.bk || []) { const b = await J(env, bksK(s.id, id), null); const bi = b ? await bkGet(env, id) : null; const f = b ? (bi ? bkFirst(bi, b) : (b.first || 0)) : 0; fs.push(f); if (b) any = true;
+        if (b && b.done) { n++; doneAt = Math.max(doneAt || 0, b.doneAt || 0); } }
+      fp = fs.length ? Math.round(fs.reduce((a, v) => a + v, 0) / fs.length) : 0; if (any) info = fp + "% (1-urinish)"; if (n < it.count) doneAt = null; }
     else { const x = sub.it[it.id]; n = x ? x.n : 0; if (x && x.best != null) info = x.best + "%"; doneAt = x && x.doneAt || (x && n >= it.count ? x.at : null); }
-    const ok = n >= it.count; res[it.id] = {n, need: it.count, ok, info, doneAt, late: !!(ok && it.due && doneAt && doneAt > it.due)};
+    const ok = n >= it.count; res[it.id] = {n, need: it.count, ok, info, doneAt, fp, late: !!(ok && it.due && doneAt && doneAt > it.due)};
   }
   return res;
 }
@@ -1072,7 +1074,7 @@ async function hpSummary(env, g, hp, final){
   let full = 0;
   for (const [i, s] of studs.entries()) {
     const pr = await hpProgress(env, g, hp, s); const done = items.filter(it => pr[it.id].ok).length; if (done === items.length) full++;
-    const cell = it => { const x = pr[it.id]; return `${HP_ICON[it.type]}${x.ok ? (x.late ? "⏰" : "✅") : x.n ? `🟡${x.n}/${x.need}` : "❌"}${x.ok && x.info ? ` ${x.info}` : ""}`; };
+    const cell = it => { const x = pr[it.id]; return `${HP_ICON[it.type]}${x.ok ? (x.late ? "⏰" : "✅") : x.n ? `🟡${x.n}/${x.need}` : "❌"}${(x.ok || it.type === "bk") && x.info ? ` ${x.info}` : ""}`; };
     t += `${i + 1}. ${H(s.name)} — ${items.map(cell).join(" · ")} · <b>${done}/${items.length}</b>\n`;
   }
   return t + `\n📌 To'liq bajardi: <b>${full}/${studs.length}</b>\n✅ vaqtida · ⏰ kech, ammo topshirdi · 🟡 chala · ❌ topshirmadi`;
@@ -1509,7 +1511,7 @@ async function onCallback(env, cq){
   if ((cq.data || "").startsWith("spk:")) { // o'quvchi "Boshlaymiz" tugmasini bosdi
     const studs = await getStudents(env); const s = studs.find(x => x.id === cq.data.slice(4)); const fid = String(cq.from.id);
     if (!s) return tg(env, "answerCallbackQuery", {callback_query_id: cq.id, text: "O'quvchi topilmadi.", show_alert: true});
-    const ids = s.tgs || (s.tg ? [s.tg] : []); if (ids.length && !ids.includes(fid) && !r) return tg(env, "answerCallbackQuery", {callback_query_id: cq.id, text: `Bu tugma ${first(s.name)} uchun 🙂`, show_alert: true});
+    const ids = s.tgs || (s.tg ? [s.tg] : []); const inTopic = cq.message && s.thread && cq.message.message_thread_id === s.thread; if (ids.length && !ids.includes(fid) && !r && !inTopic) return tg(env, "answerCallbackQuery", {callback_query_id: cq.id, text: `Bu tugma ${first(s.name)} uchun 🙂`, show_alert: true});
     if (!ids.length && !r) { s.tgs = [fid]; s.tg = fid; await PUT(env, "students", studs); }
     const ses = await J(env, spsK(s.id), null); if (ses && ses.st !== "done" && ses.day === dayKey()) return tg(env, "answerCallbackQuery", {callback_query_id: cq.id, text: "Suhbat allaqachon boshlangan — savolga ovozli javob bering 🎙", show_alert: true});
     if (ses && ses.st === "done" && ses.day === dayKey() && !r) return tg(env, "answerCallbackQuery", {callback_query_id: cq.id, text: "Bugungi suhbatni tugatdingiz ✅", show_alert: true});
@@ -2067,6 +2069,8 @@ async function bkGet(env, id){ return J(env, "bk:" + id, null); }
 async function bkActive(env, gid){ const hp = await J(env, "hp:" + gid, null); if (!hp) return []; const ids = [...new Set([...(hp.bk || []), ...(hp.items || []).flatMap(i => i.bk || [])])]; const its = [];
   for (const id of ids) { const it = await bkGet(env, id); if (it) its.push(it); } return its.map(it => ({it, hp})); }
 const bksK = (sid, id) => `bks:${sid}:${id}`;
+function bkFirst(it, st){ if (!st) return 0; const hasF = Object.values(st.q || {}).some(x => x.f != null); if (!hasF) return st.first || 0; // 1-urinish natijasi: har savolning BIRINCHI javobi (javob berilmagani — 0)
+  return Math.round(it.q.filter(q => st.q[q.n] && st.q[q.n].f === 1).length / it.q.length * 100); }
 function bkScore(it, ans){ let ok = 0; for (const q of it.q) { const a = ans[q.n]; if (a != null && (bkKeys(q).includes(bkNorm(a)) || (q.alt || []).map(bkNorm).includes(bkNorm(a)))) ok++; } return ok; }
 const BKX_SYS = `You read a student's notebook/worksheet photo for an English homework check. You get a list of exercises (id, skill, number of questions, answer type). Find answers the student wrote for ANY of these exercises and return them exactly as written (do not correct them). If the photo has no answers for these exercises, return an empty list. Never invent answers.`;
 const BKX_SCHEMA = {type: "OBJECT", properties: {found: {type: "ARRAY", items: {type: "OBJECT", properties: {id: {type: "STRING"}, answers: {type: "ARRAY", items: {type: "OBJECT", properties: {n: {type: "INTEGER"}, a: {type: "STRING"}}, required: ["n", "a"]}}}, required: ["id", "answers"]}}}, required: ["found"]};
@@ -2075,9 +2079,14 @@ async function bkFind(env, g, s, msg, exPending){ // bu xabar kitob mashqi javob
   const open = []; for (const x of act) { const st = await J(env, bksK(s.id, x.it.id), null); if (!st || !st.done) open.push({...x, st}); } if (!open.length) return null;
   const txt = msg.text || msg.caption || ""; const hint = BK_RX.L.test(txt) ? "L" : BK_RX.R.test(txt) ? "R" : null;
   if (msg.text) { const ans = bkParse(msg.text); const na = Object.keys(ans).length; if (!na) return null;
-    let best = null, bs = -1; for (const x of open) { if (hint && x.it.skill !== hint) continue; if (na < 2 && !(x.st && x.st.att && Date.now() - x.st.last < 6 * 3600e3)) continue; /* qayta urinishda 1 ta javob ham bo'ladi */ const sc = bkScore(x.it, ans) + (Object.keys(ans).length <= x.it.q.length ? 0.5 : 0) + (x.it.q.every(q => /^[A-J]$/.test(bkKeys(q)[0])) === Object.values(ans).every(v => /^[A-Ja-j]$/.test(v.trim())) ? 1 : 0); if (sc > bs) { bs = sc; best = x; } }
+    const strict = na <= 3 && msg.text.length <= 60 && /^\s*\d{1,2}\s*(?:[).:\-–]|\s)/.test(msg.text) && !isQuestion(msg.text); // qisqa, faqat javobdan iborat xabar (ketma-ket yechish)
+    let best = null, bs = -1; for (const x of open) { if (hint && x.it.skill !== hint) continue; const recent = x.st && x.st.last && Date.now() - x.st.last < 6 * 3600e3;
+      if (na < 2 && !recent && !strict) continue; /* qayta urinishda yoki ketma-ket yechishda 1 ta javob ham bo'ladi */
+      const isLx = x.it.q.every(q => /^[A-J]$/.test(bkKeys(q)[0])), ansLx = Object.values(ans).every(v => /^[A-Ja-j]$/.test(v.trim()));
+      if (strict && na < 2 && (isLx !== ansLx || !Object.keys(ans).every(n => x.it.q.some(q => q.n === +n)) || Object.keys(ans).every(n => x.st && x.st.q && x.st.q[n] && x.st.q[n].ok))) continue;
+      const sc = bkScore(x.it, ans) + (Object.keys(ans).length <= x.it.q.length ? 0.5 : 0) + (isLx === ansLx ? 1 : 0) + (recent ? 0.8 - Math.min(0.5, (Date.now() - x.st.last) / 3600e3 / 12) : 0); if (sc > bs) { bs = sc; best = x; } }
     if (!best) return null; const sc = bkScore(best.it, ans); const retry = best.st && best.st.att && Object.keys(ans).every(n => best.st.q[n] && !best.st.q[n].ok); const isL = best.it.q.every(q => /^[A-J]$/.test(bkKeys(q)[0])), ansL = Object.values(ans).every(v => /^[A-Ja-j]$/.test(v.trim()));
-    if (exPending && !hint && sc < 2) return null; if (!hint && !retry && sc < 1 && !(Object.keys(ans).length >= Math.ceil(best.it.q.length * 0.6) && isL === ansL)) return null; return {...best, ans}; }
+    if (exPending && !hint && sc < 2) return null; if (!hint && !retry && !strict && sc < 1 && !(Object.keys(ans).length >= Math.ceil(best.it.q.length * 0.6) && isL === ansL)) return null; return {...best, ans}; }
   const ph = msg.photo ? msg.photo[msg.photo.length - 1] : (msg.document && /^image\//.test(msg.document.mime_type || "") ? msg.document : null); if (!ph) return null;
   const fl = await tgFileB64(env, ph.file_id, 10e6); if (!fl) return null;
   let r; try { r = await gemini(env, BKX_SYS, [{text: open.map(x => `id: ${x.it.id} · ${x.it.skill === "L" ? "Listening" : "Reading"} Part ${x.it.part} Exercise ${x.it.ex} · ${x.it.q.length} questions · answers are ${x.it.q.every(q => /^[A-J]$/.test(bkKeys(q)[0])) ? "letters" : "words or numbers"}`).join("\n") + (txt ? "\nCaption: " + clean(txt, 200) : "")}, {inline_data: {mime_type: "image/jpeg", data: fl.data}}], BKX_SCHEMA, 0.1, true); } catch (e) { return null; }
@@ -2099,22 +2108,24 @@ async function bkCheck(env, g, s, msg, f){
   const {it, ans} = f; const th = msg.message_thread_id || s.thread; const now = Date.now();
   const st = f.st || {att: 0, last: 0, q: {}, first: null};
   const hide = async () => { let del = false; try { const d = await tg(env, "deleteMessage", {chat_id: g.id, message_id: msg.message_id}); del = !!(d && d.ok); } catch (e) {} return del; };
-  const cool = st.last && now - st.last < BK_COOL; await bkArchive(env, g, s, msg, it, cool ? st.att + "+" : st.att + 1, ans); // avval arxiv (rasm nusxasi), keyin yashirish
+  const isNew = Object.keys(ans).every(n => !(st.q[n] && (st.q[n].f != null || st.q[n].ok))); // faqat yangi savollar (ketma-ket yechish)
+  const cool = st.last && now - st.last < BK_COOL && !isNew; await bkArchive(env, g, s, msg, it, cool ? st.att + "+" : (isNew && st.att ? st.att : st.att + 1), ans); // avval arxiv (rasm nusxasi), keyin yashirish
   if (!(await hide())) { const wk = `bkdw:${g.id}`; if (!(await env.KV.get(wk))) { await PUT(env, wk, "1", {expirationTtl: 7 * 86400}); for (const id of await staffIds(env, g)) await pm(env, id, `⚠️ <b>${H(g.title)}</b>: o'quvchi javobini yashira olmadim — botga «Delete messages» huquqini bering (guruh → Adminlar → Support Teacher).`); } }
   if (cool) { const mn = Math.ceil((BK_COOL - (now - st.last)) / 60e3);
     return toTopic(env, g.id, th, `⏳ ${H(first(s.name))}, ${H(bkName(it))} — keyingi urinish <b>${mn} daqiqadan</b> keyin. Shoshilmang, ishoralarni qayta o'qing 🙂`); }
-  st.att++; st.last = now;
+  if (!isNew || !st.att) st.att++; st.last = now;
   const okN = [], bad = [], altN = [], miss = []; const wrongMap = {}; const L0 = [];
   for (const q of it.q) { const qs = st.q[q.n] = st.q[q.n] || {ok: false, e: 0, g: 0, c: 0};
     if (qs.ok) { okN.push(q.n); continue; } const a = ans[q.n]; if (a == null || a === "") { miss.push(q.n); continue; }
-    const v = bkNorm(a);
-    if (bkKeys(q).includes(v)) { qs.ok = true; okN.push(q.n); continue; }
-    if ((q.alt || []).map(bkNorm).includes(v)) { qs.ok = true; qs.alt = true; okN.push(q.n); altN.push(q.n); continue; }
+    const v = bkNorm(a); const isOk = bkKeys(q).includes(v), isAlt = !isOk && (q.alt || []).map(bkNorm).includes(v);
+    if (qs.f == null) qs.f = (isOk || isAlt) ? 1 : 0; // birinchi javob — natijaga shu kiradi (ketma-ket yoki birdaniga — farqi yo'q)
+    if (isOk) { qs.ok = true; okN.push(q.n); continue; }
+    if (isAlt) { qs.ok = true; qs.alt = true; okN.push(q.n); altN.push(q.n); continue; }
     qs.e++; const w = (q.wrong || {})[v] || null; const t = w ? w.t : (q.default_wrong || "g"); if (t === "g") qs.g++; else qs.c++; wrongMap[q.n] = v;
     const lvl = t === "c" ? Math.min(qs.e, 3) : (qs.e <= 1 ? 0 : qs.e === 2 ? 2 : (qs.g >= 2 ? 3 : 2));
     bad.push(q.n); const hint = lvl === 1 ? "🧭 " + q.h1 : lvl === 2 ? "🔍 " + q.h2 : lvl === 3 ? "🧩 " + q.h3 : "Bu javob savolga umuman mos kelmaydi — qayta o'ylab ko'ring.";
     L0.push(`❌ <b>${q.n}</b> — ${t === "c" ? "🔀 to'g'ri yo'ldasiz, lekin…" : "🎲 tavakkalga o'xshaydi"}${w && t === "c" && lvl >= 1 ? " " + H(w.why) : ""}\n   ${H(hint)}${it.skill === "L" && lvl >= 2 && q.audio ? `\n   🎧 Javob audioda: <i>${H(q.audio)}</i>` : ""}`); }
-  if (st.first == null) st.first = Math.round(okN.length / it.q.length * 100);
+  st.first = bkFirst(it, st);
   const done = it.q.every(q => st.q[q.n] && st.q[q.n].ok);
   const head = `<b>${H(bkName(it))}</b> · ${st.att}-urinish\n✅ ${okN.length}/${it.q.length}` + (bad.length ? ` · ❌ ${bad.join(", ")}` : "") + (miss.length ? ` · ⬜ javob yo'q: ${miss.join(", ")}` : "");
   const extra = altN.length ? `\n✅ ${altN.join(", ")} — to'g'ri fikrlagansiz! Lekin kitob <b>boshqa so'zni</b> kutgan — matndan uni ham toping 🔎` : "";
@@ -2124,7 +2135,10 @@ async function bkCheck(env, g, s, msg, f){
     st.proof = {n: pq.n, at: now, ok: null};
     tail = `\n\n🏁 <b>Hammasi to'g'ri!</b> 1-urinishda ${st.first}%.\n\n🔐 <b>Isbotlang:</b> ${pq.n}-savolga javobingizni ${it.skill === "L" ? "audioda <b>qaysi so'zlardan keyin</b> eshitdingiz" : "matnning <b>qaysi gapi</b> isbotlaydi"}? Shu xabarga reply qilib yozing.`;
     const sk = await skGet(env, s.id); skPush(sk, it.skill === "L" ? "L" : "R", st.first, "bk"); await skPut(env, s.id, sk); }
-  else tail = `\n\n🔁 Xato raqamlarini qayta ishlab, <b>faqat ularning</b> javobini yuboring (masalan: <code>${bad.concat(miss).slice(0, 2).map(n => n + ") …").join(" ")}</code>).\n⏳ Keyingi urinish — ${Math.round(BK_COOL / 60e3)} daqiqadan keyin.`;
+  else { const unans = it.q.filter(q => !st.q[q.n] || (st.q[q.n].f == null && !st.q[q.n].ok)).map(q => q.n);
+    tail = (unans.length ? `\n\n➡️ Qolgan savollar (${unans.join(", ")}) javobini yuboravering — birma-bir yoki hammasini birga.` : "") +
+      (bad.length || it.q.some(q => st.q[q.n] && st.q[q.n].f === 0 && !st.q[q.n].ok) ? `\n🔁 Xatolarni qayta ishlab, <b>faqat ularning</b> javobini yuboring (masalan: <code>${it.q.filter(q => st.q[q.n] && st.q[q.n].f === 0 && !st.q[q.n].ok).slice(0, 2).map(q => q.n + ") …").join(" ")}</code>) — ⏳ ${Math.round(BK_COOL / 60e3)} daqiqadan keyin.` : "") +
+      `\n<i>📊 Natijaga har savolning BIRINCHI javobi kiradi.</i>`; }
   await PUT(env, bksK(s.id, it.id), st, {expirationTtl: 60 * 86400});
   await bkCopy(env, g, s, it, st.att, ans, wrongMap);
   const r = await toTopic(env, g.id, th, (head + extra + (L0.length ? "\n\n" + L0.join("\n\n") : "") + tail).slice(0, 4000));
@@ -2234,7 +2248,7 @@ async function onGroupMessage(env, msg){
   if (!msg.from || msg.from.is_bot) return;
   const studs = await getStudents(env); const fid = String(msg.from.id);
   let s = th ? studs.find(x => x.gid === gid && x.thread === th) : null;
-  if (s) { s.tgs = s.tgs || (s.tg ? [s.tg] : []); if (!s.tgs.includes(fid)) { s.tgs = [...s.tgs, fid].slice(-3); s.tg = s.tg || fid; await PUT(env, "students", studs); } } // o'z topic'i: ikkinchi telefon ham shu o'quvchi
+  if (s) { s.tgs = s.tgs || (s.tg ? [s.tg] : []); if (!s.tgs.includes(fid)) { s.tgs = [...s.tgs, fid].slice(-6); s.tg = s.tg || fid; await PUT(env, "students", studs); } } // o'z topic'i: ikkinchi telefon ham shu o'quvchi
   else s = studs.find(x => x.gid === gid && (x.tg === fid || (x.tgs || []).includes(fid))); // Results yoki boshqa topic'da — Telegram ID orqali
   if (!s) return;
   if (th === s.thread) { // Support Teacher: kuzatish, «topshirib bo'ldim», mashq va suhbat
@@ -2309,8 +2323,11 @@ async function hpFinalize(env, g, hp){
   if (hp.st === "done") return;
   const studs = (await getStudents(env)).filter(s => s.gid === g.id); const items = hp.items.filter(i => SUBMIT(i.type));
   if (items.length) {
-    const L0 = []; for (const s of studs) { const pr = await hpProgress(env, g, hp, s); L0.push({name: s.name, p: Math.round(items.reduce((a, it) => a + (pr[it.id].ok ? 1 : Math.min(1, pr[it.id].n / (pr[it.id].need || 1))), 0) / items.length * 100)}); }
-    if (g.res) await toTopic(env, g.id, g.res, `📊 <b>UYGA VAZIFA — ${ddmmyyyy(hp.at)}</b>\n` + pctLines(L0)); // sodda: % va rangli kvadrat
+    const L0 = []; for (const s of studs) { const pr = await hpProgress(env, g, hp, s); const val = it => it.type === "bk" ? (pr[it.id].fp || 0) / 100 : (pr[it.id].ok ? 1 : Math.min(1, pr[it.id].n / (pr[it.id].need || 1)));
+      L0.push({name: s.name, p: Math.round(items.reduce((a, it) => a + val(it), 0) / items.length * 100), late: items.some(it => pr[it.id].late)}); }
+    const hasBk = items.some(it => it.type === "bk");
+    if (g.res) await toTopic(env, g.id, g.res, `📊 <b>UYGA VAZIFA — ${ddmmyyyy(hp.at)}</b>\n` + pctLines(L0) + (hasBk ? `\n<i>📚 Kitob mashqlari — 1-urinish natijasi (keyingi tuzatishlar hisobga olinmaydi)</i>` : "")); // sodda: % va rangli kvadrat
+    for (const id of await staffIds(env, g)) { try { await pm(env, id, await hpSummary(env, g, {...hp, st: "done"}, true)); } catch (e) {} } // o'qituvchiga batafsil jadval
     for (const s of studs) { const pr = await hpProgress(env, g, hp, s); const p = await getProfile(env, s.id);
       p.hwc = [...(p.hwc || []).filter(e => e.id !== hp.id), {id: hp.id, at: hp.at, done: items.filter(it => pr[it.id].ok).length, total: items.length}].slice(-60); await PUT(env, "p:" + s.id, p); }
   }
@@ -2359,7 +2376,7 @@ async function cron(env){
       continue; }
     if (!hp.items.length) continue;
     if (hp.st === "draft" && now - (hp.at2 || hp.at) > 15 * 60e3) { hp.st = "active"; await PUT(env, "hp:" + g.id, hp); await pm(env, hp.by, `✅ <b>${H(g.title)}</b> — Homework avtomatik nazoratga olindi.`); }
-    if (now >= hpEnd(g, hp)) { if (!quiet) await hpFinalize(env, g, hp); continue; }
+    if (now >= hpEnd(g, hp) + HP_RES_AFTER) { if (!quiet) await hpFinalize(env, g, hp); continue; } // natija: dars boshlangandan 30 daqiqa keyin
     hpAct[g.id] = hp;
   }
   // 3) eslatmalar va talaffuz: har o'quvchiga bitta xabar
