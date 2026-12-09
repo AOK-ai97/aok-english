@@ -1033,7 +1033,7 @@ async function hpParse(env, g, text, postAt, fix){
   const askIn = it => /dialog|suhbat|yodla|retell|role.?play|so'raladi/i.test(it.title || "") && !/yubor|tashla|ovozli|audio|record|yozib/i.test(it.title || ""); // darsda so'raladigan — yuboriladigan emas
   return (r.items || []).slice(0, 15).map((it, i) => ({id: "i" + (i + 1), title: clean(it.title, 90), type: askIn(it) && (it.type === "voice" || it.type === "video") ? "in_class" : HP_TYPES.includes(it.type) ? it.type : "in_class", count: Math.max(1, Math.min(10, +it.count || 1)),
     due: SUBMIT(it.type) ? hpDue(g, postAt, it) : null, _ai: it})).map(({_ai, ...it}) => { let ids = bkIdsFrom(it.title);
-      if (!ids.length && /found|fund|fond|mmf/i.test(_ai.book || "") && /^(r|l)/i.test(_ai.skill || "") && _ai.part > 0 && (_ai.exercises || []).length) ids = _ai.exercises.filter(n => n >= 1 && n <= 40).map(n => `MMF.${/^l/i.test(_ai.skill) ? "L" : "R"}.P${_ai.part}.E${n}`); return ids.length ? {...it, type: "bk", bk: ids, count: ids.length, due: it.due || hpDue(g, postAt, {due_kind: "next_lesson"})} : it; });
+      if (!ids.length && /found|fund|fond|mmf|master|red|yellow|qizil|sariq/i.test(_ai.book || "") && /^(r|l)/i.test(_ai.skill || "") && _ai.part > 0 && (_ai.exercises || []).length) { const sk = /^l/i.test(_ai.skill) ? "L" : "R"; const pre = bkPrefix(_ai.book || "", sk); ids = _ai.exercises.filter(n => n >= 1 && n <= 60).map(n => `${pre}.${sk}.P${_ai.part}.E${n}`); } return ids.length ? {...it, type: "bk", bk: ids, count: ids.length, due: it.due || hpDue(g, postAt, {due_kind: "next_lesson"})} : it; });
 }
 function hpTable(hp){
   return hp.items.map((it, i) => `${i + 1}. ${HP_ICON[it.type]} <b>${H(it.title)}</b>\n     ${H(HP_HOW[it.type])}${it.count > 1 && SUBMIT(it.type) ? ` ×${it.count}` : ""}${it.due ? ` · ⏰ ${DAY_UZ[wdOf(dayKey(it.due))]} ${ddmm(it.due)} ${hhmm(it.due)}` : ""}`).join("\n") +
@@ -2040,22 +2040,28 @@ async function runSendAll(env, g){ let n = 0; for (const s of (await getStudents
 const BK_BOOKS = {foundation: "MMF"}; // #Homework'dagi kitob nomi → kod
 const BK_COOL = 3 * 60e3; // urinishlar orasidagi kutish
 const bkSkill = it => it.skill === "L" ? "🎧 Listening" : "📖 Reading";
-const bkName = it => `${bkSkill(it)} · Part ${it.part} · Ex ${it.ex}`;
+const BK_TITLES = {MMF: "Foundation", MML: "Master Listening", MMR: "Master Reading"};
+const bkName = it => `${String(it.id || "").startsWith("MMF") ? "" : (BK_TITLES[String(it.id).split(".")[0]] || "") + " · "}${bkSkill(it)} · Part ${String(it.part).replace(/B$/, " (2024)")} · Ex ${it.ex}`;
+function bkPrefix(t, sk){ // qaysi kitob: Foundation (MMF) yoki Multilevel Master Listening/Reading (MML/MMR)
+  if (/f[ao]?u?n?d|mmf/i.test(t)) return "MMF";
+  if (/\b(master|mml|mmr|red|yellow|qizil|sariq)\b/i.test(t)) return sk === "L" ? "MML" : "MMR";
+  return "MMF"; }
 const BK_NUMS = String.raw`(?:\d+\s*(?:[-–,/]|\bva\b|\band\b|&)\s*)*\d+`;
 const BK_RX = { // imlo xatolariga chidamli
-  book: /\b(f[ao]?u?n?d[a-z]{0,3}[sz]?[ae]?[tsc]?[iy]?[ao]?[nm]?s?|f[ao]u?nd[a-z]*|mmf|multi\s*level\s*master)\b/i,
+  book: /\b(f[ao]?u?n?d[a-z]{0,3}[sz]?[ae]?[tsc]?[iy]?[ao]?[nm]?s?|f[ao]u?nd[a-z]*|mmf|mml|mmr|multi\s*level\s*master|master|red|yellow|qizil|sariq)\b/i,
   L: /\b(l[iey]{1,2}[sz]{0,2}t?[ea]?n{1,2}[iy]?n?g?[a-z]*|eshit[a-z]*|tingla[a-z]*)\b/i,
   R: /\b(r[ie]{1,2}a?d{1,2}[iy]?n?g?[a-z]*|o'?qish)\b/i,
   part: /(?:\b(?:pa?r?t[sh]?|prat|qism|bo'?lim|p)\s*[.:№#-]?\s*(\d)\b|\b(\d)\s*-?\s*(?:pa?r?t[sh]?|prat|qism|bo'?lim)\b)/i,
   exW: new RegExp(String.raw`(?:\b(?:e?x+[a-z]*|e[kc]s[a-z]*|e?k[sz][a-z]*|ecs[a-z]*|uprajn[a-z]*|mashq[a-z]*|topshiriq|task[a-z]*)|№|#)\s*[.:№#-]?\s*(` + BK_NUMS + ")", "i"),
   exN: new RegExp(String.raw`\b(` + BK_NUMS + String.raw`)\s*-?\s*(?:e?x+[a-z]*|e[kc]s[a-z]*|e?k[sz][a-z]*|mashq[a-z]*|uprajn[a-z]*|topshiriq)\b`, "i")};
 function bkNums(str){ const nums = []; for (const part of String(str).split(/,|\/|\bva\b|\band\b|&/)) { const r = part.match(/(\d+)\s*[-–]\s*(\d+)/); if (r) { for (let i = +r[1]; i <= Math.min(+r[2], +r[1] + 12); i++) nums.push(i); } else { const n = part.match(/\d+/); if (n) nums.push(+n[0]); } } return nums.filter(n => n >= 1 && n <= 40); }
-function bkSeg(t, sk){ const pm = t.match(BK_RX.part); const em = t.match(BK_RX.exW) || t.match(BK_RX.exN); if (!pm || !em) return []; const part = +(pm[1] || pm[2]); return bkNums(em[1]).map(n => `MMF.${sk}.P${part}.E${n}`); }
+function bkSeg(t, sk, full){ const pm = t.match(BK_RX.part); const em = t.match(BK_RX.exW) || t.match(BK_RX.exN); if (!pm || !em) return []; const part = +(pm[1] || pm[2]); const pre = bkPrefix(full || t, sk);
+  const p5b = pre === "MML" && part === 5 && /\b(2024|24)\b/.test(full || t) ? "B" : ""; return bkNums(em[1]).map(n => `${pre}.${sk}.P${part}${p5b}.E${n}`); }
 function bkLine(line){ // bitta qator → ids (bir qatorda Reading va Listening ham bo'lishi mumkin)
   const t = String(line || "").replace(/[()\[\]]/g, " "); const hasBook = BK_RX.book.test(t) || /\bmultilevel\b/i.test(t);
   const rxAll = new RegExp(BK_RX.L.source + "|" + BK_RX.R.source, "gi"); const hits = []; let m; while ((m = rxAll.exec(t))) hits.push({i: m.index, sk: BK_RX.L.test(m[0]) ? "L" : "R"});
   if (!hits.length || !hasBook) return []; const out = [];
-  for (let k = 0; k < hits.length; k++) { const seg = (k === 0 ? t.slice(0, hits[0].i) : "") + t.slice(hits[k].i, k + 1 < hits.length ? hits[k + 1].i : t.length); out.push(...bkSeg(seg, hits[k].sk)); }
+  for (let k = 0; k < hits.length; k++) { const seg = (k === 0 ? t.slice(0, hits[0].i) : "") + t.slice(hits[k].i, k + 1 < hits.length ? hits[k + 1].i : t.length); out.push(...bkSeg(seg, hits[k].sk, t)); }
   return out; }
 function bkIdsFrom(text){ const out = []; for (const ln of String(text || "").split(/\n|;/)) out.push(...bkLine(ln)); return [...new Set(out)]; }
 const bkNorm = v => String(v == null ? "" : v).toUpperCase().replace(/[’`]/g, "'").replace(/^[\s"'(]+|[\s"'.)!,;]+$/g, "").replace(/\s+/g, " ").replace(/^(\d{1,2})[:.](\d{2})$/, "$1.$2");
