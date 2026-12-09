@@ -1011,8 +1011,11 @@ For each line/task return:
 "time": "HH:MM" if a time is written (e.g. "23:59", "21:00"), else "";
 "weekday": 0–6 (0 = Sunday) if a weekday is named, else -1;
 "date": "YYYY-MM-DD" if a calendar date is named, else "".
+"book": if the task is from a published book — "foundation" for "Multilevel Master Foundation" (the teacher may misspell it: fundation, foundatoin, fondation…), else "";
+"skill": "reading" or "listening" if the book task says so (misspellings too: reding, lisening, listning…), else "";
+"part": the Part number of that book task (0 if none); "exercises": the exercise numbers as an array (e.g. "ex 2-4" → [2,3,4]; [] if none).
 Answer ONLY with JSON.`;
-const HP_SCHEMA = {type:"OBJECT",properties:{items:{type:"ARRAY",items:{type:"OBJECT",properties:{title:STR,type:STR,count:{type:"INTEGER"},due_kind:STR,time:STR,weekday:{type:"INTEGER"},date:STR},required:["title","type","count","due_kind","time","weekday","date"]}}},required:["items"]};
+const HP_SCHEMA = {type:"OBJECT",properties:{items:{type:"ARRAY",items:{type:"OBJECT",properties:{title:STR,type:STR,count:{type:"INTEGER"},due_kind:STR,time:STR,weekday:{type:"INTEGER"},date:STR,book:STR,skill:STR,part:{type:"INTEGER"},exercises:{type:"ARRAY",items:{type:"INTEGER"}}},required:["title","type","count","due_kind","time","weekday","date"]}}},required:["items"]};
 function hpDue(g, postAt, it){
   const dk = dayKey(postAt); const tm = String(it.time || "").match(/^(\d{1,2}):(\d{2})$/); const mins = tm ? (+tm[1]) * 60 + (+tm[2]) : null;
   switch (it.due_kind) {
@@ -1029,7 +1032,8 @@ async function hpParse(env, g, text, postAt, fix){
   const r = await gemini(env, HP_SYS, [{text: ctx}], HP_SCHEMA, 0.1, true);
   const askIn = it => /dialog|suhbat|yodla|retell|role.?play|so'raladi/i.test(it.title || "") && !/yubor|tashla|ovozli|audio|record|yozib/i.test(it.title || ""); // darsda so'raladigan — yuboriladigan emas
   return (r.items || []).slice(0, 15).map((it, i) => ({id: "i" + (i + 1), title: clean(it.title, 90), type: askIn(it) && (it.type === "voice" || it.type === "video") ? "in_class" : HP_TYPES.includes(it.type) ? it.type : "in_class", count: Math.max(1, Math.min(10, +it.count || 1)),
-    due: SUBMIT(it.type) ? hpDue(g, postAt, it) : null})).map(it => { const ids = bkIdsFrom(it.title); return ids.length ? {...it, type: "bk", bk: ids, count: ids.length, due: it.due || hpDue(g, postAt, {due_kind: "next_lesson"})} : it; });
+    due: SUBMIT(it.type) ? hpDue(g, postAt, it) : null, _ai: it})).map(({_ai, ...it}) => { let ids = bkIdsFrom(it.title);
+      if (!ids.length && /found|fund|fond|mmf/i.test(_ai.book || "") && /^(r|l)/i.test(_ai.skill || "") && _ai.part > 0 && (_ai.exercises || []).length) ids = _ai.exercises.filter(n => n >= 1 && n <= 40).map(n => `MMF.${/^l/i.test(_ai.skill) ? "L" : "R"}.P${_ai.part}.E${n}`); return ids.length ? {...it, type: "bk", bk: ids, count: ids.length, due: it.due || hpDue(g, postAt, {due_kind: "next_lesson"})} : it; });
 }
 function hpTable(hp){
   return hp.items.map((it, i) => `${i + 1}. ${HP_ICON[it.type]} <b>${H(it.title)}</b>\n     ${H(HP_HOW[it.type])}${it.count > 1 && SUBMIT(it.type) ? ` ×${it.count}` : ""}${it.due ? ` · ⏰ ${DAY_UZ[wdOf(dayKey(it.due))]} ${ddmm(it.due)} ${hhmm(it.due)}` : ""}`).join("\n") +
@@ -2034,12 +2038,23 @@ const BK_BOOKS = {foundation: "MMF"}; // #Homework'dagi kitob nomi → kod
 const BK_COOL = 3 * 60e3; // urinishlar orasidagi kutish
 const bkSkill = it => it.skill === "L" ? "🎧 Listening" : "📖 Reading";
 const bkName = it => `${bkSkill(it)} · Part ${it.part} · Ex ${it.ex}`;
-function bkIdsFrom(text){ // "Foundation (Reading) Part 2 exercise 2-4" → ["MMF.R.P2.E2", ...]
-  const out = []; const rx = /(foundation)\s*\(?\s*(reading|listening)\s*\)?\s*,?\s*part\s*(\d+)\s*,?\s*(?:exercises?|ex\.?|mashq(?:lar)?)\s*((?:\d+\s*(?:[-–,]|va|and|&)?\s*)+)/gi; let m;
-  while ((m = rx.exec(String(text || "")))) { const b = BK_BOOKS[m[1].toLowerCase()]; const sk = m[2].toLowerCase().startsWith("l") ? "L" : "R"; const nums = [];
-    for (const part of m[4].split(/,|va|and|&/)) { const r = part.match(/(\d+)\s*[-–]\s*(\d+)/); if (r) { for (let i = +r[1]; i <= Math.min(+r[2], +r[1] + 10); i++) nums.push(i); } else { const n = part.match(/\d+/); if (n) nums.push(+n[0]); } }
-    for (const n of nums) out.push(`${b}.${sk}.P${m[3]}.E${n}`); }
-  return [...new Set(out)]; }
+const BK_NUMS = String.raw`(?:\d+\s*(?:[-–,/]|\bva\b|\band\b|&)\s*)*\d+`;
+const BK_RX = { // imlo xatolariga chidamli
+  book: /\b(f[ao]?u?n?d[a-z]{0,3}[sz]?[ae]?[tsc]?[iy]?[ao]?[nm]?s?|f[ao]u?nd[a-z]*|mmf|multi\s*level\s*master)\b/i,
+  L: /\b(l[iey]{1,2}[sz]{0,2}t?[ea]?n{1,2}[iy]?n?g?[a-z]*|eshit[a-z]*|tingla[a-z]*)\b/i,
+  R: /\b(r[ie]{1,2}a?d{1,2}[iy]?n?g?[a-z]*|o'?qish)\b/i,
+  part: /(?:\b(?:pa?r?t[sh]?|prat|qism|bo'?lim|p)\s*[.:№#-]?\s*(\d)\b|\b(\d)\s*-?\s*(?:pa?r?t[sh]?|prat|qism|bo'?lim)\b)/i,
+  exW: new RegExp(String.raw`(?:\b(?:e?x+[a-z]*|e[kc]s[a-z]*|e?k[sz][a-z]*|ecs[a-z]*|uprajn[a-z]*|mashq[a-z]*|topshiriq|task[a-z]*)|№|#)\s*[.:№#-]?\s*(` + BK_NUMS + ")", "i"),
+  exN: new RegExp(String.raw`\b(` + BK_NUMS + String.raw`)\s*-?\s*(?:e?x+[a-z]*|e[kc]s[a-z]*|e?k[sz][a-z]*|mashq[a-z]*|uprajn[a-z]*|topshiriq)\b`, "i")};
+function bkNums(str){ const nums = []; for (const part of String(str).split(/,|\/|\bva\b|\band\b|&/)) { const r = part.match(/(\d+)\s*[-–]\s*(\d+)/); if (r) { for (let i = +r[1]; i <= Math.min(+r[2], +r[1] + 12); i++) nums.push(i); } else { const n = part.match(/\d+/); if (n) nums.push(+n[0]); } } return nums.filter(n => n >= 1 && n <= 40); }
+function bkSeg(t, sk){ const pm = t.match(BK_RX.part); const em = t.match(BK_RX.exW) || t.match(BK_RX.exN); if (!pm || !em) return []; const part = +(pm[1] || pm[2]); return bkNums(em[1]).map(n => `MMF.${sk}.P${part}.E${n}`); }
+function bkLine(line){ // bitta qator → ids (bir qatorda Reading va Listening ham bo'lishi mumkin)
+  const t = String(line || "").replace(/[()\[\]]/g, " "); const hasBook = BK_RX.book.test(t) || /\bmultilevel\b/i.test(t);
+  const rxAll = new RegExp(BK_RX.L.source + "|" + BK_RX.R.source, "gi"); const hits = []; let m; while ((m = rxAll.exec(t))) hits.push({i: m.index, sk: BK_RX.L.test(m[0]) ? "L" : "R"});
+  if (!hits.length || !hasBook) return []; const out = [];
+  for (let k = 0; k < hits.length; k++) { const seg = (k === 0 ? t.slice(0, hits[0].i) : "") + t.slice(hits[k].i, k + 1 < hits.length ? hits[k + 1].i : t.length); out.push(...bkSeg(seg, hits[k].sk)); }
+  return out; }
+function bkIdsFrom(text){ const out = []; for (const ln of String(text || "").split(/\n|;/)) out.push(...bkLine(ln)); return [...new Set(out)]; }
 const bkNorm = v => String(v == null ? "" : v).toUpperCase().replace(/[’`]/g, "'").replace(/^[\s"'(]+|[\s"'.)!,;]+$/g, "").replace(/\s+/g, " ").replace(/^(\d{1,2})[:.](\d{2})$/, "$1.$2");
 const bkKeys = q => (Array.isArray(q.key) ? q.key : [q.key]).map(bkNorm);
 function bkParse(text){ // "1) D 2.F 3- 10.45 4 tiger" → {1:"D",...}
@@ -2048,7 +2063,7 @@ function bkParse(text){ // "1) D 2.F 3- 10.45 4 tiger" → {1:"D",...}
   const out = {}; for (let i = 0; i < marks.length; i++) { const v = t.slice(marks[i].e, i + 1 < marks.length ? marks[i + 1].s : t.length).trim().replace(/[,;]+$/, ""); if (v && marks[i].n >= 1 && marks[i].n <= 40 && !(marks[i].n in out)) out[marks[i].n] = v.slice(0, 40); }
   return out; }
 async function bkGet(env, id){ return J(env, "bk:" + id, null); }
-async function bkActive(env, gid){ const hp = await J(env, "hp:" + gid, null); if (!hp) return []; const ids = hp.bk || []; const its = [];
+async function bkActive(env, gid){ const hp = await J(env, "hp:" + gid, null); if (!hp) return []; const ids = [...new Set([...(hp.bk || []), ...(hp.items || []).flatMap(i => i.bk || [])])]; const its = [];
   for (const id of ids) { const it = await bkGet(env, id); if (it) its.push(it); } return its.map(it => ({it, hp})); }
 const bksK = (sid, id) => `bks:${sid}:${id}`;
 function bkScore(it, ans){ let ok = 0; for (const q of it.q) { const a = ans[q.n]; if (a != null && (bkKeys(q).includes(bkNorm(a)) || (q.alt || []).map(bkNorm).includes(bkNorm(a)))) ok++; } return ok; }
@@ -2057,7 +2072,7 @@ const BKX_SCHEMA = {type: "OBJECT", properties: {found: {type: "ARRAY", items: {
 async function bkFind(env, g, s, msg, exPending){ // bu xabar kitob mashqi javobimi? → {it, hp, ans}
   const act = await bkActive(env, g.id); if (!act.length) return null;
   const open = []; for (const x of act) { const st = await J(env, bksK(s.id, x.it.id), null); if (!st || !st.done) open.push({...x, st}); } if (!open.length) return null;
-  const txt = msg.text || msg.caption || ""; const hint = /listen/i.test(txt) ? "L" : /read/i.test(txt) ? "R" : null;
+  const txt = msg.text || msg.caption || ""; const hint = BK_RX.L.test(txt) ? "L" : BK_RX.R.test(txt) ? "R" : null;
   if (msg.text) { const ans = bkParse(msg.text); const na = Object.keys(ans).length; if (!na) return null;
     let best = null, bs = -1; for (const x of open) { if (hint && x.it.skill !== hint) continue; if (na < 2 && !(x.st && x.st.att && Date.now() - x.st.last < 6 * 3600e3)) continue; /* qayta urinishda 1 ta javob ham bo'ladi */ const sc = bkScore(x.it, ans) + (Object.keys(ans).length <= x.it.q.length ? 0.5 : 0) + (x.it.q.every(q => /^[A-J]$/.test(bkKeys(q)[0])) === Object.values(ans).every(v => /^[A-Ja-j]$/.test(v.trim())) ? 1 : 0); if (sc > bs) { bs = sc; best = x; } }
     if (!best) return null; const sc = bkScore(best.it, ans); const retry = best.st && best.st.att && Object.keys(ans).every(n => best.st.q[n] && !best.st.q[n].ok); const isL = best.it.q.every(q => /^[A-J]$/.test(bkKeys(q)[0])), ansL = Object.values(ans).every(v => /^[A-Ja-j]$/.test(v.trim()));
@@ -2182,6 +2197,7 @@ async function onGroupMessage(env, msg){
       hp.bk = bkIdsFrom(text);
       try { hp.items = await hpParse(env, g, text, hp.at); hp.retry = 0; delete hp.err; } catch (e) { hp.items = []; hp.err = String(e.message || e).slice(0, 200);
         await pm(env, pid, `⏳ Homework hali o'qilmadi — 5 daqiqada qayta urinaman.\n<i>Sabab: ${H(hp.err)}</i>`); }
+      hp.bk = [...new Set([...(hp.bk || []), ...hp.items.flatMap(i => i.bk || [])])];
       await PUT(env, "hp:" + gid, hp, {expirationTtl: 30 * 86400}); if (hp.items.length) { await hpConfirm(env, g, hp); await react(env, gid, msg.message_id, "✍"); }
       return;
     }
