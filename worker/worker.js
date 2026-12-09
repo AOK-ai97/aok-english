@@ -623,7 +623,7 @@ async function vazifaText(env, r, text){
     else if (sec === "T1") { const get = re => { const i = B.findIndex(x => re.test(x)); return i < 0 ? "" : B[i].replace(re, "").trim(); };
       const sender = get(/^sender\s*:/i) || B.find(x => /sent you an? (e-?mail|letter)/i.test(x)) || "The manager sent you an email.";
       const i0 = B.findIndex(x => /^email\s*:?/i.test(x)), i1 = B.findIndex(x => /^task\s*1\.1\s*:/i.test(x));
-      const email = (i0 >= 0 ? B.slice(i0, i1 < 0 ? B.length : i1).map((x, k) => k ? x : x.replace(/^email\s*:?\s*/i, "")) : []).filter(Boolean).join("\n");
+      const email = (i0 >= 0 ? B.slice(i0, i1 < 0 ? B.length : i1).map(x => x.replace(/^email\s*:\s*/i, "").replace(/^email\s+(?=dear\b)/i, "")) : []).filter(Boolean).join("\n");
       items.push({id: uid(), kind: "writing", wtype: "T1", topic: title, created: now, sender: clean(sender, 150), email: clean(email, 3000), t11: clean(get(/^task\s*1\.1\s*:/i), 600), t12: clean(get(/^task\s*1\.2\s*:/i), 600)}); }
     else if (sec === "T2") items.push({id: uid(), kind: "writing", wtype: "T2", topic: title, created: now, essay: clean(B.join(" "), 1200)}); };
   for (const x of LN.slice(1)) { let m;
