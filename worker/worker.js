@@ -1407,6 +1407,7 @@ async function onPrivate(env, msg){
     let t = "🛠 <b>Diagnostika</b>\n";
     for (const g of await getGroups(env)) { const hp = await J(env, "hp:" + g.id, null);
       t += `\n<b>${H(g.title)}</b> (${g.id}) hwt=${g.hwt || "-"} dav=${g.dav || "-"} days=${(g.days || []).join(",") || "-"}\n hp: ${hp ? `st=${hp.st} items=${hp.items.length} retry=${hp.retry || 0} refs=${(hp.refs || []).length} at=${ddmm(hp.at)} ${hhmm(hp.at)}${hp.err ? "\n err: " + H(hp.err) : ""}` : "yo'q"}\n`; }
+    { const gs0 = await J(env, "ghst", null); t += `\n🖼 Feedback render chaqiruvi: ${gs0 ? (gs0.ok ? "✅ ishlayapti (" + ddmm(gs0.t) + " " + hhmm(gs0.t) + ")" : "❌ " + H(gs0.why)) : "hali chaqirilmagan"} · navbatda ${(await J(env, "rnd", [])).length} ta natija`; }
     { const ae = await J(env, "aierr", null); t += `\n\n🤖 AI kalitlari: ${gKeys(env).length} ta${ae ? `\n ⚠️ oxirgi AI muammo (${hhmm(ae.t)}, bugun ${ae.n} marta): ${H(ae.m.slice(0, 200))}` : " · muammo yo'q"}`; }
     { const le = await J(env, "lasterr", null); t += le ? `\n\n🧯 Oxirgi ichki xato (${ddmm(le.t)} ${hhmm(le.t)}):\n<code>${H(le.m.slice(0, 300))}</code>` : "\n\n🧯 Ichki xato yo'q"; }
     { const wi = await tg(env, "getWebhookInfo", {}); if (wi.ok) { const w0 = wi.result; t += `\n\n📡 Webhook: navbatda ${w0.pending_update_count || 0} ta xabar${w0.last_error_message ? `\n ⚠️ oxirgi xato (${hhmm(w0.last_error_date * 1000)}): ${H(w0.last_error_message)}` : " · xato yo'q"}`; } }
@@ -2014,7 +2015,7 @@ async function runApi(env, path, b){ // /run/start, /run/check, /run/end
     const q = clean(b.q, 160), need = b.need === 2 ? 2 : 1; const parts = [{text: `QUESTION: ${q}\nNEED: ${need} sentence(s)\nSTUDENT'S ANSWER:`}];
     if (b.audio) { if (String(b.audio).length > 2.6e6) return [{error: "Javob juda uzun — qisqaroq gapiring."}, 400]; parts.push({inline_data: {mime_type: clean(b.mime, 40) || "audio/webm", data: String(b.audio)}}); }
     else if (b.text) parts.push({text: clean(b.text, 600)}); else return [{error: "Javob yo'q."}, 400];
-    env.__aiTO = 14e3; let r; try { r = await gemini(env, RUN_CK, parts, RUN_CKS, 0.1, true); } catch (e) { return [{error: "busy", busy: true}, 503]; }
+    const sv = env.__aiTO; env.__aiTO = 14e3; let r; try { r = await gemini(env, RUN_CK, parts, RUN_CKS, 0.1, true); } catch (e) { return [{error: "busy", busy: true}, 503]; } finally { env.__aiTO = sv; }
     const ok = !!r.ok && r.english !== false && r.relevant !== false && (r.sentences == null || r.sentences >= need);
     return [{ok, heard: clean(r.heard, 300), sentences: r.sentences ?? null, tip: clean(r.tip_uz, 200)}]; }
   if (path === "/run/end") { const got = Math.max(0, Math.min(RUN_N, b.got | 0)), won = !!b.won && got >= RUN_N, secs = Math.max(0, Math.min(7200, b.secs | 0)), lives = Math.max(0, Math.min(3, b.lives | 0));
@@ -2527,18 +2528,20 @@ function capOf(r){ // zaxira matn (render bo'lmasa): har Task/Part bitta qatorda
   else (r.tasks || []).forEach(t => L0.push(`• Task ${t.task} — ${t.missing ? "❌ yozilmagan (0)" : `<b>${fmtN(t.overall)}</b> / ${t.max || 5}`}`));
   if (r.late) L0.push("⏰ Muddatdan kech topshirildi"); L0.push("<i>To'liq feedback — saytda «Natijalarim» bo'limida.</i>"); return L0.join("\n"); }
 async function nightFallback(env){ // 08:00 gacha render bo'lmagan natijalar — matn ko'rinishida
-  if (L(Date.now()).getUTCHours() < 9 || env.__kvfull) return; const q = await J(env, "rnd", []); if (!q.length) return; const nowF = Date.now();
+  if (L(Date.now()).getUTCHours() < 12 || env.__kvfull) return; const q = await J(env, "rnd", []); if (!q.length) return; const nowF = Date.now(); // render (GitHub jadvali) ulgurishi uchun 12:00 gacha kutamiz
   const studs = await getStudents(env); const gs = await getGroups(env);
   for (const id of q.slice(0, 15)) { const job = await J(env, "gj:" + id, null); if (!job) { await nightPosted(env, id); continue; }
     if (job.st !== "graded") { if (job.st === "posted") await nightPosted(env, id); continue; }
-    if (nowF - (job.gt || 0) < 2 * 3600e3) continue; // render hali ulgurishi mumkin — qoldiramiz
+    if (nowF - (job.gt || 0) < 3 * 3600e3) continue; // render hali ulgurishi mumkin — qoldiramiz
     const r = JSON.parse(await env.KV.get(job.rkey) || "null"); const s0 = studs.find(x => x.id === job.sid); const g = s0 && gs.find(x => x.id === s0.gid);
     if (r && s0 && s0.thread && g) await say(env, g.id, capOf(r), {message_thread_id: s0.thread, ...(job.vmid ? {reply_to_message_id: job.vmid, allow_sending_without_reply: true} : {})});
     await nightPosted(env, id); } }
+async function ghWarn(env, why){ const k = "ghwarn:" + dayKey(); if (await env.KV.get(k)) return; await PUT(env, k, "1", {expirationTtl: 2 * 86400});
+  await pm(env, env.OWNER_ID, `🖼 <b>Feedback rasmlari kechikmoqda</b>\nTekshirilgan Writing/Speaking natijalarini rasmga aylantiradigan GitHub jarayonini bot ishga tushira olmayapti: <b>${H(why)}</b>.\nShu sabab rasmlar GitHub jadvali bilan (kech) chiqadi yoki o'rniga qisqa matn tushadi.\n\n🔧 Tuzatish: GitHub'da yangi token oling va uni Cloudflare'da <code>GH_PAT</code> nomli secret qilib qo'ying (yo'riqnoma chatda).`); }
 async function ghDispatch(env){ // render workflow'ini darhol chaqirish (jadvalga bog'liq qolmaslik uchun)
-  if (!env.GH_PAT) return; const now = Date.now(); if (now - (await J(env, "ghdisp", 0)) < 4 * 60e3) return; // 4 daqiqada bir marta
+  if (!env.GH_PAT) { await PUT(env, "ghst", {t: Date.now(), ok: false, why: "GH_PAT secret qo'yilmagan"}, {expirationTtl: 7 * 86400}); return ghWarn(env, "GH_PAT secret qo'yilmagan"); } const now = Date.now(); if (now - (await J(env, "ghdisp", 0)) < 4 * 60e3) return; // 4 daqiqada bir marta
   await PUT(env, "ghdisp", now, {expirationTtl: 3600});
-  try { const r = await fetch(`https://api.github.com/repos/${env.GH_REPO || "AOK-ai97/aok-english"}/dispatches`, {method: "POST", headers: {Authorization: "Bearer " + env.GH_PAT, Accept: "application/vnd.github+json", "User-Agent": "aok-radar", "content-type": "application/json"}, body: JSON.stringify({event_type: "night-render"})}); if (!r.ok) console.log("ghd", r.status, (await r.text()).slice(0, 120)); } catch (e) { console.log("ghd", e.message); }
+  try { const r = await fetch(`https://api.github.com/repos/${env.GH_REPO || "AOK-ai97/aok-english"}/dispatches`, {method: "POST", headers: {Authorization: "Bearer " + env.GH_PAT, Accept: "application/vnd.github+json", "User-Agent": "aok-radar", "content-type": "application/json"}, body: JSON.stringify({event_type: "night-render"})}); await PUT(env, "ghst", {t: Date.now(), ok: r.ok, why: r.ok ? "" : "GitHub javobi " + r.status}, {expirationTtl: 7 * 86400}); if (!r.ok) await ghWarn(env, `GitHub ${r.status} — token eskirgan yoki huquqi yetmaydi`); if (!r.ok) console.log("ghd", r.status, (await r.text()).slice(0, 120)); } catch (e) { console.log("ghd", e.message); }
 }
 async function nightRun(env, W){ // har daqiqa (kechasi): navbatdagi ishlarni bittadan tekshiradi
   const now = Date.now(); const NN = env.NIGHT_NOW === "1"; // faqat SINOV worker: tungi tekshiruv kunduzi ham (asosiyda bu var YO'Q)
