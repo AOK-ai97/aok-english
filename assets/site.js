@@ -108,3 +108,44 @@ document.querySelectorAll('.aplayer').forEach(el=>{
 document.addEventListener('contextmenu',e=>{if(e.target.closest('audio,.aplayer'))e.preventDefault()},true);
 })();
 ;try{const a=document.querySelector('.bar nav a[aria-current="page"]');if(a&&a.parentElement.scrollWidth>a.parentElement.clientWidth)a.parentElement.scrollLeft=a.offsetLeft-(a.parentElement.clientWidth-a.offsetWidth)/2}catch(e){}
+;(()=>{ // 📱 Telefon navigatsiyasi — asl tugmalar joyida qoladi (barcha mantiq o'zgarmaydi), pastki panel va yon oyna ularni bosadi
+try{
+const MQ=matchMedia('(max-width:820px)'),bar=document.querySelector('header.bar'),nav=bar&&bar.querySelector('nav');if(!bar||!nav)return;
+const ICO={'AOK 1':'📗','AOK 2':'📘','AOK 3':'📙','AOK 4':'📕','Skills':'🧩','Kids':'🧸','Checker':'✅','Mualliflar':'👥'};
+const root=(document.querySelector('script[data-root]')||{}).dataset?.root??'';
+const links=[...nav.querySelectorAll('a')].map(a=>({t:a.textContent.trim(),h:a.getAttribute('href'),cur:a.getAttribute('aria-current')==='page'}));
+const MAIN=['AOK 1','AOK 2','AOK 3','AOK 4','Checker'];
+const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// panel tugmalari: o'qituvchi (.ttabs) yoki o'quvchi (.tabs, data-t)
+const src=document.querySelector('.ttabs')||[...document.querySelectorAll('.tabs:not(.ktabs)')].find(x=>x.querySelector('button[data-t]'));
+const vis=e=>!e.closest('[hidden]')&&!e.hidden;
+const split=b=>{const ti=b.querySelector('.ti');if(ti)return [ti.textContent.trim(),(b.querySelector('span')||b).textContent.replace(ti.textContent,'').trim()];const m=b.textContent.trim().match(/^(\S+)\s+(.*)$/);return m&&/\p{Extended_Pictographic}/u.test(m[1])?[m[1],m[2]]:['•',b.textContent.trim()]};
+const burger=el('button','nav-burger','<span></span>');burger.type='button';burger.setAttribute('aria-label','Menyu');burger.setAttribute('aria-expanded','false');bar.querySelector('.wrap').prepend(burger);
+const ov=el('div','drw-ov'),drw=el('aside','drw');drw.setAttribute('aria-label','Menyu');document.body.append(ov,drw);
+const bn=el('nav','bnav');bn.setAttribute('aria-label','Asosiy bo\'limlar');document.body.append(bn);
+const open=o=>{document.body.classList.toggle('drw-open',o);burger.setAttribute('aria-expanded',o?'true':'false');if(o)render()};
+burger.onclick=()=>open(!document.body.classList.contains('drw-open'));ov.onclick=()=>open(false);document.addEventListener('keydown',e=>{if(e.key==='Escape')open(false)});
+const panelOn=()=>src&&vis(src)&&[...src.querySelectorAll('button')].some(vis);
+const pbtns=()=>[...src.querySelectorAll('button')].filter(b=>!b.hidden);
+function render(){
+  const P=panelOn(),pb=P?pbtns():[];let h='<div class="drw-h">Menyu<button type="button" class="drw-x" aria-label="Yopish">✕</button></div>';
+  if(P&&pb.length>5){h+='<div class="drw-s">Panel</div>';pb.slice(5).forEach((b,i)=>{const [ic,tx]=split(b);h+=`<button type="button" class="it${b.classList.contains('on')?' on':''}" data-pi="${i+5}"><i>${esc(ic)}</i>${esc(tx)}</button>`})}
+  h+='<div class="drw-s">Sayt</div>'+`<a href="${esc(root)}index.html"><i>🏠</i>Bosh sahifa</a>`+links.map(l=>`<a href="${esc(l.h)}"${l.cur?' class="on"':''}><i>${ICO[l.t]||'•'}</i>${esc(l.t)}</a>`).join('');
+  const ib=document.getElementById('instBtn');if(ib&&!ib.hidden)h+='<button type="button" class="it" data-inst="1"><i>📲</i>O\'rnatish</button>';
+  const xp=document.getElementById('xp');if(xp)h+=`<div class="drw-xp">${esc(xp.textContent)}</div>`;
+  drw.innerHTML=h;drw.querySelector('.drw-x').onclick=()=>open(false);
+  drw.querySelectorAll('[data-pi]').forEach(x=>x.onclick=()=>{pbtns()[+x.dataset.pi]?.click();open(false);scrollTo({top:0,behavior:'smooth'})});
+  const ii=drw.querySelector('[data-inst]');if(ii)ii.onclick=()=>{open(false);ib.click()};
+}
+let sig='';function sync(){
+  const m=MQ.matches,P=m&&panelOn();if(src)src.classList.toggle('nav-src-hide',!!P);
+  document.body.classList.toggle('has-bnav',m);if(!m){if(document.body.classList.contains('drw-open'))open(false);return}
+  const items=P?pbtns().slice(0,5).map((b,i)=>{const [ic,tx]=split(b);return {ic,tx,on:b.classList.contains('on'),i}}):MAIN.map(t=>links.find(l=>l.t===t)).filter(Boolean).map(l=>({ic:ICO[l.t]||'•',tx:l.t.replace('AOK ','AOK '),on:l.cur,h:l.h}));
+  const ns=JSON.stringify(items);if(ns===sig)return;sig=ns;
+  bn.innerHTML=items.map(x=>x.h!=null?`<a href="${esc(x.h)}"${x.on?' class="on" aria-current="page"':''}><i>${esc(x.ic)}</i><span>${esc(x.tx)}</span></a>`:`<button type="button" data-pi="${x.i}"${x.on?' class="on" aria-current="page"':''}><i>${esc(x.ic)}</i><span>${esc(x.tx)}</span></button>`).join('');
+  bn.querySelectorAll('[data-pi]').forEach(x=>x.onclick=()=>{pbtns()[+x.dataset.pi]?.click();sync();scrollTo({top:0,behavior:'smooth'})});
+}
+sync();MQ.addEventListener?MQ.addEventListener('change',sync):MQ.addListener(sync);
+new MutationObserver(()=>requestAnimationFrame(sync)).observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden','class']});
+}catch(e){console.log('nav',e)}})();
