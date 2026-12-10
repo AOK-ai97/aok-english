@@ -123,6 +123,28 @@ function fixTask(t, kind){
   return t;
 }
 
+// ⚖️ Ikki mustaqil imtihonchi (rasmiy imtihondagidek): bir xil ish 2 marta alohida baholanadi; farq > 1 ball bo'lsa — 3-baholash. Ball sun'iy cheklanmaydi.
+const uKey = (x, id) => { const t = String(x[id] || ""); const m = t.match(/1\s*[.,]\s*([12])|\b([23])\b/); return m ? (m[1] ? "1." + m[1] : m[2]) : t; };
+const cAvg = u => { const c = (u.criteria || []).map(z => +z.score || 0); return c.length ? c.reduce((a, b) => a + b, 0) / c.length : 0; };
+async function gemMulti(env, sys, parts, schema, key){
+  const id = key === "tasks" ? "task" : "part", t0 = Date.now(); const ok = r => r && Array.isArray(r[key]) && r[key].length;
+  const rs = await Promise.allSettled([gemini(env, sys, parts, schema), gemini(env, sys, parts, schema)]);
+  const R = rs.filter(x => x.status === "fulfilled" && ok(x.value)).map(x => x.value);
+  if (!R.length) { const e = rs.find(x => x.status === "rejected"); if (e) throw e.reason; return rs[0].value; }
+  const A = R[0]; A._mk = {n: R.length, d: 0};
+  if (R.length < 2) return A;
+  const gap = () => Math.max(0, ...A[key].map(u => { const o = R[1][key].find(v => uKey(v, id) === uKey(u, id)); return o ? Math.abs(cAvg(u) - cAvg(o)) : 0; }));
+  let d = gap(); A._mk.d = Math.round(d * 100) / 100;
+  if (d > 1 && Date.now() - t0 < 60e3) { try { const r3 = await gemini(env, sys, parts, schema); if (ok(r3)) R.push(r3); } catch (e) {} }
+  A._mk.n = R.length;
+  for (const u of A[key]) { const others = R.slice(1).map(r => r[key].find(v => uKey(v, id) === uKey(u, id))).filter(Boolean); if (!others.length) continue;
+    const all = [u, ...others];
+    const nf = all.filter(x => x.on_topic === false).length; if (nf * 2 > all.length) u.on_topic = false; else if ((all.length - nf) * 2 > all.length) u.on_topic = true; // ko'pchilik qarori (teng bo'lsa — 1-imtihonchi)
+    const cs = (u.criteria || []).map((c, i) => { const v = all.map(x => { const cc = (x.criteria || []).find(z => z.name === c.name) || (x.criteria || [])[i]; return cc ? +cc.score : null; }).filter(z => z != null && !isNaN(z));
+      if (v.length < 2) return {c, m: +c.score}; v.sort((a, b) => a - b); return {c, m: v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2}; }); // mediana (2 ta bo'lsa — o'rtacha)
+    let need = Math.round(cs.reduce((a, x) => a + x.m, 0) * 2) - cs.reduce((a, x) => a + Math.floor(x.m * 2), 0); // jami aniq saqlansin: .25/.75 lar yuqoriga ham, pastga ham og'maydi
+    cs.map((x, i) => ({x, i, f: x.m * 2 - Math.floor(x.m * 2)})).sort((p, q) => q.f - p.f || p.i - q.i).forEach(o => { o.x.c.score = Math.floor(o.x.m * 2) / 2 + (need > 0 && o.f > 0 ? (need--, 0.5) : 0); }); }
+  return A; }
 // Model eskirsa ("no longer available" / 404) — keyingi modelga o'tadi; ishlagan model eslab qolinadi
 const GOOD = {};
 const EXH = {}, OVL = {}; // key|model → qachongacha band (limit tugagan)
@@ -2715,7 +2737,7 @@ const WORKER = {
       const ks = []; let cur; do { const l = await env.KV.list({prefix: "r:" + kind + ":", cursor: cur}); ks.push(...l.keys); cur = l.list_complete ? null : l.cursor; } while (cur);
       ks.sort((x, y) => +y.name.split(":")[2] - +x.name.split(":")[2]); const out1 = [];
       for (const k of ks.slice(0, N)) { const v = await env.KV.get(k.name); if (!v) continue; const r = JSON.parse(v); const its = await qItems(env, r).catch(() => []);
-        out1.push({at: r.at, name: r.student_name, grp: (k.metadata || {}).grp, mode: r.mode, title: r.title, total: r.total, max: r.max, s75: r.s75, late: r.late,
+        out1.push({mk: r._mk, at: r.at, name: r.student_name, grp: (k.metadata || {}).grp, mode: r.mode, title: r.title, total: r.total, max: r.max, s75: r.s75, late: r.late,
           prompts: (its || []).map(i => ({part: i.part || i.wtype, q: i.q || i.question || i.questions || i.text || i.prompt, t11: i.t11, t12: i.t12, t2: i.t2 || i.task})),
           units: (r.tasks || r.parts || []).map(t => ({u: t.task || t.part, max: t.max, overall: t.overall, missing: t.missing, on_topic: t.on_topic, topic_check: t.topic_check, wc: t.word_count, question: t.question,
             transcript: t.transcript, unanswered: t.unanswered, crit: (t.criteria || []).map(c => ({n: c.name, s: c.score, c: c.comment})), pts: (t.points || []).map(x => x.status), nerr: (t.errors || []).length, errors: (t.errors || []).slice(0, 25).map(e => ({w: e.wrong, c: e.correct, r: e.rule}))}))}); }
@@ -3054,7 +3076,7 @@ const WORKER = {
         const parts = [{text: ctx}];
         imgs.forEach((im, i) => { parts.push({text: `Photo ${i + 1}:`}); parts.push({inline_data: {mime_type: im.mime || "image/jpeg", data: im.data}}); });
         if (b.text) parts.push({text: "Typed answer:\n" + clean(b.text, 6000)});
-        const r = await gemini(env, WRITING_SYS + tagLine(), parts, W_SCHEMA);
+        const r = await gemMulti(env, WRITING_SYS + tagLine(), parts, W_SCHEMA, "tasks");
         if (!r.tasks || !r.tasks.length) return out({error: "Rasmda javob topilmadi. Yorug' joyda, tekis qilib qayta rasmga oling."}, 422);
         r.tasks.forEach(t => fixTask(t, "writing"));
         { const t1 = items.filter(it => it.wtype === "T1"); // faqat bitta Task berilgan bo'lsa — AI boshqa raqam qo'ysa ham o'shanga yozamiz
@@ -3090,7 +3112,7 @@ const WORKER = {
         const idem = await idemStart(env, "speaking", stu, clips.map(c => c.audio)); if (idem.hit) return out(idem.hit); IDK = idem.k;
         const parts = [];
         clips.forEach((c, i) => { parts.push({text: `Clip ${i + 1} — Part ${c.part} — Question: ${clean(c.question, 800)}${c.empty ? " (the recording is almost empty)" : ""}`}); parts.push({inline_data: {mime_type: (c.mime || "audio/webm").split(";")[0], data: c.audio}}); });
-        const r = await gemini(env, SPEAKING_SYS + tagLine(), parts, S_SCHEMA);
+        const r = await gemMulti(env, SPEAKING_SYS + tagLine(), parts, S_SCHEMA, "parts");
         r.parts = r.parts || [];
         r.parts.forEach(p => { const m = String(p.part || "").match(/1\s*[.,]\s*([12])|\b([23])\b/); p.part = m ? (m[1] ? "1." + m[1] : m[2]) : String(p.part || "").replace(/part/ig, "").trim(); }); // "Part 1.1" → "1.1"
         { const seen = {}; r.parts = r.parts.filter(p => { if (seen[p.part]) { const a = seen[p.part]; a.transcript = [a.transcript, p.transcript].filter(Boolean).join(" / "); a.errors = [...(a.errors || []), ...(p.errors || [])]; a.unanswered = [...(a.unanswered || []), ...(p.unanswered || [])]; return false; } seen[p.part] = p; return true; }); } // bir Part ikki marta kelsa — birlashtiriladi
