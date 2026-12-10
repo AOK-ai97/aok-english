@@ -108,44 +108,98 @@ document.querySelectorAll('.aplayer').forEach(el=>{
 document.addEventListener('contextmenu',e=>{if(e.target.closest('audio,.aplayer'))e.preventDefault()},true);
 })();
 ;try{const a=document.querySelector('.bar nav a[aria-current="page"]');if(a&&a.parentElement.scrollWidth>a.parentElement.clientWidth)a.parentElement.scrollLeft=a.offsetLeft-(a.parentElement.clientWidth-a.offsetWidth)/2}catch(e){}
-;(()=>{ // 📱 Telefon navigatsiyasi — asl tugmalar joyida qoladi (barcha mantiq o'zgarmaydi), pastki panel va yon oyna ularni bosadi
+;(()=>{ // 📱 Navigatsiya: ☰ → chapdan shaffof oyna (til, ekran rejimi) · pastda shaffof panel. Asl tugmalar joyida qoladi — panel mantig'i o'zgarmaydi.
 try{
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+const html=document.documentElement;
+// ---- ekran rejimi ----
+const applyTheme=t=>{if(t==='light'||t==='dark')html.dataset.theme=t;else delete html.dataset.theme};applyTheme(LS.get('aok-theme'));
+// ---- til (i18n) ----
+const I={lang:LS.get('aok-lang')||'uz',d:{},orig:new WeakMap()};window.AOK_I18N=I;
+const SVG=(p,extra='')=>`<svg viewBox="0 0 24 24" aria-hidden="true"${extra}><path d="${p}"/></svg>`;
+const IC={course:'M4 5.5A2.5 2.5 0 0 1 6.5 3H11v16H6.5A2.5 2.5 0 0 0 4 21.5zM20 5.5A2.5 2.5 0 0 0 17.5 3H13v16h4.5a2.5 2.5 0 0 1 2.5 2.5z',
+ kids:'M12 3.2l2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 16.6l-5.2 2.7 1-5.8-4.2-4.1 5.8-.9zM10 12.5h.01M14 12.5h.01',home:'M3.5 11.2 12 4l8.5 7.2M6 9.8V20h4.5v-5.5h3V20H18V9.8',
+ skills:'M13.5 2.5 4.5 14h7l-1 7.5 9-11.5h-7z',checker:'M12 3l7.5 2.8V12c0 4.3-3.1 7.7-7.5 9-4.4-1.3-7.5-4.7-7.5-9V5.8zM8.6 12.2l2.4 2.4 4.6-4.8',
+ authors:'M15.5 19v-.8a3.5 3.5 0 0 0-7 0v.8M12 11.2a3 3 0 1 0 0-6 3 3 0 0 0 0 6M18.5 18.5v-.5a3 3 0 0 0-2-2.8M17 5.5a2.6 2.6 0 0 1 0 5M5.5 18.5v-.5a3 3 0 0 1 2-2.8M7 5.5a2.6 2.6 0 0 0 0 5',
+ install:'M12 3.5v11M7.5 10.5 12 15l4.5-4.5M5 20.5h14',bank:'M12 3.5l8.5 4.6L12 12.7 3.5 8.1zM3.5 12.3 12 17l8.5-4.7M3.5 16.4 12 21l8.5-4.6',
+ hw:'M9 3.5h6v3.2H9zM7.2 5H5.5v15.5h13V5h-1.7M8.5 11h7M8.5 15h5',exam:'M4 20h4.2L19.5 8.7l-4.2-4.2L4 15.8zM13.8 6l4.2 4.2',
+ res:'M4 20.5V11M10 20.5V4M16 20.5v-6.5M21.5 20.5h-19',stu:'M15.5 19v-.8a3.5 3.5 0 0 0-7 0v.8M12 11.2a3 3 0 1 0 0-6 3 3 0 0 0 0 6M18.5 18.5v-.5a3 3 0 0 0-2-2.8M17 5.5a2.6 2.6 0 0 1 0 5M5.5 18.5v-.5a3 3 0 0 1 2-2.8M7 5.5a2.6 2.6 0 0 0 0 5',
+ cand:'M10 11a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4M3.8 19.5a6.2 6.2 0 0 1 12.4 0M19 8v6.5M15.8 11.2h6.4',log:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7.2V12l3.2 2',
+ ai:'M12 3.5l1.9 5.1L19 10.5l-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z',
+ game:'M5 5h14v14H5zM9 9h.01M15 15h.01M15 9h.01M9 15h.01M12 12h.01',me:'M3.5 17 9 11.5l4 4 7.5-7.5M15 8h5.5v5.5',menu:'M4 7h16M4 12h10M4 17h13'};IC.baza=IC.bank;
+const GR={course:['#7c5cff','#4f7dff'],kids:['#ff9a5a','#ff5f8a'],home:['#2b5ce6','#14275c'],skills:['#19c39a','#0f9b74'],checker:['#ff5c8a','#e8395f'],authors:['#8e6bff','#5a48d6'],install:['#3bb6ff','#1f7fe0'],
+ bank:['#4f7dff','#2c4fd1'],hw:['#ff9a3c','#f06a1d'],exam:['#ff5c8a','#d9346b'],res:['#19c39a','#0e8f6b'],stu:['#8e6bff','#5a48d6'],cand:['#3bb6ff','#1f7fe0'],log:['#9aa5b8','#66738a'],ai:['#c05cff','#7b3df0'],game:['#ffb020','#f07a00'],me:['#19c39a','#0e8f6b'],baza:['#4f7dff','#2c4fd1']};
+const AOKC={'AOK 1':['#9ed46a','#5f9e2e'],'AOK 2':['#5ec3f2','#2a8fd0'],'AOK 3':['#ff9a6e','#e0603a'],'AOK 4':['#f6c84f','#d59a12']};
+const gi=(k,big)=>{const g=GR[k]||['#9aa5b8','#66738a'];return `<i class="gi" style="--g1:${g[0]};--g2:${g[1]}">${SVG(IC[k]||IC.menu, k==='game'?' style="stroke-width:2.4"':'')}</i>`};
+const gnum=(t)=>{const g=AOKC[t]||['#9aa5b8','#66738a'];return `<i class="gi" style="--g1:${g[0]};--g2:${g[1]}"><b>${t.replace('AOK ','')}</b></i>`};
+const TXT={uz:{home:'Bosh sahifa',menu:'Menyu',books:'Kitoblar',sections:'Bo\'limlar',panel:'Panel',authors:'Mualliflar',install:'O\'rnatish',lang:'Til',theme:'Ekran rejimi',light:'Yorug\'',dark:'Tungi',auto:'Avto',course:'Course',close:'Yopish'},
+ en:{home:'Home',menu:'Menu',books:'Books',sections:'Sections',panel:'Panel',authors:'Authors',install:'Install',lang:'Language',theme:'Display mode',light:'Light',dark:'Dark',auto:'Auto',course:'Course',close:'Close'},
+ ru:{home:'Главная',menu:'Меню',books:'Книги',sections:'Разделы',panel:'Панель',authors:'Авторы',install:'Установить',lang:'Язык',theme:'Режим экрана',light:'Светлый',dark:'Тёмный',auto:'Авто',course:'Курс',close:'Закрыть'}};
+const T=k=>(TXT[I.lang]||TXT.uz)[k]||TXT.uz[k];
 const MQ=matchMedia('(max-width:820px)'),bar=document.querySelector('header.bar'),nav=bar&&bar.querySelector('nav');if(!bar||!nav)return;
-const ICO={'AOK 1':'📗','AOK 2':'📘','AOK 3':'📙','AOK 4':'📕','Skills':'🧩','Kids':'🧸','Checker':'✅','Mualliflar':'👥'};
 const root=(document.querySelector('script[data-root]')||{}).dataset?.root??'';
 const links=[...nav.querySelectorAll('a')].map(a=>({t:a.textContent.trim(),h:a.getAttribute('href'),cur:a.getAttribute('aria-current')==='page'}));
-const MAIN=['AOK 1','AOK 2','AOK 3','AOK 4','Checker'];
-const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
+const L=t=>links.find(l=>l.t===t)||{};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-// panel tugmalari: o'qituvchi (.ttabs) yoki o'quvchi (.tabs, data-t)
+const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
 const src=document.querySelector('.ttabs')||[...document.querySelectorAll('.tabs:not(.ktabs)')].find(x=>x.querySelector('button[data-t]'));
 const vis=e=>!e.closest('[hidden]')&&!e.hidden;
-const split=b=>{const ti=b.querySelector('.ti');if(ti)return [ti.textContent.trim(),(b.querySelector('span')||b).textContent.replace(ti.textContent,'').trim()];const m=b.textContent.trim().match(/^(\S+)\s+(.*)$/);return m&&/\p{Extended_Pictographic}/u.test(m[1])?[m[1],m[2]]:['•',b.textContent.trim()]};
-const burger=el('button','nav-burger','<span></span>');burger.type='button';burger.setAttribute('aria-label','Menyu');burger.setAttribute('aria-expanded','false');bar.querySelector('.wrap').prepend(burger);
-const ov=el('div','drw-ov'),drw=el('aside','drw');drw.setAttribute('aria-label','Menyu');document.body.append(ov,drw);
-const bn=el('nav','bnav');bn.setAttribute('aria-label','Asosiy bo\'limlar');document.body.append(bn);
+const label=b=>{const s=b.querySelector('span');let t=(s||b).textContent.trim();const ti=b.querySelector('.ti');if(ti&&!s)t=t.replace(ti.textContent,'').trim();return t.replace(/^\S*\p{Extended_Pictographic}\S*\s*/u,'').trim()};
+const burger=el('button','nav-burger','<span></span>');burger.type='button';burger.setAttribute('aria-expanded','false');bar.querySelector('.wrap').prepend(burger);
+const ov=el('div','drw-ov'),drw=el('aside','drw');document.body.append(ov,drw);
+const bn=el('nav','bnav');document.body.append(bn);
 const open=o=>{document.body.classList.toggle('drw-open',o);burger.setAttribute('aria-expanded',o?'true':'false');if(o)render()};
 burger.onclick=()=>open(!document.body.classList.contains('drw-open'));ov.onclick=()=>open(false);document.addEventListener('keydown',e=>{if(e.key==='Escape')open(false)});
 const panelOn=()=>src&&vis(src)&&[...src.querySelectorAll('button')].some(vis);
 const pbtns=()=>[...src.querySelectorAll('button')].filter(b=>!b.hidden);
+const cur=h=>{try{return new URL(h,location.href).pathname===location.pathname}catch(e){return false}};
 function render(){
-  const P=panelOn(),pb=P?pbtns():[];let h='<div class="drw-h">Menyu<button type="button" class="drw-x" aria-label="Yopish">✕</button></div>';
-  if(P&&pb.length>5){h+='<div class="drw-s">Panel</div>';pb.slice(5).forEach((b,i)=>{const [ic,tx]=split(b);h+=`<button type="button" class="it${b.classList.contains('on')?' on':''}" data-pi="${i+5}"><i>${esc(ic)}</i>${esc(tx)}</button>`})}
-  h+='<div class="drw-s">Sayt</div>'+`<a href="${esc(root)}index.html"><i>🏠</i>Bosh sahifa</a>`+links.map(l=>`<a href="${esc(l.h)}"${l.cur?' class="on"':''}><i>${ICO[l.t]||'•'}</i>${esc(l.t)}</a>`).join('');
-  const ib=document.getElementById('instBtn');if(ib&&!ib.hidden)h+='<button type="button" class="it" data-inst="1"><i>📲</i>O\'rnatish</button>';
+  burger.setAttribute('aria-label',T('menu'));
+  const P=panelOn(),pb=P?pbtns():[];let h=`<div class="drw-h"><span class="lg">${gi('home')}AOK English</span><button type="button" class="drw-x" aria-label="${esc(T('close'))}">✕</button></div>`;
+  if(P&&pb.length>5){h+=`<div class="drw-s">${esc(T('panel'))}</div>`;pb.slice(5).forEach((b,i)=>{h+=`<button type="button" class="it${b.classList.contains('on')?' on':''}" data-pi="${i+5}">${gi(b.dataset.t)}${esc(label(b))}</button>`})}
+  h+=`<div class="drw-s">${esc(T('books'))}</div>`+['AOK 1','AOK 2','AOK 3','AOK 4'].map(t=>L(t).h?`<a href="${esc(L(t).h)}"${L(t).cur?' class="on"':''}>${gnum(t)}${esc(t)}</a>`:'').join('');
+  h+=`<div class="drw-s">${esc(T('sections'))}</div><a href="${esc(root)}index.html"${cur(root+'index.html')?' class="on"':''}>${gi('home')}${esc(T('home'))}</a>`+[['Skills','skills'],['Kids','kids'],['Checker','checker'],['Mualliflar','authors']].map(([t,k])=>L(t).h?`<a href="${esc(L(t).h)}"${L(t).cur?' class="on"':''}>${gi(k)}${esc(t==='Mualliflar'?T('authors'):t)}</a>`:'').join('');
+  const ib=document.getElementById('instBtn');if(ib&&!ib.hidden)h+=`<button type="button" class="it" data-inst="1">${gi('install')}${esc(T('install'))}</button>`;
   const xp=document.getElementById('xp');if(xp)h+=`<div class="drw-xp">${esc(xp.textContent)}</div>`;
-  drw.innerHTML=h;drw.querySelector('.drw-x').onclick=()=>open(false);
+  const th=LS.get('aok-theme')||'auto';
+  h+=`<div class="drw-foot"><div class="lb">${esc(T('lang'))}</div><div class="seg3" data-g="lang">${['uz','en','ru'].map(l=>`<button type="button" data-v="${l}"${I.lang===l?' class="on"':''}>${l.toUpperCase()}</button>`).join('')}</div>
+   <div class="lb">${esc(T('theme'))}</div><div class="seg3" data-g="theme">${[['light','☀️'],['dark','🌙'],['auto','🌓']].map(([v,e])=>`<button type="button" data-v="${v}"${th===v?' class="on"':''}>${e}<small>${esc(T(v))}</small></button>`).join('')}</div></div>`;
+  drw.innerHTML=h;drw.setAttribute('aria-label',T('menu'));drw.querySelector('.drw-x').onclick=()=>open(false);
   drw.querySelectorAll('[data-pi]').forEach(x=>x.onclick=()=>{pbtns()[+x.dataset.pi]?.click();open(false);scrollTo({top:0,behavior:'smooth'})});
   const ii=drw.querySelector('[data-inst]');if(ii)ii.onclick=()=>{open(false);ib.click()};
+  drw.querySelectorAll('[data-g="theme"] button').forEach(b=>b.onclick=()=>{const v=b.dataset.v;LS.set('aok-theme',v==='auto'?null:v);applyTheme(v);render()});
+  drw.querySelectorAll('[data-g="lang"] button').forEach(b=>b.onclick=()=>{setLang(b.dataset.v);render();sig='';sync()});
 }
 let sig='';function sync(){
   const m=MQ.matches,P=m&&panelOn();if(src)src.classList.toggle('nav-src-hide',!!P);
   document.body.classList.toggle('has-bnav',m);if(!m){if(document.body.classList.contains('drw-open'))open(false);return}
-  const items=P?pbtns().slice(0,5).map((b,i)=>{const [ic,tx]=split(b);return {ic,tx,on:b.classList.contains('on'),i}}):MAIN.map(t=>links.find(l=>l.t===t)).filter(Boolean).map(l=>({ic:ICO[l.t]||'•',tx:l.t.replace('AOK ','AOK '),on:l.cur,h:l.h}));
-  const ns=JSON.stringify(items);if(ns===sig)return;sig=ns;
-  bn.innerHTML=items.map(x=>x.h!=null?`<a href="${esc(x.h)}"${x.on?' class="on" aria-current="page"':''}><i>${esc(x.ic)}</i><span>${esc(x.tx)}</span></a>`:`<button type="button" data-pi="${x.i}"${x.on?' class="on" aria-current="page"':''}><i>${esc(x.ic)}</i><span>${esc(x.tx)}</span></button>`).join('');
+  let items;
+  if(P)items=pbtns().slice(0,5).map((b,i)=>({k:b.dataset.t,tx:label(b),on:b.classList.contains('on'),i}));
+  else{const crs=L('AOK 1').h?root+'index.html#books':null;items=[{k:'checker',tx:'Checker',h:L('Checker').h,on:L('Checker').cur},{k:'skills',tx:'Skills',h:L('Skills').h,on:L('Skills').cur},{k:'home',tx:T('home'),h:root+'index.html',on:cur(root+'index.html'),home:1},{k:'kids',tx:'Kids',h:L('Kids').h,on:L('Kids').cur},{k:'course',tx:T('course'),h:crs,on:['AOK 1','AOK 2','AOK 3','AOK 4'].some(t=>L(t).cur)}].filter(x=>x.h)}
+  const ns=JSON.stringify(items)+I.lang;if(ns===sig)return;sig=ns;
+  bn.setAttribute('aria-label',T('sections'));
+  bn.innerHTML=items.map(x=>{const a=`${x.on?' aria-current="page"':''} class="${[x.on?'on':'',x.home?'home':''].join(' ').trim()}"`;const inner=`${gi(x.k)}${x.home?'':`<span>${esc(x.tx)}</span>`}`;
+    return x.h!=null?`<a href="${esc(x.h)}"${a}${x.home?` aria-label="${esc(x.tx)}"`:''}>${inner}</a>`:`<button type="button" data-pi="${x.i}"${a}>${inner}</button>`}).join('');
   bn.querySelectorAll('[data-pi]').forEach(x=>x.onclick=()=>{pbtns()[+x.dataset.pi]?.click();sync();scrollTo({top:0,behavior:'smooth'})});
 }
+// ---- tarjima: lug'at (assets/i18n/en.json, ru.json) — matn tugunlari va placeholder/title; dinamik matn ham (MutationObserver) ----
+const base=(document.querySelector('script[src*="site.js"]')||{}).src||'';const I18N_URL=l=>base.replace(/site\.js(\?.*)?$/,'i18n/'+l+'.json$1');
+const norm=s=>s.replace(/\s+/g,' ').trim();
+let busy=false;
+function trNode(n){if(n.nodeType===3){const p=n.parentElement;if(!p||/^(SCRIPT|STYLE|TEXTAREA|CODE)$/.test(p.tagName)||p.closest('[data-noi18n],.bnav,.drw'))return;
+   let o=I.orig.get(n);const curv=n.nodeValue;if(o!=null&&curv!==o&&curv!==n._tv){o=curv;I.orig.set(n,o)}if(o==null)o=curv; // JS matnni o'zgartirgan bo'lsa — yangi asl matn
+   if(I.lang==='uz'){if(curv!==o)n.nodeValue=o;return}
+   const k=norm(o);if(!k||!/[a-zA-Z]/.test(k))return;const v=I.d[k];
+   if(v!=null){I.orig.set(n,o);const nv=o.match(/^\s*/)[0]+v+o.match(/\s*$/)[0];n._tv=nv;if(curv!==nv)n.nodeValue=nv}else if(curv!==o)n.nodeValue=o}
+ else if(n.nodeType===1){if(/^(SCRIPT|STYLE)$/.test(n.tagName))return;for(const a of ['placeholder','title','aria-label']){if(!n.hasAttribute(a))continue;const ka='data-i18n-'+a;const o=n.getAttribute(ka)??n.getAttribute(a);const v=I.lang==='uz'?null:I.d[norm(o)];
+   if(v!=null){if(!n.hasAttribute(ka))n.setAttribute(ka,o);n.setAttribute(a,v)}else if(n.hasAttribute(ka)&&I.lang==='uz'){n.setAttribute(a,o)}}
+   for(const c of n.childNodes)trNode(c)}}
+const trAll=()=>{busy=true;try{trNode(document.body);const tt=document.querySelector('title');if(tt)trNode(tt)}finally{busy=false}};
+async function setLang(l){I.lang=l;LS.set('aok-lang',l==='uz'?null:l);html.lang=l;
+  if(l!=='uz'){try{const r=await fetch(I18N_URL(l));I.d=r.ok?await r.json():{}}catch(e){I.d={}}}else I.d={};
+  trAll();document.dispatchEvent(new CustomEvent('aok-lang',{detail:l}))}
+new MutationObserver(ms=>{if(busy||I.lang==='uz')return;busy=true;try{for(const m of ms){if(m.type==='characterData')trNode(m.target);else m.addedNodes.forEach(trNode)}}finally{busy=false}}).observe(document.body,{subtree:true,childList:true,characterData:true});
+if(I.lang!=='uz')setLang(I.lang);
 sync();MQ.addEventListener?MQ.addEventListener('change',sync):MQ.addListener(sync);
 new MutationObserver(()=>requestAnimationFrame(sync)).observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden','class']});
 }catch(e){console.log('nav',e)}})();
