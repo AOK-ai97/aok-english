@@ -362,7 +362,19 @@ async function tgForm(env, method, fd){
     return j; }
   catch (e) { return {ok:false, description:e.message}; }
 }
-const say = async (env, chat, text, extra = {}) => { const r = await tg(env, "sendMessage", {chat_id: chat, text, parse_mode: "HTML", disable_web_page_preview: true, ...extra});
+/* ---- 🌐 Til: o'quvchi saytda tanlagan til (uz/en/ru) — AI feedback va uning topic'idagi bot xabarlari shu tilda ---- */
+const LANGS = {en: "English", ru: "Russian"};
+const langOf = v => (v === "en" || v === "ru") ? v : "uz";
+const langLine = l => LANGS[l] ? `\nOUTPUT LANGUAGE: write EVERY field that these instructions describe as Uzbek (comments, explanations, tips, summaries, notes, topic_uz, explain, reply texts) in ${LANGS[l]} instead of Uzbek. English example sentences, the student's own words, transcripts and model answers stay in English.` : "";
+const TR_SYS = `You translate a Telegram bot message from Uzbek into the target language for an English-learning student. Keep ALL HTML tags (<b>, <i>, <code>, <a href>…) exactly, keep emojis, numbers, names, links, commands and every English word/sentence/example/answer unchanged; translate only the Uzbek text, naturally and briefly. Answer ONLY with JSON {"text": "..."}.`;
+async function trText(env, text, lang){ if (!LANGS[lang] || !text || !/[a-zʻ'’]/i.test(text)) return text;
+  const h = [...new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(lang + "|" + text)))].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 24);
+  const ck = "tr:" + h; try { const c = await env.KV.get(ck); if (c) return c; } catch (e) {}
+  const sv = env.__aiTO; env.__aiTO = 12e3; try { const r = await gemini(env, TR_SYS, [{text: `Target language: ${LANGS[lang]}\n\nMESSAGE:\n${text}`}], {type: "OBJECT", properties: {text: {type: "STRING"}}, required: ["text"]}, 0.1, true);
+    const t = r && typeof r.text === "string" && r.text.trim() ? r.text : text; if (t !== text) { try { await env.KV.put(ck, t, {expirationTtl: 30 * 86400}); } catch (e) {} } return t; }
+  catch (e) { return text; } finally { env.__aiTO = sv; } }
+async function topicLang(env, chat, thread){ if (!(thread > 1) || !/^-/.test(String(chat))) return "uz"; try { const s = (await getStudents(env)).find(x => x.gid === String(chat) && x.thread === +thread); return langOf(s && s.lang); } catch (e) { return "uz"; } }
+const say = async (env, chat, text, extra = {}) => { if (extra && extra.message_thread_id > 1 && !extra._noTr) { const l = await topicLang(env, chat, extra.message_thread_id); if (l !== "uz") text = await trText(env, String(text), l); } if (extra && "_noTr" in extra) { const {_noTr, ...e2} = extra; extra = e2; } const r = await tg(env, "sendMessage", {chat_id: chat, text, parse_mode: "HTML", disable_web_page_preview: true, ...extra});
   if (r && !r.ok && /parse entities|can't parse/i.test(r.description || "")) return tg(env, "sendMessage", {chat_id: chat, text: String(text).replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"), disable_web_page_preview: true, ...extra}); // HTML xato bo'lsa — oddiy matn
   return r; };
 const toTopic = async (env, gid, thread, text, extra = {}) => { const {_rm, ...ex} = extra; const r = await say(env, gid, text, thread && thread > 1 ? {message_thread_id: thread, ...ex} : ex);
@@ -2786,7 +2798,7 @@ const WORKER = {
         if (!stu) return out({error: "PIN noto'g'ri."}, 401);
         // talabgor — natija uni qo'shgan o'qituvchining shaxsiy chatiga (topic yo'q)
         const g = stu.cand ? {id: await candTg(env, stu.cand), cand: 1} : (await getGroups(env)).find(x => x.id === stu.gid);
-        if (stu.cand) stu.thread = undefined;
+        if (stu.cand) stu.thread = undefined; if (!stu.cand && stu.lang && fd.get("caption")) fd.set("caption", await trText(env, String(fd.get("caption")), langOf(stu.lang))); // o'quvchi tilida
         if (!g || (!stu.thread && !stu.cand)) return out({error: "Sizning topic'ingiz hali ulanmagan — o'qituvchiga ayting."}, 400);
         if (stu.cand) { const c = stu.cand; fd.set("caption", `👤 <b>TALABGOR</b> · ${H(c.name)}${c.phone ? " · 📞 " + H(c.phone) : ""} · kod <code>${c.code}</code>\n` + String(fd.get("caption") || "")); }
         const key = String(fd.get("key") || "");
@@ -2986,6 +2998,8 @@ const WORKER = {
       if (path.startsWith("/run/")) { const [o, st] = await runApi(env, path, b); return out(o, st || 200); } // 🏃 Speaking Run
       /* ---------- O'QUVCHI (PIN yoki umumiy sinf kodi) ---------- */
       const stu = await studentByPin(env, b.code);
+      const LG = langOf(b.lang);
+      if (stu && !stu.cand && b.lang && langOf(stu.lang) !== LG) { try { const ss = await getStudents(env); const x = ss.find(z => z.id === stu.id); if (x) { if (LG === "uz") delete x.lang; else x.lang = LG; await PUT(env, "students", ss); } stu.lang = LG === "uz" ? undefined : LG; } catch (e) {} } // til o'zgardi — bot ham shu tilda yozadi
       if (!stu && (!env.CLASS_CODE || (b.code || "").trim() !== env.CLASS_CODE)) return out({error: "PIN kod noto'g'ri."}, 401);
       if (stu && !stu.cand && stu.left) return out({error: "🚪 Siz guruhdan chiqarilgansiz — saytdan foydalana olmaysiz. O'qituvchingizga murojaat qiling.", frozen: true}, 403);
       if (stu && !stu.cand && stu.frozen) return out({error: "❄️ Siz muzlatilgansiz — hozircha saytdan foydalana olmaysiz. O'qituvchingizga murojaat qiling.", frozen: true}, 403);
@@ -3076,7 +3090,7 @@ const WORKER = {
         const parts = [{text: ctx}];
         imgs.forEach((im, i) => { parts.push({text: `Photo ${i + 1}:`}); parts.push({inline_data: {mime_type: im.mime || "image/jpeg", data: im.data}}); });
         if (b.text) parts.push({text: "Typed answer:\n" + clean(b.text, 6000)});
-        const r = await gemMulti(env, WRITING_SYS + tagLine(), parts, W_SCHEMA, "tasks");
+        const r = await gemMulti(env, WRITING_SYS + tagLine() + langLine(LG), parts, W_SCHEMA, "tasks"); r.lang = LG;
         if (!r.tasks || !r.tasks.length) return out({error: "Rasmda javob topilmadi. Yorug' joyda, tekis qilib qayta rasmga oling."}, 422);
         r.tasks.forEach(t => fixTask(t, "writing"));
         { const t1 = items.filter(it => it.wtype === "T1"); // faqat bitta Task berilgan bo'lsa — AI boshqa raqam qo'ysa ham o'shanga yozamiz
@@ -3112,7 +3126,7 @@ const WORKER = {
         const idem = await idemStart(env, "speaking", stu, clips.map(c => c.audio)); if (idem.hit) return out(idem.hit); IDK = idem.k;
         const parts = [];
         clips.forEach((c, i) => { parts.push({text: `Clip ${i + 1} — Part ${c.part} — Question: ${clean(c.question, 800)}${c.empty ? " (the recording is almost empty)" : ""}`}); parts.push({inline_data: {mime_type: (c.mime || "audio/webm").split(";")[0], data: c.audio}}); });
-        const r = await gemMulti(env, SPEAKING_SYS + tagLine(), parts, S_SCHEMA, "parts");
+        const r = await gemMulti(env, SPEAKING_SYS + tagLine() + langLine(LG), parts, S_SCHEMA, "parts"); r.lang = LG;
         r.parts = r.parts || [];
         r.parts.forEach(p => { const m = String(p.part || "").match(/1\s*[.,]\s*([12])|\b([23])\b/); p.part = m ? (m[1] ? "1." + m[1] : m[2]) : String(p.part || "").replace(/part/ig, "").trim(); }); // "Part 1.1" → "1.1"
         { const seen = {}; r.parts = r.parts.filter(p => { if (seen[p.part]) { const a = seen[p.part]; a.transcript = [a.transcript, p.transcript].filter(Boolean).join(" / "); a.errors = [...(a.errors || []), ...(p.errors || [])]; a.unanswered = [...(a.unanswered || []), ...(p.unanswered || [])]; return false; } seen[p.part] = p; return true; }); } // bir Part ikki marta kelsa — birlashtiriladi

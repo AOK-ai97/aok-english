@@ -29,7 +29,7 @@ function msg(t,err){const m=$("#ckMsg");if(!m)return;m.hidden=!t;m.className="ck
 function loading(on,btn,t){if(btn)btn.disabled=on;const L=$("#ckLoad");if(!L)return;L.hidden=!on;if(t)L.querySelector("span").textContent=t}
 async function post(path,body){
   if(!API) throw new Error("Checker hali ulanmagan.");
-  let r;try{r=await fetch(API+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})}catch(e){const er=new Error("Internet aloqasi yo'q yoki uzildi.");er.net=true;throw er}
+  let r;try{r=await fetch(API+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body&&typeof body==="object"&&!Array.isArray(body)?{lang:(window.AOK_I18N&&AOK_I18N.lang)||"uz",...body}:body)})}catch(e){const er=new Error("Internet aloqasi yo'q yoki uzildi.");er.net=true;throw er}
   let j={};try{j=await r.json()}catch(e){}
   if(!r.ok||j.error){const er=new Error(String(j.error||("Server xatosi "+r.status)).replace(/^BUSY: /,""));er.kvfull=!!j.kvfull;er.busy=!er.kvfull&&(!!j.busy||r.status===503||r.status===429);er.status=r.status;er.data=j;throw er}
   return j;
@@ -272,6 +272,7 @@ async function a4Pages(box,d){
 }
 async function a4Render(html,maxP,d,start,total){
   const W=794,H=1123,S=1.6;const holder=document.createElement("div");holder.className="a4";holder.innerHTML=html;document.body.appendChild(holder);
+  if(window.AOK_I18N&&AOK_I18N.lang!=="uz")await new Promise(r=>setTimeout(r,250)); // tarjima qo'llanishini kutish
   try{const cv=await html2canvas(holder,{scale:S,backgroundColor:"#ffffff",width:W,windowWidth:W,useCORS:true});
     const pw=cv.width,ph=Math.round(H*S),foot=Math.round(34*S),usable=ph-foot;const ctx=cv.getContext("2d");
     const white=y=>{const row=ctx.getImageData(0,y,pw,1).data;for(let i=0;i<row.length;i+=16){if(row[i]<245||row[i+1]<245||row[i+2]<245)return false}return true};

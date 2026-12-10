@@ -16,7 +16,7 @@ tgEv("web_app_ready");tgEv("web_app_expand");tgEv("web_app_setup_swipe_behavior"
 (function(){const sp=new URLSearchParams(location.search);const h=new URLSearchParams(location.hash.slice(1));
   if(sp.get("rt"))AUTH.rt=sp.get("rt");else if(h.get("tgWebAppData"))AUTH.tg=h.get("tgWebAppData");
   if(!AUTH.rt&&!AUTH.tg){try{const r=localStorage.getItem("aok_run_rt");if(r)AUTH.rt=r;}catch(e){}}})();
-async function api(p,body){const r=await fetch(API+p,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...AUTH,...body})});let j={};try{j=await r.json();}catch(e){}if(!r.ok&&!j.error)j.error="Tarmoq xatosi ("+r.status+")";j._st=r.status;return j;}
+async function api(p,body){const r=await fetch(API+p,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({lang:(window.AOK_I18N&&AOK_I18N.lang)||"uz",...AUTH,...body})});let j={};try{j=await r.json();}catch(e){}if(!r.ok&&!j.error)j.error="Tarmoq xatosi ("+r.status+")";j._st=r.status;return j;}
 
 /* ---- ovoz effektlari ---- */
 let ac=null;function beep(f,d,type,v){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type||"sine";o.frequency.value=f;g.gain.value=v||.12;o.connect(g);g.connect(ac.destination);const t=ac.currentTime;g.gain.setValueAtTime(v||.12,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.start(t);o.stop(t+d);}catch(e){}}
