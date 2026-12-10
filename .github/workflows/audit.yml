@@ -10,6 +10,7 @@ jobs:
           RT=$(printf '%s' "$CF:aok-render-v1" | sha256sum | cut -c1-40); echo "::add-mask::$RT"
           W=https://aok-checker.ozodbekadilov092.workers.dev
           for k in writing speaking; do curl -sf "$W/audit/results?rt=$RT&kind=$k&n=${{ inputs.n }}" -o $k.json; echo "$k $(wc -c < $k.json)"; done
+          python3 tools/audit_stats.py
           tar czf d.tgz writing.json speaking.json && rm writing.json speaking.json
           openssl rand -hex 32 > key.txt
           openssl enc -aes-256-cbc -pbkdf2 -salt -in d.tgz -out d.enc -pass file:key.txt

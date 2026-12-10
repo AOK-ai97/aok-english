@@ -2718,7 +2718,7 @@ const WORKER = {
         out1.push({at: r.at, name: r.student_name, grp: (k.metadata || {}).grp, mode: r.mode, title: r.title, total: r.total, max: r.max, s75: r.s75, late: r.late,
           prompts: (its || []).map(i => ({part: i.part || i.wtype, q: i.q || i.question || i.questions || i.text || i.prompt, t11: i.t11, t12: i.t12, t2: i.t2 || i.task})),
           units: (r.tasks || r.parts || []).map(t => ({u: t.task || t.part, max: t.max, overall: t.overall, missing: t.missing, on_topic: t.on_topic, topic_check: t.topic_check, wc: t.word_count, question: t.question,
-            transcript: t.transcript, unanswered: t.unanswered, crit: (t.criteria || []).map(c => ({n: c.name, s: c.score, c: c.comment})), nerr: (t.errors || []).length, errors: (t.errors || []).slice(0, 25).map(e => ({w: e.wrong, c: e.correct, r: e.rule}))}))}); }
+            transcript: t.transcript, unanswered: t.unanswered, crit: (t.criteria || []).map(c => ({n: c.name, s: c.score, c: c.comment})), pts: (t.points || []).map(x => x.status), nerr: (t.errors || []).length, errors: (t.errors || []).slice(0, 25).map(e => ({w: e.wrong, c: e.correct, r: e.rule}))}))}); }
       return new Response(JSON.stringify(out1), {headers: {"content-type": "application/json"}}); }
     if (path === "/night/next") { // GitHub render: navbatdagi tekshirilgan natija
       if (!env.RENDER_TOKEN || url.searchParams.get("rt") !== env.RENDER_TOKEN) return new Response("no", {status: 403});
