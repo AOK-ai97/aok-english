@@ -18,28 +18,28 @@ const LEGEND = [['plus','<b>+1/+2</b> oldinga'],['minus','<b>−1/−2</b> ortga
   ['ice','<b>Muz</b> muzlash'],['gift','<b>Sovg‘a</b> do‘stga +1'],['wheel','<b>G‘ildirak</b> taqdir'],['trap','<b>Botqoq</b> yoki −3'],['monkey','<b>Maymun</b> o‘g‘irlaydi'],
   ['storm','<b>Bo‘ron</b> hammaga −1'],['arrow','<b>Nishon</b> raqibga −2'],['double','<b>Ko‘zgu</b> 2 karta'],['eagle','<b>Burgut</b> +3 uchish'],['hourglass','<b>Qum soati</b> 30 s']];
 const VERSES = {
-  plus:["Shamol esdi orqangdan, qanot bitdi yelkangdan — {n} qadam olg‘a, botir!","Jungli seni olqishlar, yo‘l o‘zi oldinga boshlar — {n} qadam oldinga!","Daryo oqimi seni ko‘tardi, qayiqchang yelday uchdi — {n} qadam ilgari!"],
-  minus:["Tikanli butalar yo‘lingni to‘sdi, chakalakzor oyog‘ingni bosdi — {n} qadam ortga!","Botqoq seni ushladi, yo‘l orqaga burildi — {n} qadam ortga qayt!","Qoyadan tosh qulab tushdi, so‘qmoq birdan yopildi — {n} qadam chekin!"],
-  ladder:["Daraxtdan liana tushdi osmondan, ushla uni qo‘rqmasdan — yuqoriga chiq, {to}-katakka!","Qadimiy narvon uyg‘ondi, botirlar uchun yo‘l ochildi — {to}-katakka ko‘taril!","Ildizlar zinapoya bo‘ldi, yashil yo‘lak porladi — {to}-katakka chiq!"],
-  slide:["Yer tagidan ilon chiqdi, yo‘lingga zahar sochdi… Pastga sudrar seni u — {to}-katakka!","Sirpanchiq tosh, sovuq ilon — pastga tortar beomon… {to}-katakka tushasan!","Anakonda dumini silkitdi, yer silkinib ketdi… {to}-katakka sirpanasan!"],
-  card:["Sehrli sandiq ochildi, ichidan yana bir sir sochildi — yana bitta karta ol!","Jungli hali tinchimadi, yana bir savol kutmoqda seni — karta ol!","Oltin barg qo‘lingga tushdi, ustida yangi topishmoq — karta ol!"],
-  quick:["Daryo toshdi, vaqt oz qoldi, tez bo‘l — yo‘l shu on ochildi! O‘n soniya ichida uch fe’lni o‘tgan zamonga aylantir!","Chaqmoq chaqdi osmonda, chaqqon bo‘l bu zamonda — 10 soniya, 3 fe’l!","Gepard yonimdan o‘tdi, shamoldek g‘oyib bo‘ldi — sen ham tez bo‘l: 10 soniya, 3 fe’l!"],
-  duel:["Ikki sher bir cho‘qqida, kim kuchli — bilinar shu daqiqada! Raqibingni tanla!","Jungli nog‘orasi chalindi, bellashuv vaqti keldi — raqibingni chaqir!","Ikki burgut bir osmonda, joy bitta — kim tezroq? Raqibingni tanla!"],
-  swap:["Sehrgar tayog‘ini silkitdi, yo‘llar o‘rnini almashtirdi… To‘g‘ri javob bersang — istagan joyingga ko‘chasan!","Ko‘zgu ichra yo‘l ochildi, ikki yo‘lchi o‘rin almashdi — avval savolni yech!","Tuman quyuqlashdi, yo‘llar aralashdi — to‘g‘ri javob bersang, xohlagan o‘rinni olasan!"],
-  ask:["Endi sehrgar sen bo‘lding, savolni o‘zing tuzding — kim javob bersa, sovg‘ani teng bo‘lishing!","Jungli tilini sen bilasan — o‘zing savol ber, do‘stingni sina!","To‘tiqush gapirib qoldi: «Savolni sen ber!» — do‘stingni tanla!"],
-  ice:["Shimol shamoli esdi qattiq, oyog‘ing muzga botdi mahkam… Keyingi navbatda to‘g‘ri javob bersang — muz eriydi, undan keyingi navbatda yurasan.","Muz qal’asi seni yutdi, sovuq shamol qotirdi… To‘g‘ri javob — muzni eritadigan olov! Erigach, keyingi navbatda yo‘lga chiqasan.","Qor bo‘roni yo‘lingni to‘sdi, tizzangacha muz qotdi… Keyingi navbatda to‘g‘ri javob — erish, undan keyin — yo‘l."],
-  melt:["Bilim olovi yondi, muz qal’asi qulab tushdi — sen yana erkinsan!","Quyosh chiqdi, muz tomchiladi — oyoqlaring yana erkin!","Aqling o‘choqdek qizidi, muz bug‘ bo‘lib uchdi — ozodsan!"],
-  frozen:["Muz hali erimadi… Sabr qil, keyingi navbatda yana urinib ko‘r.","Sovuq hali ketmadi… Keyingi navbatda yana bir urinish.","Muz qattiq ekan… Keyingi safar albatta erishiga ishon!"],
-  win:["Jungli seni tan oldi! Barcha sinovlardan o‘tding — sen g‘olibsan!","Sherlar ta’zim qildi, burgutlar qanot qoqdi — sen g‘olibsan!"],
-  gift:["Qadimiy daraxt ostida sovg‘a qutisi topding! To‘g‘ri javob bersang — o‘zingga +1, bir do‘stingga ham +1!","Jungli saxiy bo‘ldi bugun — savolni yech, o‘zing ham, do‘sting ham bir qadam oldinga!","Kapalaklar lenta bog‘ladi, ichida sir bor — to‘g‘ri javob: senga +1, do‘stingga +1!"],
-  wheel:["Taqdir g‘ildiragi aylandi, jungli nafasini ichiga yutdi… Qayerda to‘xtarkin?","Qadimiy tosh g‘ildirak uyg‘ondi — omad senga kulib boqarmikan?","G‘ildirak aylanar, taqdiring yozilar — aylantir-chi!"],
-  trap:["Oyog‘ing botqoqqa botdi, loy seni pastga tortmoqda… To‘g‘ri javob bersang — qutulasan, xato bo‘lsa — 3 qadam ortga!","Qumloq botqoq yutmoqchi seni! Faqat bilim qutqaradi — xato bo‘lsa, 3 qadam ortga!","Pufakchalar ko‘tarildi, yer yumshab ketdi… Savolga javob ber — aks holda 3 qadam ortga!"],
-  monkey:["Shoxdan shoxga sakrab o‘g‘ri maymun keldi — oldindagidan bir qadam o‘g‘irlab, senga berdi!","Maymun bananni tortib oldi-yu qochdi — eng oldindagi −1, sen +1!","Hiylagar maymun hazil qildi — yetakchining bir qadamini senga uzatdi!"],
-  storm:["Osmon qorong‘i tortdi, bo‘ron qo‘zg‘aldi — hamma 1 qadam ortga uchdi, faqat sen joyingda qolding!","Girdob kelib daraxtlarni egdi — sendan boshqa hamma 1 qadam ortga!","Momaqaldiroq gumburladi, shamol hammani surdi — sen esa tik turibsan!"],
-  arrow:["Kamoningni tortding, nishonni ko‘zlading… To‘g‘ri javob bersang — tanlagan raqibing 2 qadam ortga!","O‘q kamondan uzildi — avval savolni yech, keyin kimni nishonga olishingni tanla!","Ovchi ko‘zi o‘tkir bo‘ladi — to‘g‘ri javob: raqibingga −2!"],
-  double:["Sehrli ko‘zgu ikki savolni aks ettirdi — har bir to‘g‘ri javob uchun +1 qadam!","Ko‘zgu ichida ikki yo‘l ko‘rinmoqda — ikkalasini ham bos: har biri +1!","Oy nuri ko‘zguga tushdi, ikki karta yondi — har to‘g‘ri javobga +1!"],
-  eagle:["Osmondan burgut tushdi, seni qanotiga oldi — 3 qadam oldinga uchasan!","Burgut sening jasoratingni ko‘rdi — uch katak oshib uchirdi!","Bulutlar ustida parvoz — burgut seni 3 qadam oldinga eltdi!"],
-  hourglass:["Qum soati ag‘darildi, qum tez oqmoqda — 30 soniyada uchta savol! Har to‘g‘ri javob — bir qadam.","Vaqt qum bo‘lib to‘kilmoqda — 30 soniya, 3 savol, har biri +1!","Sehrgar soatini ag‘dardi: tez o‘yla, tez ayt — 3 savol, 30 soniya!"]
+  plus:["Şamol esdi orqangdan, qanot bitdi yelkangdan — {n} qadam olğa, botir!","Jungli seni olqişlar, yöl özi oldinga boşlar — {n} qadam oldinga!","Daryo oqimi seni kötardi, qayiqçang yelday uçdi — {n} qadam ilgari!"],
+  minus:["Tikanli butalar yölingni tösdi, çakalakzor oyoğingni bosdi — {n} qadam ortga!","Botqoq seni uşladi, yöl orqaga burildi — {n} qadam ortga qayt!","Qoyadan toş qulab tuşdi, söqmoq birdan yopildi — {n} qadam çekin!"],
+  ladder:["Daraxtdan liana tuşdi osmondan, uşla uni qörqmasdan — yuqoriga çiq, {to}-katakka!","Qadimiy narvon uyğondi, botirlar uçun yöl oçildi — {to}-katakka kötaril!","Ildizlar zinapoya böldi, yaşil yölak porladi — {to}-katakka çiq!"],
+  slide:["Yer tagidan ilon çiqdi, yölingga zahar soçdi… Pastga sudrar seni u — {to}-katakka!","Sirpançiq toş, sovuq ilon — pastga tortar beomon… {to}-katakka tuşasan!","Anakonda dumini silkitdi, yer silkinib ketdi… {to}-katakka sirpanasan!"],
+  card:["Sehrli sandiq oçildi, içidan yana bir sir soçildi — yana bitta karta ol!","Jungli hali tinçimadi, yana bir savol kutmoqda seni — karta ol!","Oltin barg qölingga tuşdi, ustida yangi topişmoq — karta ol!"],
+  quick:["Daryo toşdi, vaqt oz qoldi, tez böl — yöl şu on oçildi! Ön soniya içida uç fe’lni ötgan zamonga aylantir!","Çaqmoq çaqdi osmonda, çaqqon böl bu zamonda — 10 soniya, 3 fe’l!","Gepard yonimdan ötdi, şamoldek ğoyib böldi — sen ham tez böl: 10 soniya, 3 fe’l!"],
+  duel:["Ikki sher bir çöqqida, kim kuchli — bilinar şu daqiqada! Raqibingni tanla!","Jungli noğorasi çalindi, bellaşuv vaqti keldi — raqibingni çaqir!","Ikki burgut bir osmonda, joy bitta — kim tezroq? Raqibingni tanla!"],
+  swap:["Sehrgar tayoğini silkitdi, yöllar örnini almaştirdi… Töğri javob bersang — istagan joyingga köçasan!","Közgu içra yöl oçildi, ikki yölçi örin almaşdi — avval savolni yeç!","Tuman quyuqlaşdi, yöllar aralaşdi — töğri javob bersang, xohlagan örinni olasan!"],
+  ask:["Endi sehrgar sen bölding, savolni özing tuzding — kim javob bersa, sovğani teng bölişing!","Jungli tilini sen bilasan — özing savol ber, döstingni sina!","Tötiquş gapirib qoldi: «Savolni sen ber!» — döstingni tanla!"],
+  ice:["Şimol şamoli esdi qattiq, oyoğing muzga botdi mahkam… Keyingi navbatda töğri javob bersang — muz eriydi, undan keyingi navbatda yurasan.","Muz qal’asi seni yutdi, sovuq şamol qotirdi… Töğri javob — muzni eritadigan olov! Erigaç, keyingi navbatda yölga çiqasan.","Qor böroni yölingni tösdi, tizzangaça muz qotdi… Keyingi navbatda töğri javob — eriş, undan keyin — yöl."],
+  melt:["Bilim olovi yondi, muz qal’asi qulab tuşdi — sen yana erkinsan!","Quyosh chiqdi, muz tomchiladi — oyoqlaring yana erkin!","Aqling o‘choqdek qizidi, muz bug‘ bo‘lib uchdi — ozodsan!"],
+  frozen:["Muz hali erimadi… Sabr qil, keyingi navbatda yana urinib kör.","Sovuq hali ketmadi… Keyingi navbatda yana bir uriniş.","Muz qattiq ekan… Keyingi safar albatta erişiga işon!"],
+  win:["Jungli seni tan oldi! Barça sinovlardan ötding — sen ğolibsan!","Şerlar ta’zim qildi, burgutlar qanot qoqdi — sen ğolibsan!"],
+  gift:["Qadimiy daraxt ostida sovğa qutisi topding! Töğri javob bersang — özingga +1, bir döstingga ham +1!","Jungli saxiy böldi bugun — savolni yeç, özing ham, dösting ham bir qadam oldinga!","Kapalaklar lenta boğladi, içida sir bor — töğri javob: senga +1, döstingga +1!"],
+  wheel:["Taqdir ğildiragi aylandi, jungli nafasini içiga yutdi… Qayerda töxtarkin?","Qadimiy toş ğildirak uyğondi — omad senga kulib boqarmikan?","Ğildirak aylanar, taqdiring yozilar — aylantir-chi!"],
+  trap:["Oyoğing botqoqqa botdi, loy seni pastga tortmoqda… Töğri javob bersang — qutulasan, xato bölsa — 3 qadam ortga!","Qumloq botqoq yutmoqçi seni! Faqat bilim qutqaradi — xato bölsa, 3 qadam ortga!","Pufakçalar kötarildi, yer yumşab ketdi… Savolga javob ber — aks holda 3 qadam ortga!"],
+  monkey:["Şoxdan şoxga sakrab öğri maymun keldi — oldindagidan bir qadam öğirlab, senga berdi!","Maymun bananni tortib oldi-yu qoçdi — eng oldindagi −1, sen +1!","Hiylagar maymun hazil qildi — yetakçining bir qadamini senga uzatdi!"],
+  storm:["Osmon qoronği tortdi, böron qözğaldi — hamma 1 qadam ortga uçdi, faqat sen joyingda qolding!","Girdob kelib daraxtlarni egdi — sendan boşqa hamma 1 qadam ortga!","Momaqaldiroq gumburladi, şamol hammani surdi — sen esa tik turibsan!"],
+  arrow:["Kamoningni tortding, nişonni közlading… Töğri javob bersang — tanlagan raqibing 2 qadam ortga!","Öq kamondan uzildi — avval savolni yeç, keyin kimni nişonga olişingni tanla!","Ovçi közi ötkir böladi — töğri javob: raqibingga −2!"],
+  double:["Sehrli közgu ikki savolni aks ettirdi — har bir töğri javob uçun +1 qadam!","Közgu içida ikki yöl körinmoqda — ikkalasini ham bos: har biri +1!","Oy nuri közguga tuşdi, ikki karta yondi — har töğri javobga +1!"],
+  eagle:["Osmondan burgut tuşdi, seni qanotiga oldi — 3 qadam oldinga uçasan!","Burgut sening jasoratingni kördi — uç katak oşib uçirdi!","Bulutlar ustida parvoz — burgut seni 3 qadam oldinga eltdi!"],
+  hourglass:["Qum soati ağdarildi, qum tez oqmoqda — 30 soniyada uçta savol! Har töğri javob — bir qadam.","Vaqt qum bölib tökilmoqda — 30 soniya, 3 savol, har biri +1!","Sehrgar soatini ağdardi: tez öyla, tez ayt — 3 savol, 30 soniya!"]
 };
 const KIND_TITLE = {plus:'OLG‘A!',minus:'ORTGA!',ladder:'TEZ YO‘L',slide:'SIRPANCHIQ',card:'YANA KARTA',quick:'TEZKOR',duel:'DUEL',swap:'ALMASHTIR',ask:'SAVOL BER',ice:'MUZ',melt:'MUZ ERIDI',frozen:'MUZLAGAN',win:'G‘OLIB!',
   gift:'SOVG‘A',wheel:'TAQDIR G‘ILDIRAGI',trap:'BOTQOQ',monkey:'O‘G‘RI MAYMUN',storm:'BO‘RON',arrow:'NISHON',double:'SEHRLI KO‘ZGU',eagle:'BURGUT',hourglass:'QUM SOATI'};
@@ -65,7 +65,7 @@ function usedCount(){ const U=usedSet(); return pool().filter(q=>U.has(qkey(q)))
 function resetUsed(){ const U=usedSet(); for(const q of pool()) U.delete(qkey(q)); saveUsed(); }
 function draw(){ // tanlangan mavzulardagi BARCHA savollar chiqmaguncha bittasi ham takrorlanmaydi; mavzular aralash beriladi
   const P=pool(), U=usedSet(); let av=P.filter(q=>!U.has(qkey(q)));
-  if(!av.length){ resetUsed(); av=P; toast('♻ Tanlangan mavzulardagi barcha savollar ishlatildi — endi qaytadan aralashtirildi'); if(S&&S.log) log('♻ Barcha savollar tugadi — dasta qayta aralashtirildi'); }
+  if(!av.length){ resetUsed(); av=P; toast('♻ Tanlangan mavzulardagi barça savollar işlatildi — endi qaytadan aralaştirildi'); if(S&&S.log) log('♻ Barça savollar tugadi — dasta qayta aralaştirildi'); }
   let c=av.filter(q=>q.sec!==LASTSEC); if(!c.length) c=av;
   const q=c[Math.floor(Math.random()*c.length)]; U.add(qkey(q)); LASTSEC=q.sec||''; saveUsed(); return q;
 }
@@ -199,7 +199,7 @@ function renderPanel(){
   const p=cur();
   document.getElementById('tEm').textContent=p?p.em:'🏁';
   document.getElementById('tNm').textContent=p?p.name:'—';
-  document.getElementById('tSt').textContent=p? (p.frozen?'❄ Muzlagan — to‘g‘ri javob muzni eritadi, keyingi navbatda yuradi':`${p.pos}-katakda · finishgacha ${30-p.pos} qadam`) : '';
+  document.getElementById('tSt').textContent=p? (p.frozen?'❄ Muzlagan — töğri javob muzni eritadi, keyingi navbatda yuradi':`${p.pos}-katakda · finişgaça ${30-p.pos} qadam`) : '';
   const order=S.players.map((p,i)=>({...p,i})).sort((a,b)=> (a.place||99)-(b.place||99) || b.pos-a.pos);
   document.getElementById('rank').innerHTML=order.map((p,k)=>`<li class="${p.i===S.turn?'cur':''}"><span class="n">${k+1}</span><span class="e">${p.em}</span><span class="nm">${esc(p.name)}${p.frozen?' ❄':''}</span><span class="ps ${p.done?'fin':''}">${p.done?('🏆 '+p.place+'-o‘rin'):p.pos}</span></li>`).join('');
   document.getElementById('log').innerHTML=S.log.slice(-40).reverse().map(l=>`<li>${l}</li>`).join('');
@@ -235,7 +235,7 @@ function cardFront(q){
   if(q.x) txt=txt.replace(esc(q.x), `<mark>${esc(q.x)}</mark>`);
   if(q.h) txt=txt.replace(esc(q.h), `<mark>${esc(q.h)}</mark>`);
   const pp=Math.min(3,Math.max(1,+q.p||1)); const stars='★'.repeat(pp)+`<span class="off">${'★'.repeat(3-pp)}</span>`;
-  const hint = q.h?`Tagiga chizilgan so‘zga savol bering`: q.x?`Tagiga chizilgan xatoni to‘g‘rilang`:'';
+  const hint = q.h?`Tagiga çizilgan sözga savol bering`: q.x?`Tagiga çizilgan xatoni töğrilang`:'';
   return `<div class="hd"><span class="chip">${esc(q.t)}</span>${q.sec?`<span class="secl">${esc(q.sec)}</span>`:''}<span class="stars" aria-label="${q.p} ball">${stars}</span></div>
     <div class="q">${txt}</div>${hint?`<div class="hint">${hint}</div>`:''}
     <div class="ans hide" id="ans">Javob: ${esc(q.a)}</div>`;
@@ -243,8 +243,8 @@ function cardFront(q){
 /* card modal: shows the drawn card, flip, reveal answer; buttons customizable */
 function cardModal(q, title, buttons){
   return openModal(`<h2>${title}</h2>
-    <div class="qcard"><div class="qinner" id="qi"><div class="face back"><div class="seal">?</div><div class="tap">Kartani ochish uchun bosing</div></div><div class="face front">${cardFront(q)}</div></div></div>
-    <div class="row center"><button class="btn" id="bRev">👁 Javobni ko‘rsatish</button></div>
+    <div class="qcard"><div class="qinner" id="qi"><div class="face back"><div class="seal">?</div><div class="tap">Kartani oçiş uçun bosing</div></div><div class="face front">${cardFront(q)}</div></div></div>
+    <div class="row center"><button class="btn" id="bRev">👁 Javobni körsatiş</button></div>
     ${buttons}`, (ov)=>{
       const qi=ov.querySelector('#qi'); SFX.card();
       setTimeout(()=>{ qi.classList.add('flip'); SFX.flip(); }, 550);
@@ -252,7 +252,7 @@ function cardModal(q, title, buttons){
       ov.querySelector('#bRev').addEventListener('click',e=>{ ov.querySelector('#ans').classList.remove('hide'); e.target.disabled=true; qi.classList.add('flip'); });
     });
 }
-const frozenBtns = `<p class="muted" style="text-align:center;margin:12px 0 0">❄ Muzlagan: to‘g‘ri javob muzni eritadi, yurish — keyingi navbatda.</p><div class="row center"><button class="btn green big" data-v="1">✔ To‘g‘ri — muz eriydi</button><button class="btn red big" data-v="0">✘ Xato — muzda qoladi</button></div>`;
+const frozenBtns = `<p class="muted" style="text-align:center;margin:12px 0 0">❄ Muzlagan: töğri javob muzni eritadi, yuriş — keyingi navbatda.</p><div class="row center"><button class="btn green big" data-v="1">✔ To‘g‘ri — muz eriydi</button><button class="btn red big" data-v="0">✘ Xato — muzda qoladi</button></div>`;
 const judgeBtns = `<div class="row center"><button class="btn green big" data-v="1">✔ To‘g‘ri</button><button class="btn red big" data-v="0">✘ Xato</button></div>`;
 function pointsBtns(sugg){
   return `<div class="pts">
@@ -264,7 +264,7 @@ function pickPlayer(title, text, exclude){
   const list=S.players.map((p,i)=>({p,i})).filter(o=>!exclude.includes(o.i) && !o.p.done);
   if(!list.length) return Promise.resolve(null);
   return openModal(`<h2>${title}</h2><p class="muted">${text}</p><div class="pick">${list.map(o=>`<button class="btn" data-v="${o.i}"><span style="font-size:22px">${o.p.em}</span><span class="n">${esc(o.p.name)}</span></button>`).join('')}</div>
-    <div class="row center"><button class="btn ghost" data-v="-1">Bekor qilish</button></div>`).then(v=>{ v=+v; return v<0?null:v; });
+    <div class="row center"><button class="btn ghost" data-v="-1">Bekor qiliş</button></div>`).then(v=>{ v=+v; return v<0?null:v; });
 }
 
 /* ---------------- movement ---------------- */
@@ -285,9 +285,9 @@ async function jumpTo(pi, pos, sfx){
 async function checkWin(pi){
   const p=S.players[pi]; if(p.pos<30 || p.done) return false;
   p.done=true; S.places=(S.places||0)+1; p.place=S.places;
-  log(`🏆 ${who(p)} FINISHga yetdi — ${p.place}-o‘rin!`); render(); SFX.win(); confetti();
+  log(`🏆 ${who(p)} FINIŞga yetdi — ${p.place}-o‘rin!`); render(); SFX.win(); confetti();
   const left=S.players.filter(x=>!x.done).length;
-  const v=await omen('win',{}, `${p.em} <b>${esc(p.name)}</b> — ${p.place}-o‘rin!`, left>1?[{v:'go',label:'Qolganlar davom etsin →',cls:'gold big'},{v:'new',label:'Yangi o‘yin',cls:''}]:[{v:'new',label:'Yangi o‘yin',cls:'gold big'},{v:'go',label:'Taxtani ko‘rish',cls:''}]);
+  const v=await omen('win',{}, `${p.em} <b>${esc(p.name)}</b> — ${p.place}-o‘rin!`, left>1?[{v:'go',label:'Qolganlar davom etsin →',cls:'gold big'},{v:'new',label:'Yangi o‘yin',cls:''}]:[{v:'new',label:'Yangi o‘yin',cls:'gold big'},{v:'go',label:'Taxtani köriş',cls:''}]);
   if(v==='new'){ openSetup(); }
   return true;
 }
@@ -398,7 +398,7 @@ async function resolve(pi, depth=0, seen=new Set(), onlyMove=false){
   const p=S.players[pi]; if(!p||p.done) return; const s=SPEC[p.pos]; if(!s) return;
   if(onlyMove && !['ladder','slide'].includes(s.k)) return;
   if(depth>MAXCHAIN || seen.has(p.pos)) return; seen.add(p.pos);
-  if(depth>0) log(`🔗 Zanjir: ${who(p)} ${p.pos}-katakdagi shartga tushdi`);
+  if(depth>0) log(`🔗 Zanjir: ${who(p)} ${p.pos}-katakdagi şartga tuşdi`);
   SFX.drum(); await sleep(250);
   const self=async n=>{ await moveBy(pi,n); await afterSelfMove(pi,depth,seen); };
   switch(s.k){
@@ -407,7 +407,7 @@ async function resolve(pi, depth=0, seen=new Set(), onlyMove=false){
     case 'eagle': SFX.eagle(); await omen('eagle',{n:s.n}); log(`🦅 ${who(p)} burgut bilan +${s.n} uchdi`); await self(s.n); break;
     case 'ladder': await omen('ladder',{to:s.to}); log(`🌿 ${who(p)} narvondan ${s.to}-katakka chiqdi`); await jumpTo(pi,s.to,SFX.ladder); await afterSelfMove(pi,depth,seen); break;
     case 'slide': {
-      const v=await omen('slide',{to:s.to},'<b>Qutqarish sinovi:</b> 2 ta karta. Ikkalasiga ham to‘g‘ri javob bersang — joyingda qolasan!',[{v:'try',label:'⚔ Qutqarish sinovi',cls:'gold big'},{v:'fall',label:'Sirpanib tushish',cls:'red'}]);
+      const v=await omen('slide',{to:s.to},'<b>Qutqarish sinovi:</b> 2 ta karta. Ikkalasiga ham töğri javob bersang — joyingda qolasan!',[{v:'try',label:'⚔ Qutqarish sinovi',cls:'gold big'},{v:'fall',label:'Sirpanib tushish',cls:'red'}]);
       let saved=false;
       if(v==='try'){
         const a=await cardModal(draw(),'Qutqarish · 1-karta',judgeBtns); a==='1'?SFX.correct():SFX.wrong();
@@ -427,16 +427,16 @@ async function resolve(pi, depth=0, seen=new Set(), onlyMove=false){
       const v=await omen('quick',{},'',[{v:'ok',label:'✔ Uddaladi (+2)',cls:'green big'},{v:'no',label:'✘ Uddalay olmadi',cls:'red'}],
         `<div class="verbs">${vs.map(x=>`<div>${x[0]}<small class="v2" hidden>${x[1]}</small></div>`).join('')}</div>
          <div class="timer" id="tm">10</div><div class="row center"><button class="btn gold" id="tStart">⏱ Boshlash</button><button class="btn" id="tShow">👁 V2 ni ko‘rsatish</button></div>`);
-      if(v==='ok'){ SFX.correct(); log(`⚡ ${who(p)} tezkor sinovdan o‘tdi: +2`); await self(2); }
+      if(v==='ok'){ SFX.correct(); log(`⚡ ${who(p)} tezkor sinovdan ötdi: +2`); await self(2); }
       else { SFX.wrong(); log(`⚡ ${who(p)} tezkor sinovda ulgurmadi`); }
       break; }
     case 'duel': {
       await omen('duel');
-      const oi=await pickPlayer('⚔️ Raqibni tanlang', `${p.em} ${esc(p.name)} kim bilan bellashadi?`, [pi]);
+      const oi=await pickPlayer('⚔️ Raqibni tanlang', `${p.em} ${esc(p.name)} kim bilan bellaşadi?`, [pi]);
       if(oi===null) break; const o=S.players[oi]; SFX.clang(); fx('duel');
       const v=await cardModal(draw(), `${p.em} ${esc(p.name)}  ⚔  ${o.em} ${esc(o.name)}`,
-        `<p class="muted" style="text-align:center;margin:12px 0 0">Kim birinchi to‘g‘ri aytdi? G‘olib +2, yutqazgan −1.</p>
-         <div class="row center"><button class="btn green" data-v="a">${p.em} ${esc(p.name)} yutdi</button><button class="btn green" data-v="b">${o.em} ${esc(o.name)} yutdi</button><button class="btn ghost" data-v="n">Hech kim</button></div>`);
+        `<p class="muted" style="text-align:center;margin:12px 0 0">Kim birinçi töğri aytdi? Ğolib +2, yutqazgan −1.</p>
+         <div class="row center"><button class="btn green" data-v="a">${p.em} ${esc(p.name)} yutdi</button><button class="btn green" data-v="b">${o.em} ${esc(o.name)} yutdi</button><button class="btn ghost" data-v="n">Heç kim</button></div>`);
       if(v==='n'){ log(`⚔️ ${who(p)} va ${who(o)} — durang`); break; }
       const [w,l]= v==='a'?[pi,oi]:[oi,pi]; SFX.correct();
       log(`⚔️ Duel: ${who(S.players[w])} yutdi (+2), ${who(S.players[l])} −1`);
@@ -446,9 +446,9 @@ async function resolve(pi, depth=0, seen=new Set(), onlyMove=false){
     case 'swap': {
       await omen('swap');
       const v=await cardModal(draw(), `Almashtir · ${p.em} ${esc(p.name)}`, judgeBtns);
-      if(v!=='1'){ SFX.wrong(); log(`🔄 ${who(p)} almashtirish savolida xato`); break; }
+      if(v!=='1'){ SFX.wrong(); log(`🔄 ${who(p)} almaştiriş savolida xato`); break; }
       SFX.correct();
-      const oi=await pickPlayer('🔄 Kim bilan joy almashasiz?', 'Istalgan o‘yinchini tanlang (masalan, eng oldindagisini).', [pi]);
+      const oi=await pickPlayer('🔄 Kim bilan joy almaşasiz?', 'Istalgan öyinçini tanlang (masalan, eng oldindagisini).', [pi]);
       if(oi===null) break; const o=S.players[oi]; const a=p.pos, b=o.pos;
       SFX.swap(); fx('swap'); log(`🔄 ${who(p)} va ${who(o)} joy almashdi (${a} ↔ ${b})`);
       const ea=document.querySelector(`.tok[data-id="${p.id}"]`), eb=document.querySelector(`.tok[data-id="${o.id}"]`);
@@ -459,22 +459,22 @@ async function resolve(pi, depth=0, seen=new Set(), onlyMove=false){
       await omen('ask');
       const oi=await pickPlayer('❓ Kimga savol berasiz?', `${p.em} ${esc(p.name)} o‘zi inglizcha savol tuzadi (Do you…? Where…? What…?).`, [pi]);
       if(oi===null) break; const o=S.players[oi];
-      const v=await openModal(`<h2>${p.em} → ${o.em}</h2><p class="muted">${esc(p.name)} savol beradi, ${esc(o.name)} javob beradi. Savol ham, javob ham to‘g‘ri bo‘lsa — ikkalasiga +1.</p>
+      const v=await openModal(`<h2>${p.em} → ${o.em}</h2><p class="muted">${esc(p.name)} savol beradi, ${esc(o.name)} javob beradi. Savol ham, javob ham töğri bölsa — ikkalasiga +1.</p>
         <div class="row center"><button class="btn green big" data-v="1">✔ Ikkalasi to‘g‘ri (+1)</button><button class="btn red" data-v="0">✘ Xato bo‘ldi</button></div>`);
       if(v==='1'){ SFX.correct(); log(`❓ ${who(p)} va ${who(o)} +1`); await moveBy(oi,1); await settle(oi); await self(1); }
-      else { SFX.wrong(); log(`❓ ${who(p)} savol-javobi chiqmadi`); }
+      else { SFX.wrong(); log(`❓ ${who(p)} savol-javobi çiqmadi`); }
       break; }
-    case 'ice': SFX.ice(); await omen('ice',{},'Keyingi navbatingda to‘g‘ri javob bersang — muz eriydi. Yurish — undan keyingi navbatda.'); p.frozen=true; log(`❄️ ${who(p)} muzlab qoldi`); render(); break;
+    case 'ice': SFX.ice(); await omen('ice',{},'Keyingi navbatingda töğri javob bersang — muz eriydi. Yuriş — undan keyingi navbatda.'); p.frozen=true; log(`❄️ ${who(p)} muzlab qoldi`); render(); break;
     case 'gift': {
       SFX.gift(); await omen('gift');
       const v=await cardModal(draw(), `🎁 Sovg‘a · ${p.em} ${esc(p.name)}`, judgeBtns);
-      if(v!=='1'){ SFX.wrong(); log(`🎁 ${who(p)} sovg‘a savolida xato`); break; }
-      SFX.correct(); const oi=await pickPlayer('🎁 Sovg‘ani kimga berasiz?', 'Tanlagan do‘stingiz ham +1 qadam yuradi.', [pi]);
-      if(oi!==null){ log(`🎁 ${who(p)} +1 va do‘sti ${who(S.players[oi])} +1`); await moveBy(oi,1); await settle(oi); } else log(`🎁 ${who(p)} +1`);
+      if(v!=='1'){ SFX.wrong(); log(`🎁 ${who(p)} sovğa savolida xato`); break; }
+      SFX.correct(); const oi=await pickPlayer('🎁 Sovğani kimga berasiz?', 'Tanlagan döstingiz ham +1 qadam yuradi.', [pi]);
+      if(oi!==null){ log(`🎁 ${who(p)} +1 va dösti ${who(S.players[oi])} +1`); await moveBy(oi,1); await settle(oi); } else log(`🎁 ${who(p)} +1`);
       await self(1); break; }
     case 'wheel': {
       await omen('wheel'); const r=await wheelSpin();
-      if(r.card){ const q=draw(); const v=+await cardModal(q,`🎡 G‘ildirak kartasi · ${p.em} ${esc(p.name)}`, pointsBtns(+q.p||1)); if(v>0){ SFX.correct(); log(`🎡 ${who(p)} g‘ildirak kartasi: +${v}`); await self(v); } else { SFX.wrong(); log(`🎡 ${who(p)} g‘ildirak kartasida xato`); } }
+      if(r.card){ const q=draw(); const v=+await cardModal(q,`🎡 G‘ildirak kartasi · ${p.em} ${esc(p.name)}`, pointsBtns(+q.p||1)); if(v>0){ SFX.correct(); log(`🎡 ${who(p)} g‘ildirak kartasi: +${v}`); await self(v); } else { SFX.wrong(); log(`🎡 ${who(p)} ğildirak kartasida xato`); } }
       else if(r.ice){ SFX.ice(); fx('ice'); p.frozen=true; log(`🎡 ${who(p)} — g‘ildirak muzlatdi ❄`); render(); }
       else { log(`🎡 ${who(p)} g‘ildirak: ${r.m>0?'+':''}${r.m}`); await self(r.m); }
       break; }
@@ -486,7 +486,7 @@ async function resolve(pi, depth=0, seen=new Set(), onlyMove=false){
       break; }
     case 'monkey': {
       SFX.monkey(); const os=others(pi); const lead=os.length?os.reduce((a,b)=>S.players[b].pos>S.players[a].pos?b:a):-1;
-      if(lead<0 || S.players[lead].pos<=p.pos){ await omen('monkey',{},'Bu safar <b>yetakchi o‘zing</b> ekansan — maymun sening bananingni olib qochdi: <b>−1</b>!'); log(`🐒 ${who(p)} yetakchi — maymun −1 qildi`); await self(-1); }
+      if(lead<0 || S.players[lead].pos<=p.pos){ await omen('monkey',{},'Bu safar <b>yetakchi o‘zing</b> ekansan — maymun sening bananingni olib qoçdi: <b>−1</b>!'); log(`🐒 ${who(p)} yetakchi — maymun −1 qildi`); await self(-1); }
       else { const L=S.players[lead]; await omen('monkey',{},`${L.em} <b>${esc(L.name)}</b> −1, ${p.em} <b>${esc(p.name)}</b> +1`); log(`🐒 Maymun ${who(L)}dan 1 qadam olib, ${who(p)}ga berdi`); await moveBy(lead,-1); await settle(lead); await self(1); }
       break; }
     case 'storm': {
@@ -495,9 +495,9 @@ async function resolve(pi, depth=0, seen=new Set(), onlyMove=false){
     case 'arrow': {
       SFX.arrow(); await omen('arrow');
       const v=await cardModal(draw(), `🏹 Nishon · ${p.em} ${esc(p.name)}`, judgeBtns);
-      if(v!=='1'){ SFX.wrong(); log(`🏹 ${who(p)} nishonga ololmadi`); break; }
-      SFX.correct(); const oi=await pickPlayer('🏹 Kimni nishonga olasiz?', 'Tanlangan o‘yinchi 2 qadam ortga qaytadi.', [pi]);
-      if(oi!==null){ SFX.arrow(); fx('arrow'); log(`🏹 ${who(p)} ${who(S.players[oi])}ni nishonga oldi: −2`); await moveBy(oi,-2); await settle(oi); }
+      if(v!=='1'){ SFX.wrong(); log(`🏹 ${who(p)} nişonga ololmadi`); break; }
+      SFX.correct(); const oi=await pickPlayer('🏹 Kimni nişonga olasiz?', 'Tanlangan öyinçi 2 qadam ortga qaytadi.', [pi]);
+      if(oi!==null){ SFX.arrow(); fx('arrow'); log(`🏹 ${who(p)} ${who(S.players[oi])}ni nişonga oldi: −2`); await moveBy(oi,-2); await settle(oi); }
       break; }
     case 'double': {
       SFX.double(); await omen('double'); let n=0;
@@ -509,7 +509,7 @@ async function resolve(pi, depth=0, seen=new Set(), onlyMove=false){
       const v=+await openModal(`<h2>⏳ Qum soati · ${p.em} ${esc(p.name)}</h2>
         <div class="hglist">${qs.map((q,i)=>`<div class="hgq"><span class="chip sm">${esc(q.t)}</span><div class="q">${i+1}. ${esc(q.q)}</div><div class="ans hide hga">Javob: ${esc(q.a)}</div></div>`).join('')}</div>
         <div class="timer" id="hgT">30</div><div class="row center"><button class="btn gold" id="hgGo">⏱ Boshlash</button><button class="btn" id="hgShow">👁 Javoblar</button></div>
-        <p class="muted" style="text-align:center;margin:10px 0 0">Nechta to‘g‘ri javob berdi?</p>
+        <p class="muted" style="text-align:center;margin:10px 0 0">Neçta töğri javob berdi?</p>
         <div class="pts">${[0,1,2,3].map(n=>`<button class="btn ${n?'green':'red'}" data-v="${n}">${n}<small>${n?'+'+n+' qadam':'0 qadam'}</small></button>`).join('')}</div>`,(ov)=>{
           ov.querySelector('#hgShow').onclick=e=>{ ov.querySelectorAll('.hga').forEach(a=>a.classList.remove('hide')); e.currentTarget.disabled=true; };
           ov.querySelector('#hgGo').onclick=e=>{ e.currentTarget.disabled=true; const tm=ov.querySelector('#hgT'); let t=30; const iv=setInterval(()=>{ if(!document.body.contains(tm)){clearInterval(iv);return;} t--; tm.textContent=t; if(t<=5){ SFX.tick(); tm.classList.add('low'); } if(t<=0){ clearInterval(iv); SFX.buzz(); tm.textContent='⌛'; } },1000); };
@@ -548,7 +548,7 @@ async function onCard(){
 }
 async function onManual(){
   if(busy || !cur() || cur().done) return; busy=true; snapshot(); const p=cur();
-  const v=await openModal(`<h2>${p.em} ${esc(p.name)}</h2><p class="muted">${p.frozen?'❄ Muzlagan — to‘g‘ri javob bersa muz eriydi (yurmaydi).':'Necha qadam yuradi? (O‘zingiz savol bergan bo‘lsangiz)'}</p>${p.frozen?frozenBtns:pointsBtns(0)}<div class="row center"><button class="btn ghost" data-v="x">Bekor qilish</button></div>`);
+  const v=await openModal(`<h2>${p.em} ${esc(p.name)}</h2><p class="muted">${p.frozen?'❄ Muzlagan — töğri javob bersa muz eriydi (yurmaydi).':'Neça qadam yuradi? (Özingiz savol bergan bölsangiz)'}</p>${p.frozen?frozenBtns:pointsBtns(0)}<div class="row center"><button class="btn ghost" data-v="x">Bekor qiliş</button></div>`);
   if(v==='x'){ history.pop(); busy=false; return; }
   await applyPoints(+v); busy=false; render();
 }
@@ -562,18 +562,18 @@ function openSetup(){
   draft = S && S.players.length && !S.demo ? S.players.map(p=>({name:p.name, em:p.em})) : ['Ali','Malika','Sardor','Dilnoza'].map(n=>({name:n, em:null}));
   draft.forEach((d,i)=>{ if(!d.em) d.em=freeEmoji(i); });
   const isSample = !S || !S.players.length || S.demo;
-  openModal(`<h2>O‘yinchilar</h2>
-    <p class="muted" style="margin:0">20 tagacha o‘quvchi. Har biriga takrorlanmas emoji beriladi — emojini bosib almashtirish mumkin.</p>
+  openModal(`<h2>Öyinçilar</h2>
+    <p class="muted" style="margin:0">20 tagaça öquvçi. Har biriga takrorlanmas emoji beriladi — emojini bosib almaştiriş mumkin.</p>
     <form class="addrow" id="fAdd"><input id="inName" placeholder="O‘quvchi ismi…" maxlength="24" autocomplete="off" autofocus><button class="btn gold" type="submit">+ Qo‘shish</button></form>
-    <div class="note"><span class="count" id="cnt"></span>${isSample?' · Namuna ismlar — ✕ bilan o‘chirib, o‘z o‘quvchilaringizni yozing.':''}</div>
+    <div class="note"><span class="count" id="cnt"></span>${isSample?' · Namuna ismlar — ✕ bilan öçirib, öz öquvçilaringizni yozing.':''}</div>
     <div class="plist" id="plist"></div>
-    <h3 class="sec" style="margin-top:18px">📚 Mavzular — o‘quvchilarga aralash beriladi</h3><div id="tpS"></div>
-    <div class="row center"><button class="btn green big" id="bStart">▶ O‘yinni boshlash</button><button class="btn ghost" data-v="x">Yopish</button></div>`, (ov, done)=>{
+    <h3 class="sec" style="margin-top:18px">📚 Mavzular — öquvçilarga aralaş beriladi</h3><div id="tpS"></div>
+    <div class="row center"><button class="btn green big" id="bStart">▶ Öyinni boshlash</button><button class="btn ghost" data-v="x">Yopiş</button></div>`, (ov, done)=>{
       const list=ov.querySelector('#plist'), cnt=ov.querySelector('#cnt'), inp=ov.querySelector('#inName'), start=ov.querySelector('#bStart');
       const paint=()=>{
-        list.innerHTML=draft.map((d,i)=>`<div class="pchip"><button class="em" data-e="${i}" title="Emojini almashtirish">${d.em}</button><span class="nm">${esc(d.name)}</span><button class="x" data-x="${i}" aria-label="O‘chirish">✕</button></div>`).join('');
+        list.innerHTML=draft.map((d,i)=>`<div class="pchip"><button class="em" data-e="${i}" title="Emojini almaştiriş">${d.em}</button><span class="nm">${esc(d.name)}</span><button class="x" data-x="${i}" aria-label="O‘chirish">✕</button></div>`).join('');
         cnt.textContent=`${draft.length} / 20 o‘yinchi`; start.disabled=draft.length<2;
-        inp.disabled=draft.length>=20; inp.placeholder=draft.length>=20?'20 ta o‘yinchi to‘ldi':'O‘quvchi ismi…';
+        inp.disabled=draft.length>=20; inp.placeholder=draft.length>=20?'20 ta öyinçi töldi':'O‘quvchi ismi…';
       };
       paint(); topicPicker(ov.querySelector('#tpS'));
       list.addEventListener('click',e=>{
@@ -588,7 +588,7 @@ function openSetup(){
       start.addEventListener('click',()=>{
         ac(); S={players:draft.map((d,i)=>({id:Date.now()+i, name:d.name, em:d.em, pos:1, frozen:false, done:false, place:0})), turn:0, deck:newDeck(), log:[], places:0};
         history=[]; document.getElementById('toks').innerHTML='';
-        log(`🥁 O‘yin boshlandi! ${S.players.length} ta o‘yinchi jungliga kirdi.`); render(); SFX.drum(); done('start');
+        log(`🥁 O‘yin boshlandi! ${S.players.length} ta öyinçi jungliga kirdi.`); render(); SFX.drum(); done('start');
       });
     });
 }
@@ -631,7 +631,7 @@ function start(data){
     // sample game state so the board isn't empty before setup
     const demo=[['Ali',1],['Malika',1],['Sardor',1],['Dilnoza',1]];
     const em=shuffle(EMOJIS); S.players=demo.map(([n,pos],i)=>({id:i+1,name:n,em:em[i],pos,frozen:false,done:false,place:0}));
-    S.demo=true; log('Namuna o‘yinchilar. “⚙ O‘yinchilar” tugmasi orqali o‘z o‘quvchilaringizni kiriting.');
+    S.demo=true; log('Namuna öyinçilar. “⚙ Öyinçilar” tugmasi orqali öz öquvçilaringizni kiriting.');
     renderTokens(); renderPanel();
     openSetup();
   }
@@ -642,7 +642,7 @@ const API=(window.AOK_API||"").replace(/\/$/,"");
 const lsg=k=>{try{return localStorage.getItem(LSP+k)||""}catch(e){return""}};
 const lss=(k,v)=>{try{localStorage.setItem(LSP+k,v)}catch(e){}};
 const TCODE=()=>lsg("aok_tcode");
-const GROUPS=["Zamonlar","Savollar","Grammatika","O‘qituvchilar to‘plamlari"];
+const GROUPS=["Zamonlar","Savollar","Grammatika","Öqituvçilar töplamlari"];
 let SETS=(()=>{try{const v=JSON.parse(lsg("qrace-sets")||"[]");return Array.isArray(v)?v:[]}catch(e){return[]}})();
 let ACTIVE=(()=>{const all=BANK.map(s=>s.id); try{let v=JSON.parse(lsg("qrace-active")||"null"); if(!Array.isArray(v)||!v.length) return all; if(v.includes("std")) v=[...v.filter(x=>x!=="std"),...all]; return [...new Set(v)];}catch(e){return all}})();
 let ME="";
@@ -658,13 +658,13 @@ function topicPicker(box, onChange){ // mavzularni tanlash (yangi o'yin va «Sav
       const on=ss.filter(s=>ACTIVE.includes(s.id)).length;
       return `<div class="tgrp"><div class="tgh"><b>${esc(g)}</b><span class="muted">${on}/${ss.length}</span><span class="sp"></span><button type="button" class="btn ghost sm" data-ga="${esc(g)}">${on===ss.length?"✗ Hech biri":"✓ Hammasi"}</button></div>
         <div class="tchips">${ss.map(s=>`<button type="button" class="tchip ${ACTIVE.includes(s.id)?"on":""}" data-t="${esc(s.id)}">${ACTIVE.includes(s.id)?"✓ ":""}${esc(s.name)} <small>${(s.qs||[]).length}</small></button>`).join("")}</div></div>`; }).join("")
-      +`<p class="note">Tanlangan mavzulardan kartalar <b>aralash</b> beriladi: <span class="count">${n} ta savol</span> · ishlatilgan: ${u}/${n} — hammasi chiqmaguncha savol takrorlanmaydi. ${u?`<button type="button" class="btn ghost sm" data-reset="1">♻ Qaytadan boshlash</button>`:""}</p>`;
+      +`<p class="note">Tanlangan mavzulardan kartalar <b>aralash</b> beriladi: <span class="count">${n} ta savol</span> · ishlatilgan: ${u}/${n} — hammasi çiqmagunça savol takrorlanmaydi. ${u?`<button type="button" class="btn ghost sm" data-reset="1">♻ Qaytadan boshlash</button>`:""}</p>`;
   };
   box.onclick=e=>{ const t=e.target.closest("[data-t]"), g=e.target.closest("[data-ga]"), r=e.target.closest("[data-reset]");
     if(t){ const id=t.dataset.t; ACTIVE=ACTIVE.includes(id)?ACTIVE.filter(x=>x!==id):[...ACTIVE,id]; }
     if(g){ const ids=allSets().filter(s=>s.group===g.dataset.ga).map(s=>s.id); const allOn=ids.every(id=>ACTIVE.includes(id)); ACTIVE=allOn?ACTIVE.filter(x=>!ids.includes(x)):[...new Set([...ACTIVE,...ids])]; }
     if(r){ resetUsed(); }
-    if(t||g||r){ if(!ACTIVE.length) toast("Kamida bitta mavzu tanlang — hozircha barcha savollar ishlatiladi"); saveLocal(); paint(); onChange&&onChange(); } };
+    if(t||g||r){ if(!ACTIVE.length) toast("Kamida bitta mavzu tanlang — hozirça barça savollar işlatiladi"); saveLocal(); paint(); onChange&&onChange(); } };
   paint(); }
 async function api(path,body){
   if(!API) throw new Error("Server ulanmagan.");
@@ -697,74 +697,74 @@ function parseBulk(txt){ // har qator: Turi | Savol | Javob | Ball | Tagiga chiz
 
 function openSets(){
   let view="list", ed=null, ei=-1, msg="";
-  return openModal(`<div id="qm"></div><div class="row center"><button class="btn ghost" id="qmClose">Yopish</button></div>`,(ov,done)=>{
+  return openModal(`<div id="qm"></div><div class="row center"><button class="btn ghost" id="qmClose">Yopiş</button></div>`,(ov,done)=>{
     const root=ov.querySelector("#qm"); ov.querySelector(".modal").classList.add("wide");
-    const close=()=>{ if(ed&&ed.dirty&&!confirm("Saqlanmagan o‘zgarishlar bor. Baribir yopilsinmi?")) return; if(ed&&ed.dirty) { /* shu qurilmada qoladi */ } S.deck=newDeck(); save(); done("x"); };
+    const close=()=>{ if(ed&&ed.dirty&&!confirm("Saqlanmagan özgarişlar bor. Baribir yopilsinmi?")) return; if(ed&&ed.dirty) { /* shu qurilmada qoladi */ } S.deck=newDeck(); save(); done("x"); };
     ov.querySelector("#qmClose").onclick=close;
-    const who=()=> TCODE()? (ME?`👤 ${esc(ME)} · savollar serverda saqlanadi — istalgan qurilmada ochiladi.`:`👤 O‘qituvchi sifatida kirgansiz — savollar serverda saqlanadi.`)
-      : `⚠️ Teacher paneliga kirilmagan — yangi savollar faqat <b>shu qurilmada</b> saqlanadi. <a href="teacher.html">Teacher panelga kirish</a>`;
+    const who=()=> TCODE()? (ME?`👤 ${esc(ME)} · savollar serverda saqlanadi — istalgan qurilmada oçiladi.`:`👤 Öqituvçi sifatida kirgansiz — savollar serverda saqlanadi.`)
+      : `⚠️ Teacher paneliga kirilmagan — yangi savollar faqat <b>şu qurilmada</b> saqlanadi. <a href="teacher.html">Teacher panelga kiriş</a>`;
     function paint(){
       if(view==="list"){
         const n=pool().length;
         root.innerHTML=`<h2>📚 Mavzular va savollar</h2><p class="muted" style="margin:0 0 6px">${who()}</p>
-          <h3 class="sec" style="margin-top:12px">O‘yinda qaysi mavzular?</h3><div id="tp"></div>
-          <h3 class="sec" style="margin-top:16px">Ko‘rish va tahrirlash</h3>
+          <h3 class="sec" style="margin-top:12px">Öyinda qaysi mavzular?</h3><div id="tp"></div>
+          <h3 class="sec" style="margin-top:16px">Köriş va tahrirlaş</h3>
           <div class="sets">${allSets().map(s=>`<div class="setrow"><span><b>${esc(s.name)}</b> <span class="muted">· ${esc(s.group)} · ${(s.qs||[]).length} ta${s.by&&!s.std?` · ${esc(s.by)}`:""}${s.dirty?' · <span class="warn">saqlanmagan</span>':""}</span></span>
-            <span class="sp"></span>${s.std?`<button class="btn ghost" data-open="${esc(s.id)}">👁 Ko‘rish</button><button class="btn" data-copy="${esc(s.id)}">⧉ Nusxa olib tahrirlash</button>`:`<button class="btn gold" data-open="${esc(s.id)}">✎ Ochish</button><button class="btn ghost" data-del="${esc(s.id)}" title="O‘chirish">🗑</button>`}</div>`).join("")}</div>
+            <span class="sp"></span>${s.std?`<button class="btn ghost" data-open="${esc(s.id)}">👁 Ko‘rish</button><button class="btn" data-copy="${esc(s.id)}">⧉ Nusxa olib tahrirlash</button>`:`<button class="btn gold" data-open="${esc(s.id)}">✎ Oçiş</button><button class="btn ghost" data-del="${esc(s.id)}" title="O‘chirish">🗑</button>`}</div>`).join("")}</div>
           <div class="row"><button class="btn green" id="qmNew">➕ Yangi to‘plam</button></div>${msg?`<p class="note">${msg}</p>`:""}`;
         topicPicker(root.querySelector("#tp"));
         root.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{ const s=allSets().find(x=>x.id===b.dataset.open); ed=JSON.parse(JSON.stringify(s)); ed.dirty=!!s.dirty; ei=-1; view="edit"; msg=""; paint(); });
         root.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>{ const src=allSets().find(x=>x.id===b.dataset.copy); ed={id:newId(),name:src.name+" (mening)",qs:JSON.parse(JSON.stringify(src.qs)).map(q=>{ const c={...q}; delete c.sec; return c; }),dirty:true,isNew:true}; ei=-1; view="edit"; msg=""; paint(); });
-        root.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{ const s=SETS.find(x=>x.id===b.dataset.del); if(!s||!confirm(`«${s.name}» to‘plami o‘chirilsinmi? (${(s.qs||[]).length} ta savol)`)) return;
+        root.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{ const s=SETS.find(x=>x.id===b.dataset.del); if(!s||!confirm(`«${s.name}» töplami öçirilsinmi? (${(s.qs||[]).length} ta savol)`)) return;
           try{ if(TCODE()&&!s.localOnly) await api("/teacher/race/del",{id:s.id}); SETS=SETS.filter(x=>x.id!==s.id); ACTIVE=ACTIVE.filter(x=>x!==s.id); saveLocal(); msg="🗑 O‘chirildi."; }catch(e){ msg="❌ "+esc(e.message); } paint(); });
         root.querySelector("#qmNew").onclick=()=>{ ed={id:newId(),name:"",qs:[],dirty:true,isNew:true}; ei=-1; view="edit"; msg=""; paint(); root.querySelector("#seName").focus(); };
         return;
       }
       // ---- to'plamni tahrirlash ----
       const ro=!!ed.std, q=ei>=0?ed.qs[ei]:{t:"",q:"",a:"",p:1,h:"",x:""};
-      root.innerHTML=`<div class="edhd"><button class="btn ghost" id="seBack">← To‘plamlar</button><span class="sp"></span>${ro?"":`<button class="btn gold" id="seSave">💾 Saqlash</button>`}</div>
-        ${ro?`<h2>${esc(ed.name)}</h2><p class="note">Standart bo‘limni o‘zgartirib bo‘lmaydi — «⧉ Nusxa olib tahrirlash» orqali o‘zingizniki qiling (u «O‘qituvchilar to‘plamlari» guruhida chiqadi).</p>`
+      root.innerHTML=`<div class="edhd"><button class="btn ghost" id="seBack">← Töplamlar</button><span class="sp"></span>${ro?"":`<button class="btn gold" id="seSave">💾 Saqlash</button>`}</div>
+        ${ro?`<h2>${esc(ed.name)}</h2><p class="note">Standart bölimni özgartirib bölmaydi — «⧉ Nusxa olib tahrirlaş» orqali özingizniki qiling (u «Öqituvçilar töplamlari» guruhida çiqadi).</p>`
           :`<label class="fl">To‘plam nomi<input id="seName" maxlength="60" value="${esc(ed.name)}" placeholder="Masalan: Past Simple savollari · 12-noyabr"></label>`}
-        ${ro?"":`<div class="qform"><h3 class="sec">${ei>=0?`✎ ${ei+1}-savolni tahrirlash`:"➕ Yangi savol"}</h3>
+        ${ro?"":`<div class="qform"><h3 class="sec">${ei>=0?`✎ ${ei+1}-savolni tahrirlaş`:"➕ Yangi savol"}</h3>
           <div class="g2"><label class="fl">Turi (kartadagi yorliq)<input id="fT" list="dlT" maxlength="40" value="${esc(q.t)}" placeholder="Savol tuzing"></label>
-          <label class="fl">Ball (necha qadam)<select id="fP">${[1,2,3].map(n=>`<option value="${n}" ${+q.p===n?"selected":""}>${"★".repeat(n)} — ${n} qadam</option>`).join("")}</select></label></div>
+          <label class="fl">Ball (neça qadam)<select id="fP">${[1,2,3].map(n=>`<option value="${n}" ${+q.p===n?"selected":""}>${"★".repeat(n)} — ${n} qadam</option>`).join("")}</select></label></div>
           <datalist id="dlT">${TYPES.map(t=>`<option value="${esc(t)}">`).join("")}</datalist>
-          <label class="fl">Savol (kartada ko‘rinadi)<input id="fQ" maxlength="300" value="${esc(q.q)}" placeholder="She likes cats."></label>
-          <label class="fl">To‘g‘ri javob<input id="fA" maxlength="200" value="${esc(q.a)}" placeholder="Does she like cats?"></label>
-          <div class="g2"><label class="fl">Tagiga chiziladigan so‘z <small>(ixtiyoriy — «shu so‘zga savol bering»)</small><input id="fH" maxlength="80" value="${esc(q.h)}" placeholder="cats"></label>
-          <label class="fl">Xato qism <small>(ixtiyoriy — «xatoni to‘g‘rilang»)</small><input id="fX" maxlength="80" value="${esc(q.x)}" placeholder="don’t"></label></div>
+          <label class="fl">Savol (kartada körinadi)<input id="fQ" maxlength="300" value="${esc(q.q)}" placeholder="She likes cats."></label>
+          <label class="fl">Töğri javob<input id="fA" maxlength="200" value="${esc(q.a)}" placeholder="Does she like cats?"></label>
+          <div class="g2"><label class="fl">Tagiga çiziladigan söz <small>(ixtiyoriy — «şu sözga savol bering»)</small><input id="fH" maxlength="80" value="${esc(q.h)}" placeholder="cats"></label>
+          <label class="fl">Xato qism <small>(ixtiyoriy — «xatoni töğrilang»)</small><input id="fX" maxlength="80" value="${esc(q.x)}" placeholder="don’t"></label></div>
           <div class="pv"><div class="pvl">Karta ko‘rinishi:</div><div class="face front pvc" id="pv"></div></div>
-          <div class="row"><button class="btn green" id="fAdd">${ei>=0?"✔ O‘zgarishni qo‘llash":"➕ Ro‘yxatga qo‘shish"}</button>${ei>=0?`<button class="btn ghost" id="fCancel">Bekor qilish</button>`:""}</div>
+          <div class="row"><button class="btn green" id="fAdd">${ei>=0?"✔ Özgarişni qöllaş":"➕ Röyxatga qöşiş"}</button>${ei>=0?`<button class="btn ghost" id="fCancel">Bekor qiliş</button>`:""}</div>
           <p class="note" id="fMsg"></p></div>
-          <details class="bulk"><summary>📋 Ko‘p savolni birdan qo‘shish</summary>
-            <p class="note">Har qatorga bitta savol: <b>Turi | Savol | Javob | Ball | Tagiga chiziladigan so‘z</b>. Ball va oxirgi ustun ixtiyoriy.<br>Masalan: <code>Savol tuzing | He plays chess. | Does he play chess? | 1</code></p>
+          <details class="bulk"><summary>📋 Ko‘p savolni birdan qöşiş</summary>
+            <p class="note">Har qatorga bitta savol: <b>Turi | Savol | Javob | Ball | Tagiga çiziladigan söz</b>. Ball va oxirgi ustun ixtiyoriy.<br>Masalan: <code>Savol tuzing | He plays chess. | Does he play chess? | 1</code></p>
             <textarea id="bulkT" rows="6" placeholder="Savol tuzing | They are at home. | Are they at home? | 1&#10;Where? | She lives in Bukhara. | Where does she live? | 2 | in Bukhara"></textarea>
-            <div class="row"><button class="btn" id="bulkGo">📥 Qatorlarni qo‘shish</button></div></details>`}
+            <div class="row"><button class="btn" id="bulkGo">📥 Qatorlarni qöşiş</button></div></details>`}
         <h3 class="sec" style="margin-top:16px">Savollar · <span class="count">${ed.qs.length} ta</span></h3>
-        ${ed.qs.length?`<ol class="qlist">${ed.qs.map((x,i)=>`<li class="${i===ei?"on":""}"><span class="chip sm">${esc(x.t)}</span><span class="qq">${esc(x.q)}<small>→ ${esc(x.a)}</small></span><span class="st">${"★".repeat(Math.min(3,Math.max(1,+x.p||1)))}</span>${ro?"":`<button class="ib" data-e="${i}" title="Tahrirlash">✎</button><button class="ib" data-d="${i}" title="O‘chirish">🗑</button>`}</li>`).join("")}</ol>`:`<p class="note">Hali savol yo‘q — yuqoridagi formadan qo‘shing.</p>`}
+        ${ed.qs.length?`<ol class="qlist">${ed.qs.map((x,i)=>`<li class="${i===ei?"on":""}"><span class="chip sm">${esc(x.t)}</span><span class="qq">${esc(x.q)}<small>→ ${esc(x.a)}</small></span><span class="st">${"★".repeat(Math.min(3,Math.max(1,+x.p||1)))}</span>${ro?"":`<button class="ib" data-e="${i}" title="Tahrirlash">✎</button><button class="ib" data-d="${i}" title="O‘chirish">🗑</button>`}</li>`).join("")}</ol>`:`<p class="note">Hali savol yöq — yuqoridagi formadan qöşing.</p>`}
         ${msg?`<p class="note">${msg}</p>`:""}`;
       root.querySelector("#seBack").onclick=()=>{ if(ed.dirty&&!ro){ const s=SETS.find(x=>x.id===ed.id); const copy={...ed}; delete copy.isNew; if(ed.qs.length||ed.name){ if(s) Object.assign(s,copy); else SETS.unshift({...copy,localOnly:!TCODE()}); saveLocal(); } } view="list"; ed=null; msg=""; paint(); };
       root.querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>{ ei=+b.dataset.e; paint(); root.querySelector("#fQ").focus(); });
-      root.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{ const i=+b.dataset.d; if(!confirm(`${i+1}-savol o‘chirilsinmi?\n${ed.qs[i].q}`)) return; ed.qs.splice(i,1); ed.dirty=true; if(ei===i)ei=-1; else if(ei>i)ei--; msg=""; paint(); });
+      root.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{ const i=+b.dataset.d; if(!confirm(`${i+1}-savol öçirilsinmi?\n${ed.qs[i].q}`)) return; ed.qs.splice(i,1); ed.dirty=true; if(ei===i)ei=-1; else if(ei>i)ei--; msg=""; paint(); });
       if(ro) return;
       const nm=root.querySelector("#seName"); nm.oninput=()=>{ ed.name=nm.value; ed.dirty=true; };
       const F=k=>root.querySelector(k);
       const cur=()=>({t:F("#fT").value.trim()||"Savol",q:F("#fQ").value.trim(),a:F("#fA").value.trim(),p:+F("#fP").value||1,h:F("#fH").value.trim(),x:F("#fX").value.trim()});
       const pv=()=>{ const c=cur(); F("#pv").innerHTML=cardFront({...c,q:c.q||"Savol matni…",a:c.a||"…"}); const a=F("#pv").querySelector("#ans"); if(a){a.id="";a.classList.remove("hide");}
-        const w=[]; if(c.h&&c.q&&!c.q.includes(c.h)) w.push("«Tagiga chiziladigan so‘z» savol matnida topilmadi."); if(c.x&&c.q&&!c.q.includes(c.x)) w.push("«Xato qism» savol matnida topilmadi."); F("#fMsg").textContent=w.join(" "); };
+        const w=[]; if(c.h&&c.q&&!c.q.includes(c.h)) w.push("«Tagiga çiziladigan söz» savol matnida topilmadi."); if(c.x&&c.q&&!c.q.includes(c.x)) w.push("«Xato qism» savol matnida topilmadi."); F("#fMsg").textContent=w.join(" "); };
       ["#fT","#fQ","#fA","#fP","#fH","#fX"].forEach(k=>F(k).addEventListener("input",pv)); pv();
       F("#fAdd").onclick=()=>{ const c=cur(); if(!c.q||!c.a){ F("#fMsg").textContent="Savol va javobni yozing."; return; }
-        if(ei<0&&ed.qs.some(x=>x.q.toLowerCase()===c.q.toLowerCase())){ F("#fMsg").textContent="Bu savol ro‘yxatda bor."; return; }
-        if(ei>=0) ed.qs[ei]=c; else ed.qs.push(c); ed.dirty=true; msg=ei>=0?"✔ Yangilandi — «💾 Saqlash»ni bosishni unutmang.":"✔ Qo‘shildi — «💾 Saqlash»ni bosishni unutmang."; ei=-1; paint(); F("#fQ").focus(); };
+        if(ei<0&&ed.qs.some(x=>x.q.toLowerCase()===c.q.toLowerCase())){ F("#fMsg").textContent="Bu savol röyxatda bor."; return; }
+        if(ei>=0) ed.qs[ei]=c; else ed.qs.push(c); ed.dirty=true; msg=ei>=0?"✔ Yangilandi — «💾 Saqlaş»ni bosişni unutmang.":"✔ Qöşildi — «💾 Saqlaş»ni bosişni unutmang."; ei=-1; paint(); F("#fQ").focus(); };
       if(F("#fCancel")) F("#fCancel").onclick=()=>{ ei=-1; msg=""; paint(); };
       F("#bulkGo").onclick=()=>{ const {out,bad}=parseBulk(F("#bulkT").value); const fresh=out.filter(c=>!ed.qs.some(x=>x.q.toLowerCase()===c.q.toLowerCase()));
-        ed.qs.push(...fresh); if(fresh.length) ed.dirty=true; msg=`📥 ${fresh.length} ta savol qo‘shildi${out.length-fresh.length?`, ${out.length-fresh.length} tasi ro‘yxatda bor edi`:""}${bad.length?` · ${bad.length} ta qator noto‘g‘ri (${bad.slice(0,8).join(", ")}-qator: kamida «Turi | Savol | Javob» kerak)`:""}.`; paint(); };
-      F("#seSave").onclick=async e=>{ if(!ed.qs.length){ msg="❌ Kamida bitta savol qo‘shing."; return paint(); } if(!ed.name.trim()) ed.name="Mening to‘plamim";
+        ed.qs.push(...fresh); if(fresh.length) ed.dirty=true; msg=`📥 ${fresh.length} ta savol qöşildi${out.length-fresh.length?`, ${out.length-fresh.length} tasi röyxatda bor edi`:""}${bad.length?` · ${bad.length} ta qator notöğri (${bad.slice(0,8).join(", ")}-qator: kamida «Turi | Savol | Javob» kerak)`:""}.`; paint(); };
+      F("#seSave").onclick=async e=>{ if(!ed.qs.length){ msg="❌ Kamida bitta savol qöşing."; return paint(); } if(!ed.name.trim()) ed.name="Mening to‘plamim";
         const b=e.currentTarget; b.disabled=true; b.textContent="Saqlanmoqda…";
         const local=()=>{ const s=SETS.find(x=>x.id===ed.id); const copy={...ed,localOnly:!TCODE()}; delete copy.isNew; if(s) Object.assign(s,copy); else SETS.unshift(copy); if(!ACTIVE.includes(ed.id)) ACTIVE.push(ed.id); saveLocal(); };
-        if(!TCODE()){ ed.dirty=false; local(); msg="✅ Shu qurilmada saqlandi va o‘yinga qo‘shildi."; return paint(); }
-        try{ const j=await api("/teacher/race/set",{set:{id:ed.id,name:ed.name,qs:ed.qs}}); Object.assign(ed,j.set); ed.dirty=false; local(); msg=`✅ Serverga saqlandi va o‘yinga qo‘shildi (${ed.qs.length} ta savol).`; }
-        catch(err){ ed.dirty=true; local(); msg="⚠️ "+esc(err.message)+" Savollar shu qurilmada saqlandi."; }
+        if(!TCODE()){ ed.dirty=false; local(); msg="✅ Şu qurilmada saqlandi va öyinga qöşildi."; return paint(); }
+        try{ const j=await api("/teacher/race/set",{set:{id:ed.id,name:ed.name,qs:ed.qs}}); Object.assign(ed,j.set); ed.dirty=false; local(); msg=`✅ Serverga saqlandi va öyinga qöşildi (${ed.qs.length} ta savol).`; }
+        catch(err){ ed.dirty=true; local(); msg="⚠️ "+esc(err.message)+" Savollar şu qurilmada saqlandi."; }
         paint(); };
     }
     paint();

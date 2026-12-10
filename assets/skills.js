@@ -18,7 +18,7 @@ document.querySelectorAll('[data-toggle]').forEach(b=>b.addEventListener('click'
 // ---- recorder ----
 function recorder(root){const btn=root.querySelector('.rec-btn'),out=root.querySelector('.rec-out'),msg=root.querySelector('.rec-msg');let mr=null,chunks=[],stream=null;
  async function start(){try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){msg.textContent="Mikrofonga ruxsat berilmadi. Brauzer sozlamalarida ruxsat bering.";return false}
-  chunks=[];mr=new MediaRecorder(stream);mr.ondataavailable=e=>chunks.push(e.data);mr.onstop=()=>{const b=new Blob(chunks,{type:mr.mimeType||'audio/webm'});out.src=URL.createObjectURL(b);out.hidden=false;stream.getTracks().forEach(t=>t.stop());msg.textContent="✅ Yozildi! Tinglab, namuna bilan solishtiring.";root.dispatchEvent(new Event('recorded'))};
+  chunks=[];mr=new MediaRecorder(stream);mr.ondataavailable=e=>chunks.push(e.data);mr.onstop=()=>{const b=new Blob(chunks,{type:mr.mimeType||'audio/webm'});out.src=URL.createObjectURL(b);out.hidden=false;stream.getTracks().forEach(t=>t.stop());msg.textContent="✅ Yozildi! Tinglab, namuna bilan soliştiring.";root.dispatchEvent(new Event('recorded'))};
   mr.start();btn.classList.add('rec');btn.textContent='⏹ To\'xtatish';msg.textContent="🔴 Yozilmoqda…";return true}
  function stop(){if(mr&&mr.state==='recording')mr.stop();btn.classList.remove('rec');btn.textContent='🎙️ Yozib olish'}
  btn&&btn.addEventListener('click',()=>{mr&&mr.state==='recording'?stop():start()});
@@ -38,7 +38,7 @@ document.querySelectorAll('.mk-reveal').forEach(b=>b.addEventListener('click',()
 // ---- writing builder & editor ----
 const ed=document.getElementById('editor');
 if(ed){const target=+ed.dataset.target,cnt=document.getElementById('wcount'),bar=document.getElementById('wbar'),checks=[...document.querySelectorAll('.autochk li')];
- const upd=()=>{const n=(ed.value.trim().match(/[A-Za-z'’]+/g)||[]).length;cnt.textContent=`${n} / ~${target} so'z`;bar.style.width=Math.min(100,n/target*100)+'%';
+ const upd=()=>{const n=(ed.value.trim().match(/[A-Za-z'’]+/g)||[]).length;cnt.textContent=`${n} / ~${target} söz`;bar.style.width=Math.min(100,n/target*100)+'%';
   let all=true;checks.forEach(li=>{const ok=new RegExp(li.dataset.re,'i').test(ed.value);li.classList.toggle('ok',ok);li.firstChild.textContent=ok?'✅ ':'⬜ ';if(!ok)all=false});
   if(all&&n>=target*0.8)award(ed.dataset.xp,25)};
  ed.addEventListener('input',upd);upd();

@@ -35,7 +35,7 @@ function prog(){const p=idx/N*100;$("pbar").style.width=p+"%";$("pman").style.le
 function pop(t,c){const e=$("pop");e.textContent=t;e.style.color=c||"#fff";e.classList.remove("show");void e.offsetWidth;e.classList.add("show");}
 function fb(html){$("fb").innerHTML=html;}
 const esc=s=>String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function showQ(){const q=QS[idx];if(!q)return;$("q").textContent=q.q;const n=$("need");n.textContent=q.need===2?"🔥 2 ta to'liq gap":"1 ta to'liq gap";n.className="need"+(q.need===2?" two":"");}
+function showQ(){const q=QS[idx];if(!q)return;$("q").textContent=q.q;const n=$("need");n.textContent=q.need===2?"🔥 2 ta töliq gap":"1 ta töliq gap";n.className="need"+(q.need===2?" two":"");}
 function hint(t){$("hint").textContent=t;}
 function drawGap(){const g=Math.max(0,gap);$("gapfill").style.width=Math.min(100,g/CAP*100)+"%";$("gapt").textContent=g.toFixed(1)+" s";
   const rl=parseFloat($("runner").style.left)||62;$("saw").style.left=Math.max(-12,rl-8-g/CAP*(rl-6))+"%";
@@ -73,14 +73,14 @@ async function onStop(){const r=rec;rec=null;if(r._discard||state==="end")return
 function resetMic(){$("mic").className="mic";$("micIco").textContent="🎤";hint("Bosing va gapiring");}
 
 /* ---- tekshiruv ---- */
-async function check(ans){state="wait";$("scene").classList.add("paused");$("mic").className="mic wait";$("micIco").textContent="⏳";hint("Tekshirilmoqda… (arra to'xtab turibdi)");
-  const q=QS[idx];let r;try{r=await api("/run/check",{q:q.q,need:q.need,...ans});}catch(e){r={error:"Internet yo'q"};}
+async function check(ans){state="wait";$("scene").classList.add("paused");$("mic").className="mic wait";$("micIco").textContent="⏳";hint("Tekşirilmoqda… (arra töxtab turibdi)");
+  const q=QS[idx];let r;try{r=await api("/run/check",{q:q.q,need:q.need,...ans});}catch(e){r={error:"Internet yöq"};}
   $("scene").classList.remove("paused");if(state==="end")return;
   if(r.ok){good(r);return;}
   state="play";resetMic();
   if(r.error){if(r.busy){gap=Math.min(CAP,gap+3);fb('<span class="no">🤖 AI band edi — javobingiz hisoblanmadi, qayta ayting (+3 s).</span>');}else fb('<span class="no">⚠️ '+esc(r.error)+'</span>');if(r.login)end(false,true);return;}
   sBad();haptic("error");$("card").classList.remove("shake");void $("card").offsetWidth;$("card").classList.add("shake");
-  fb((r.heard?'<span class="heard">“'+esc(r.heard)+'”</span>':"")+'<span class="no">❌ '+esc(r.tip||(q.need===2?"2 ta to'liq gap bilan ayting.":"To'liq gap bilan ayting: I … because …"))+'</span>');}
+  fb((r.heard?'<span class="heard">“'+esc(r.heard)+'”</span>':"")+'<span class="no">❌ '+esc(r.tip||(q.need===2?"2 ta töliq gap bilan ayting.":"Töliq gap bilan ayting: I … because …"))+'</span>');}
 function good(r){sGood();haptic("success");$("card").classList.remove("good");void $("card").offsetWidth;$("card").classList.add("good");
   fb((r.heard?'<span class="heard">“'+esc(r.heard)+'”</span>':"")+'<span class="ok">✅ '+esc(r.tip||"Zo'r!")+'</span>');
   idx++;prog();pop(["Zo'r! 🔥","Ajoyib! ⚡","Davom et! 💨","Super! ⭐"][idx%4],"#b9f6ca");
@@ -95,15 +95,15 @@ function openTxt(){$("txt").hidden=false;$("tin").focus();}
 $("kbd").onclick=()=>{if($("txt").hidden)openTxt();else $("txt").hidden=true;};
 $("txt").onsubmit=e=>{e.preventDefault();const v=$("tin").value.trim();if(!v||state!=="play")return;$("tin").value="";check({text:v});};
 $("mic").onclick=()=>{if(state==="play")startRec();else if(state==="rec"){if(Date.now()-recT0<700)return;stopRec();}};
-$("skip").onclick=()=>{if(state!=="play"||!SPARE.length)return;const q=QS[idx];QS[idx]={q:SPARE.shift(),need:q.need};SPARE.push(q.q);gap-=3;showQ();fb('<span class="no">🔄 Savol almashtirildi (−3 s)</span>');haptic("light");};
+$("skip").onclick=()=>{if(state!=="play"||!SPARE.length)return;const q=QS[idx];QS[idx]={q:SPARE.shift(),need:q.need};SPARE.push(q.q);gap-=3;showQ();fb('<span class="no">🔄 Savol almaştirildi (−3 s)</span>');haptic("light");};
 
 /* ---- boshlash / tugash ---- */
 async function load(){const go=$("go");go.disabled=true;go.textContent="⏳ Yuklanmoqda…";$("lerr").textContent="";
   if(!AUTH.rt&&!AUTH.tg&&!AUTH.code){$("login").hidden=false;go.disabled=false;go.textContent="➡️ Kirish";go.onclick=()=>{AUTH.code=$("pin").value.trim();if(AUTH.code)load();};return;}
-  const r=await api("/run/start",{}).catch(()=>({error:"Internet yo'q"}));
-  if(r.error){if(r.login||r._st===401){delete AUTH.rt;delete AUTH.tg;delete AUTH.code;try{localStorage.removeItem("aok_run_rt");}catch(e){}}$("login").hidden=!!(AUTH.rt||AUTH.tg);$("lerr").textContent=r.error;go.disabled=false;go.textContent=$("login").hidden?"🔄 Qayta urinish":"➡️ Kirish";go.onclick=()=>{if(!$("login").hidden)AUTH.code=$("pin").value.trim();load();};return;}
+  const r=await api("/run/start",{}).catch(()=>({error:"Internet yöq"}));
+  if(r.error){if(r.login||r._st===401){delete AUTH.rt;delete AUTH.tg;delete AUTH.code;try{localStorage.removeItem("aok_run_rt");}catch(e){}}$("login").hidden=!!(AUTH.rt||AUTH.tg);$("lerr").textContent=r.error;go.disabled=false;go.textContent=$("login").hidden?"🔄 Qayta uriniş":"➡️ Kirish";go.onclick=()=>{if(!$("login").hidden)AUTH.code=$("pin").value.trim();load();};return;}
   ME=r;best=r.best;if(r.rt){AUTH={rt:r.rt};try{localStorage.setItem("aok_run_rt",r.rt);}catch(e){}}
-  QS=r.qs;SPARE=r.spare||[];$("login").hidden=true;$("hello").textContent="Salom, "+r.name+"! Arradan qoching — gapirib!";
+  QS=r.qs;SPARE=r.spare||[];$("login").hidden=true;$("hello").textContent="Salom, "+r.name+"! Arradan qoçing — gapirib!";
   $("best").textContent=best?(best.won?"🏆 Rekordingiz: 🏁 "+fmt(best.secs):"🏆 Rekordingiz: "+best.got+"/15"):"";
   go.disabled=false;go.textContent="▶️ Boshlash";go.onclick=start;}
 function fmt(s){s=Math.round(s);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
@@ -117,7 +117,7 @@ async function end(won,quiet){state="end";clearInterval(vad);$("danger").classLi
   if(won){sWin();$("runner").classList.add("win");confetti();}
   setTimeout(()=>{const b=$("box");const nb=res&&res.better;
     b.innerHTML=won?'<div class="logo">🏁</div><h1>Finish!</h1><div class="big">'+fmt(secs)+'</div><div class="stats"><span>✅ '+idx+'/'+N+'</span><span>'+"❤️".repeat(lives)+'</span></div>'+(nb?'<p class="sub">🏆 Yangi rekord!</p>':"")+'<button type="button" class="go" id="again">🔁 Yana o\'ynash</button>'
-      :'<div class="logo">😵<span>🪚</span></div><h1>Arra yetib oldi!</h1><div class="big">'+idx+'/'+N+'</div><p class="sub">'+(idx>=10?"Juda oz qoldi — yana bir urinish! 💪":idx>=5?"Yaxshi! Tezroq va to'liq gap bilan javob bering.":"Qisqa, lekin to'liq gap: I like … because …")+'</p><button type="button" class="go" id="again">🔁 Qayta boshlash</button>';
+      :'<div class="logo">😵<span>🪚</span></div><h1>Arra yetib oldi!</h1><div class="big">'+idx+'/'+N+'</div><p class="sub">'+(idx>=10?"Juda oz qoldi — yana bir uriniş! 💪":idx>=5?"Yaxshi! Tezroq va töliq gap bilan javob bering.":"Qisqa, lekin töliq gap: I like … because …")+'</p><button type="button" class="go" id="again">🔁 Qayta boshlash</button>';
     $("ov").hidden=false;$("again").onclick=async()=>{const bx=$("box");bx.innerHTML='<div class="logo">🏃</div><h1>Speaking Run</h1><p class="sub">Yangi savollar…</p><button type="button" class="go" id="go" disabled>⏳</button><div class="login" id="login" hidden><input id="pin"><div class="err" id="lerr"></div></div><p class="sub" id="hello" hidden></p><div class="best" id="best"></div>';await load();};},won?1400:700);}
 function confetti(){const C=["#ffd54f","#66bb6a","#42a5f5","#ef5350","#ab47bc"];for(let i=0;i<70;i++){const c=document.createElement("i");c.className="conf";c.style.left=Math.random()*100+"vw";c.style.background=C[i%5];c.style.animationDuration=(1.6+Math.random()*1.8)+"s";c.style.animationDelay=Math.random()*.5+"s";document.body.appendChild(c);setTimeout(()=>c.remove(),4200);}}
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&(state==="play"||state==="rec")){if(state==="rec")stopRec(true);state="play";resetMic();}});

@@ -278,3 +278,6 @@ body.guarded .shield{display:grid}
   :root[data-theme="dark"] .drw .on{background:rgba(255,255,255,.1)}:root[data-theme="dark"] .drw-x{background:rgba(255,255,255,.08);color:#e7ecf4}
   :root[data-theme="dark"] .seg3 button{background:rgba(255,255,255,.08);color:#b8c1d1}:root[data-theme="dark"] .seg3 button.on{background:#E8B53E;color:#14130e}
 }
+
+.wm2{position:fixed;inset:0;z-index:41;pointer-events:none;opacity:.075;background-repeat:repeat}
+@media print{.wm2{display:none}}

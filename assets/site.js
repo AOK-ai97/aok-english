@@ -28,7 +28,7 @@ if(g){const box=document.getElementById('tcontent');const IT=+g.dataset.it||3100
   const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
   const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:IT,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
   return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv},key,ct));};
- const open_=async(pw,silent)=>{try{const html=await dec(pw);const t=document.createElement('template');t.innerHTML=html;box.replaceChildren(t.content);box.hidden=false;g.hidden=true;try{sessionStorage.setItem('aokT',pw)}catch(e){}return true}catch(e){if(!silent)document.getElementById('terr').textContent="Parol noto'g'ri. Qaytadan kiriting.";return false}};
+ const open_=async(pw,silent)=>{try{const html=await dec(pw);const t=document.createElement('template');t.innerHTML=html;box.replaceChildren(t.content);box.hidden=false;g.hidden=true;try{sessionStorage.setItem('aokT',pw)}catch(e){}return true}catch(e){if(!silent)document.getElementById('terr').textContent="Parol notöğri. Qaytadan kiriting.";return false}};
  try{const s=sessionStorage.getItem('aokT');if(s)open_(s,true)}catch(e){}
  g.addEventListener('submit',async ev=>{ev.preventDefault();const b=g.querySelector('button');b.disabled=true;await open_(document.getElementById('tpass').value,false);b.disabled=false;});}
 // book progress
@@ -61,8 +61,8 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;
 if(btn&&!standalone&&isIOS)btn.hidden=false;
 if(btn)btn.addEventListener('click',async()=>{
  if(deferred){deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;btn.hidden=true;return}
- if(isIOS)show("1) Saytni <b>Safari</b>da oching.<br>2) Pastdagi <b>Ulashish ⬆️</b> tugmasini bosing.<br>3) <b>“Add to Home Screen”</b> (Bosh ekranga qo'shish) ni tanlang.<br>4) <b>Add</b> ni bosing.");
- else show("Brauzer menyusini oching (⋮) va <b>“Ilovani o'rnatish”</b> yoki <b>“Add to Home screen”</b> ni tanlang. Kompyuterda manzil qatoridagi ⊕ belgisini bosing.");
+ if(isIOS)show("1) Saytni <b>Safari</b>da oching.<br>2) Pastdagi <b>Ulashish ⬆️</b> tugmasini bosing.<br>3) <b>“Add to Home Screen”</b> (Boş ekranga qöşiş) ni tanlang.<br>4) <b>Add</b> ni bosing.");
+ else show("Brauzer menyusini oçing (⋮) va <b>“Ilovani örnatiş”</b> yoki <b>“Add to Home screen”</b> ni tanlang. Kompyuterda manzil qatoridagi ⊕ belgisini bosing.");
 });
 window.addEventListener('appinstalled',()=>{if(btn)btn.hidden=true});
 // ---------- Himoya: nusxa olish, chop etish, skrinshotni qiyinlashtirish ----------
@@ -85,6 +85,9 @@ const hide=()=>document.body.classList.add('guarded'),unhide=()=>document.body.c
 window.addEventListener('blur',hide);window.addEventListener('focus',unhide);
 document.addEventListener('visibilitychange',()=>{document.hidden?hide():unhide()});
 window.addEventListener('beforeprint',hide);window.addEventListener('afterprint',unhide);
+// o'quvchi ismi bilan suv belgisi (Checker'ga PIN bilan kirgan qurilmada) — skrinshot kimdan chiqqani ko'rinadi
+try{const nm=localStorage.getItem('aok_name');if(nm){const t=(nm+' · '+new Date().toLocaleDateString('uz')).replace(/[<>&"]/g,'');const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='300' height='170'><text x='0' y='100' transform='rotate(-24 150 85)' font-family='Arial' font-size='15' font-weight='700' fill='%23345'>${encodeURIComponent(t)}</text></svg>`;
+ const w=document.createElement('div');w.className='wm2';w.setAttribute('aria-hidden','true');w.style.backgroundImage=`url("data:image/svg+xml;utf8,${svg}")`;document.body.appendChild(w)}}catch(e){}
 })();
 
 /* ---- AOK himoyalangan audio ---- */
@@ -132,7 +135,7 @@ const GR={course:['#7c5cff','#4f7dff'],kids:['#ff9a5a','#ff5f8a'],home:['#2b5ce6
 const AOKC={'AOK 1':['#9ed46a','#5f9e2e'],'AOK 2':['#5ec3f2','#2a8fd0'],'AOK 3':['#ff9a6e','#e0603a'],'AOK 4':['#f6c84f','#d59a12']};
 const gi=(k,big)=>{const g=GR[k]||['#9aa5b8','#66738a'];return `<i class="gi" style="--g1:${g[0]};--g2:${g[1]}">${SVG(IC[k]||IC.menu, k==='game'?' style="stroke-width:2.4"':'')}</i>`};
 const gnum=(t)=>{const g=AOKC[t]||['#9aa5b8','#66738a'];return `<i class="gi" style="--g1:${g[0]};--g2:${g[1]}"><b>${t.replace('AOK ','')}</b></i>`};
-const TXT={uz:{home:'Bosh sahifa',menu:'Menyu',books:'Kitoblar',sections:'Bo\'limlar',panel:'Panel',authors:'Mualliflar',install:'O\'rnatish',lang:'Til',theme:'Ekran rejimi',light:'Yorug\'',dark:'Tungi',auto:'Avto',course:'Course',close:'Yopish'},
+const TXT={uz:{home:'Bosh sahifa',menu:'Menyu',books:'Kitoblar',sections:'Bo\'limlar',panel:'Panel',authors:'Mualliflar',install:'O\'rnatish',lang:'Til',theme:'Ekran rejimi',light:'Yorug\'',dark:'Tungi',auto:'Avto',course:'Course',close:'Yopiş'},
  en:{home:'Home',menu:'Menu',books:'Books',sections:'Sections',panel:'Panel',authors:'Authors',install:'Install',lang:'Language',theme:'Display mode',light:'Light',dark:'Dark',auto:'Auto',course:'Course',close:'Close'},
  ru:{home:'Главная',menu:'Меню',books:'Книги',sections:'Разделы',panel:'Панель',authors:'Авторы',install:'Установить',lang:'Язык',theme:'Режим экрана',light:'Светлый',dark:'Тёмный',auto:'Авто',course:'Курс',close:'Закрыть'}};
 const T=k=>(TXT[I.lang]||TXT.uz)[k]||TXT.uz[k];

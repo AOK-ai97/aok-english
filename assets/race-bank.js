@@ -221,7 +221,7 @@ S("fcp", "Future Continuous / Perfect", "Zamonlar", [
   ["Zamonni ayting", "This time tomorrow I will be flying to Dubai.", "Future Continuous", 2],
   ["Zamonni ayting", "By December she will have saved enough money.", "Future Perfect", 2]
 ]),
-S("mix", "Zamonlar aralash", "Zamonlar", [
+S("mix", "Zamonlar aralaş", "Zamonlar", [
   ["Zamonni ayting", "She is sleeping now.", "Present Continuous", 1],
   ["Zamonni ayting", "They played chess yesterday.", "Past Simple", 1],
   ["Zamonni ayting", "I will go to Samarkand tomorrow.", "Future Simple", 1],
@@ -246,7 +246,7 @@ S("mix", "Zamonlar aralash", "Zamonlar", [
   ["Xatoni toping", "She is liking her new job.", "She likes her new job.", 2, "", "is liking"]
 ]),
 /* ======================= SAVOLLAR ======================= */
-S("qw", "Savol tuzish", "Savollar", [
+S("qw", "Savol tuziş", "Savollar", [
   ["Savol tuzing", "You are a student.", "Are you a student?", 1],
   ["Savol tuzing", "She likes cats.", "Does she like cats?", 1],
   ["Savol tuzing", "They are at home.", "Are they at home?", 1],
@@ -271,12 +271,12 @@ S("qw", "Savol tuzish", "Savollar", [
   ["What … like?", "Samarkand is beautiful and very old.", "What is Samarkand like?", 3, "beautiful and very old"],
   ["Who … to?", "She is talking to her teacher.", "Who is she talking to?", 3, "to her teacher"],
   ["What … about?", "The film is about a brave girl.", "What is the film about?", 3, "about a brave girl"],
-  ["Or bilan so‘rang", "Do you like tea? (coffee)", "Do you like tea or coffee?", 2],
-  ["Or bilan so‘rang", "Is it a cat? (a dog)", "Is it a cat or a dog?", 2],
-  ["Or bilan so‘rang", "Does he play football? (tennis)", "Does he play football or tennis?", 2],
-  ["Or bilan so‘rang", "Is your bag black? (brown)", "Is your bag black or brown?", 2],
-  ["Or bilan so‘rang", "Will you go by bus? (by taxi)", "Will you go by bus or by taxi?", 2],
-  ["Or bilan so‘rang", "Did you go by bus? (by car)", "Did you go by bus or by car?", 2],
+  ["Or bilan sörang", "Do you like tea? (coffee)", "Do you like tea or coffee?", 2],
+  ["Or bilan sörang", "Is it a cat? (a dog)", "Is it a cat or a dog?", 2],
+  ["Or bilan sörang", "Does he play football? (tennis)", "Does he play football or tennis?", 2],
+  ["Or bilan sörang", "Is your bag black? (brown)", "Is your bag black or brown?", 2],
+  ["Or bilan sörang", "Will you go by bus? (by taxi)", "Will you go by bus or by taxi?", 2],
+  ["Or bilan sörang", "Did you go by bus? (by car)", "Did you go by bus or by car?", 2],
   ["Bilvosita savol", "Where is the station? → Could you tell me …", "Could you tell me where the station is?", 3],
   ["Bilvosita savol", "What time does the bank open? → Do you know …", "Do you know what time the bank opens?", 3],
   ["Xatoni toping", "Do she like music?", "Does she like music?", 2, "", "Do"],
@@ -364,7 +364,7 @@ S("mod", "Modal fe’llar", "Grammatika", [
   ["Xatoni toping", "He should goes to bed early.", "He should go to bed early.", 1, "", "goes"],
   ["Xatoni toping", "We musted leave early yesterday.", "We had to leave early yesterday.", 2, "", "musted"]
 ]),
-S("cond", "Shart gaplar (If)", "Grammatika", [
+S("cond", "Şart gaplar (If)", "Grammatika", [
   ["Fe’lni yozing", "If you heat ice, it ___ (melt).", "melts", 1],
   ["Fe’lni yozing", "If you ___ (not / eat) breakfast, you get hungry quickly.", "don’t eat", 1],
   ["Fe’lni yozing", "If it ___ (rain) tomorrow, we will stay at home.", "rains", 1],
@@ -413,19 +413,19 @@ S("wish", "Wish / If only", "Grammatika", [
   ["Xatoni toping", "I wish I have more free time.", "I wish I had more free time.", 1, "", "have"],
   ["Xatoni toping", "I wish I didn’t lose my wallet yesterday.", "I wish I hadn’t lost my wallet yesterday.", 3, "", "didn’t lose"],
   ["Xatoni toping", "She wishes she can sing.", "She wishes she could sing.", 2, "", "can"],
-  ["Ma’nosini ayting", "I wish I had studied medicine.", "Afsus: o‘tmishda tibbiyotni o‘qimagan.", 2]
+  ["Ma’nosini ayting", "I wish I had studied medicine.", "Afsus: ötmişda tibbiyotni öqimagan.", 2]
 ]),
 S("pv", "Passive Voice", "Grammatika", [
-  ["Passivga o‘tkazing", "People speak English all over the world.", "English is spoken all over the world.", 2],
-  ["Passivga o‘tkazing", "They build houses here.", "Houses are built here.", 2],
-  ["Passivga o‘tkazing", "Someone stole my bike.", "My bike was stolen.", 2],
-  ["Passivga o‘tkazing", "Shakespeare wrote Hamlet.", "Hamlet was written by Shakespeare.", 2],
-  ["Passivga o‘tkazing", "They are repairing the road.", "The road is being repaired.", 3],
-  ["Passivga o‘tkazing", "They were painting the walls.", "The walls were being painted.", 3],
-  ["Passivga o‘tkazing", "They have sold the house.", "The house has been sold.", 3],
-  ["Passivga o‘tkazing", "They will open a new school next year.", "A new school will be opened next year.", 2],
-  ["Passivga o‘tkazing", "You must wear a helmet.", "A helmet must be worn.", 3],
-  ["Aktivga o‘tkazing", "The cake was eaten by the children.", "The children ate the cake.", 2],
+  ["Passivga ötkazing", "People speak English all over the world.", "English is spoken all over the world.", 2],
+  ["Passivga ötkazing", "They build houses here.", "Houses are built here.", 2],
+  ["Passivga ötkazing", "Someone stole my bike.", "My bike was stolen.", 2],
+  ["Passivga ötkazing", "Shakespeare wrote Hamlet.", "Hamlet was written by Shakespeare.", 2],
+  ["Passivga ötkazing", "They are repairing the road.", "The road is being repaired.", 3],
+  ["Passivga ötkazing", "They were painting the walls.", "The walls were being painted.", 3],
+  ["Passivga ötkazing", "They have sold the house.", "The house has been sold.", 3],
+  ["Passivga ötkazing", "They will open a new school next year.", "A new school will be opened next year.", 2],
+  ["Passivga ötkazing", "You must wear a helmet.", "A helmet must be worn.", 3],
+  ["Aktivga ötkazing", "The cake was eaten by the children.", "The children ate the cake.", 2],
   ["Fe’lni yozing", "Rice ___ (grow) in many Asian countries.", "is grown", 1],
   ["Fe’lni yozing", "The window ___ (break) yesterday.", "was broken", 1],
   ["Fe’lni yozing", "This bridge ___ (build) in 1990.", "was built", 1],
