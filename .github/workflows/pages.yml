@@ -1,0 +1,24 @@
+name: Sayt → Cloudflare Pages
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["worker/**", "render/**", "tools/**", "data/**", ".github/workflows/night-render*.yml", ".github/workflows/tts.yml"]
+  workflow_dispatch:
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Faqat sayt fayllari
+        run: |
+          mkdir dist
+          for p in index.html 404.html mualliflar.html manifest.json sw.js aok1 aok2 aok3 aok4 assets checker kids skills m; do [ -e "$p" ] && cp -r "$p" dist/; done
+          printf '/*\n  X-Frame-Options: SAMEORIGIN\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: same-origin\n' > dist/_headers
+          du -sh dist; find dist -type f | wc -l
+      - name: Pages loyihasi (bir marta yaratiladi)
+        env: { CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}", CLOUDFLARE_ACCOUNT_ID: "7b382a7a765cf7a6a9916d58182d1f4d" }
+        run: npx -y wrangler@3 pages project create aok-english --production-branch main || true
+      - name: Deploy
+        env: { CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}", CLOUDFLARE_ACCOUNT_ID: "7b382a7a765cf7a6a9916d58182d1f4d" }
+        run: npx -y wrangler@3 pages deploy dist --project-name aok-english --branch main --commit-dirty=true
