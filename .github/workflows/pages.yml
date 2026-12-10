@@ -1,9 +1,6 @@
 name: Sayt → Cloudflare Pages
 on:
-  push:
-    branches: [main]
-    paths-ignore: ["worker/**", "render/**", "tools/**", "data/**", ".github/workflows/night-render*.yml", ".github/workflows/tts.yml"]
-  workflow_dispatch:
+  workflow_dispatch:   # Pages ruxsati berilgach push'ga ham ulanadi
 concurrency: { group: pages, cancel-in-progress: true }
 jobs:
   deploy:
