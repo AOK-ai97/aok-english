@@ -5,6 +5,7 @@ S75={0:0,0.5:10,1:11,1.5:13,2:15,2.5:17,3:19,3.5:21,4:23,4.5:24,5:26,5.5:27,6:29
 lvl=lambda x:"C1" if x>=65 else "B2" if x>=51 else "B1" if x>=38 else "<B1"
 fl=lambda x:int(x*2)/2
 TARGET={"1.1":50,"1.2":120,"2":180}
+MX={"writing":{"1.1":5,"1.2":6,"2":6},"speaking":{"1.1":5,"1.2":5,"2":5,"3":6}}
 def crit(u,key):
     for c in u.get("crit",[]):
         if key in c["n"].lower(): return c["s"]
@@ -22,6 +23,9 @@ for kind,T in (("writing",W75),("speaking",S75)):
     try: R=json.load(open(kind+".json"))
     except Exception as e: print(kind,"o'qilmadi",e); continue
     R=[r for r in R if r.get("units")]
+    for r in R:
+        for u in r["units"]:
+            u["max"]=u.get("max") or MX[kind].get(str(u.get("u")),5); u["overall"]=u.get("overall") or 0; u["crit"]=[c for c in (u.get("crit") or []) if c.get("s") is not None]
     print(f"\n===== {kind.upper()} — {len(R)} ta natija =====")
     full=[r for r in R if r.get("s75") is not None]
     if full:
