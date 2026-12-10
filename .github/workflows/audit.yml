@@ -1,0 +1,24 @@
+name: Baholash tahlili (shifrlangan eksport)
+on: { workflow_dispatch: { inputs: { n: { default: "80" } } } }
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env: { CF: "${{ secrets.CLOUDFLARE_API_TOKEN }}" }
+        run: |
+          RT=$(printf '%s' "$CF:aok-render-v1" | sha256sum | cut -c1-40); echo "::add-mask::$RT"
+          W=https://aok-checker.ozodbekadilov092.workers.dev
+          for k in writing speaking; do curl -sf "$W/audit/results?rt=$RT&kind=$k&n=${{ inputs.n }}" -o $k.json; echo "$k $(wc -c < $k.json)"; done
+          tar czf d.tgz writing.json speaking.json && rm writing.json speaking.json
+          openssl rand -hex 32 > key.txt
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in d.tgz -out d.enc -pass file:key.txt
+          openssl pkeyutl -encrypt -pubin -inkey tools/audit_pub.pem -in key.txt -out key.enc
+          rm key.txt d.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audit
+          retention-days: 1
+          path: |
+            d.enc
+            key.enc

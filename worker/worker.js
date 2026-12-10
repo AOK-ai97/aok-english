@@ -2709,6 +2709,17 @@ const WORKER = {
       const idx = new Set(await J(env, "bkidx", [])); const n0 = idx.size; items.forEach(x => idx.add(x.id)); if (idx.size !== n0) await PUT(env, "bkidx", [...idx].sort());
       if (ch) await pm(env, env.OWNER_ID, `📚 <b>Kitob bazasi yangilandi</b>: ${ch} ta mashq (${d.title || d.book || ""}). Bazada jami ${idx.size} ta mashq.`);
       return new Response(JSON.stringify({ok: true, items: items.length, changed: ch, total: idx.size}), {headers: {"content-type": "application/json"}}); }
+    if (path === "/audit/results") { // 🔍 baholash tahlili (faqat GitHub, shifrlab oladi): oxirgi natijalar — faqat matn: ballar, mezonlar, matn/transkript (rasm/video/audio YO'Q)
+      if (!env.RENDER_TOKEN || url.searchParams.get("rt") !== env.RENDER_TOKEN) return new Response("no", {status: 403});
+      const kind = url.searchParams.get("kind") === "speaking" ? "speaking" : "writing"; const N = Math.min(150, +url.searchParams.get("n") || 80);
+      const ks = []; let cur; do { const l = await env.KV.list({prefix: "r:" + kind + ":", cursor: cur}); ks.push(...l.keys); cur = l.list_complete ? null : l.cursor; } while (cur);
+      ks.sort((x, y) => +y.name.split(":")[2] - +x.name.split(":")[2]); const out1 = [];
+      for (const k of ks.slice(0, N)) { const v = await env.KV.get(k.name); if (!v) continue; const r = JSON.parse(v); const its = await qItems(env, r).catch(() => []);
+        out1.push({at: r.at, name: r.student_name, grp: (k.metadata || {}).grp, mode: r.mode, title: r.title, total: r.total, max: r.max, s75: r.s75, late: r.late,
+          prompts: (its || []).map(i => ({part: i.part || i.wtype, q: i.q || i.question || i.questions || i.text || i.prompt, t11: i.t11, t12: i.t12, t2: i.t2 || i.task})),
+          units: (r.tasks || r.parts || []).map(t => ({u: t.task || t.part, max: t.max, overall: t.overall, missing: t.missing, on_topic: t.on_topic, topic_check: t.topic_check, wc: t.word_count, question: t.question,
+            transcript: t.transcript, unanswered: t.unanswered, crit: (t.criteria || []).map(c => ({n: c.name, s: c.score, c: c.comment})), nerr: (t.errors || []).length, errors: (t.errors || []).slice(0, 25).map(e => ({w: e.wrong, c: e.correct, r: e.rule}))}))}); }
+      return new Response(JSON.stringify(out1), {headers: {"content-type": "application/json"}}); }
     if (path === "/night/next") { // GitHub render: navbatdagi tekshirilgan natija
       if (!env.RENDER_TOKEN || url.searchParams.get("rt") !== env.RENDER_TOKEN) return new Response("no", {status: 403});
       for (const id of await J(env, "rnd", [])) { const job = await J(env, "gj:" + id, null); if (!job || job.st !== "graded") { await nightPosted(env, id); continue; }
