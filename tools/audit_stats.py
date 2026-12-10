@@ -72,3 +72,20 @@ for kind,T in (("writing",W75),("speaking",S75)):
     for r in full: ps[r.get("name")].append(r["s75"])
     m=sorted(round(st.mean(v)) for v in ps.values())
     if m: print("\nO'quvchilar soni (to'liq ish):",len(m),"· o'quvchi o'rtachalari (anonim, o'sish tartibida):",m)
+# qo'shimcha: rejim bo'yicha (uyda/imtihon) va 1.1 da talab javobsiz bo'lsa ham 3 dan yuqori
+for kind in ("writing","speaking"):
+    try: R=[r for r in json.load(open(kind+".json")) if r.get("units")]
+    except Exception: continue
+    print(f"\n##### {kind.upper()} — rejim bo'yicha (0 ballar chiqarilgan)")
+    for md in sorted(set(r.get("mode") or "-" for r in R)):
+        by=C.defaultdict(list)
+        for r in R:
+            if (r.get("mode") or "-")!=md: continue
+            for u in r["units"]:
+                if not u.get("missing") and (u.get("overall") or 0)>0: by[str(u["u"])].append(u["overall"])
+        print(" ",md,{k:(len(v),round(st.mean(v),2)) for k,v in sorted(by.items()) if v})
+    if kind=="writing":
+        U=[u for r in R for u in r["units"] if str(u.get("u"))=="1.1" and any(s in("miss","partial") for s in (u.get("pts") or []))]
+        print("  1.1: talab javobsiz/qisman, lekin bal >3:",sum(1 for u in U if (u.get("overall") or 0)>3),"/",len(U))
+        U=[u for r in R for u in r["units"] if str(u.get("u")) in("1.2","2") and (u.get("overall") or 0)>=3.5]
+        print("  1.2/2 da ≥3.5 (B2 band) olganlar:",len(U),"· ularning xato/100 so'z mediana:",round(st.median([u["nerr"]/max(u.get("wc") or 1,1)*100 for u in U]),1) if U else "-","· so'zlar mediana:",st.median([u.get("wc") or 0 for u in U]) if U else "-")
