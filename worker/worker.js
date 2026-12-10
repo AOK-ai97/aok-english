@@ -2609,7 +2609,9 @@ async function ghDispatch(env){ // render workflow'ini darhol chaqirish (jadvalg
 }
 async function nightRun(env, W){ // har daqiqa (kechasi): navbatdagi ishlarni bittadan tekshiradi
   const now = Date.now(); const NN = env.NIGHT_NOW === "1"; // faqat SINOV worker: tungi tekshiruv kunduzi ham (asosiyda bu var YO'Q)
-  if ((!NN && !nightOK(now)) || env.__kvfull) return; const lk = await J(env, "gjrun", null); if (lk && now - lk.t < 55e3) return;
+  if ((!NN && !nightOK(now)) || env.__kvfull) return;
+  if ((await J(env, "rnd", [])).length && now - (await J(env, "ghdisp", 0)) > 10 * 60e3) await ghDispatch(env); // navbatda rasm kutayotgan natija bor — render'ni chaqirish (GitHub jadvali kechiksa ham)
+  const lk = await J(env, "gjrun", null); if (lk && now - lk.t < 55e3) return;
   const q = await J(env, "gjl", []); if (!q.length) return;
   const mid0 = atLocal(dayKey(now), 0); let any = false; // tekshiradigan ish bormi? (yo'q bo'lsa — hech narsa yozmaymiz; avval har daqiqa 2 ta bekor yozuv bo'lardi)
   for (const id of q) { const jb = await J(env, "gj:" + id, null); if (!jb || jb.st !== "q") { any = true; break; } if ((jb.next || 0) > now) continue; if (!NN && L(now).getUTCHours() >= 5 && jb.at >= mid0) continue; any = true; break; }
