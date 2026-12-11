@@ -1,65 +1,156 @@
-/* AOK FX — 4 fasl (avtomatik: dekabr–fevral qish, mart–may bahor, iyun–avgust yoz, sentabr–noyabr kuz) + jonli tugmalar.
-   window.AOK_FX.set('auto'|'winter'|'spring'|'summer'|'autumn'), .get(), .confetti(x,y), .count(el,to) */
+/* AOK FX — fasl + bayram bezaklari (avtomatik), zamonaviy jonli ikonkalar, jonli tugmalar.
+   Fasl: dekabr–fevral qish, mart–may bahor, iyun–avgust yoz, sentabr–noyabr kuz.
+   Bayram: FEST jadvali (sanalar bo'yicha o'zi yoqiladi).
+   window.AOK_FX: set(season), setFest(key|'auto'|'none'), setOn(bool), season(), fest(), confetti(x,y), count(el,to), core(ic), icon(ic) */
 (function(){
 'use strict';
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 const SEAS=['winter','spring','summer','autumn'];
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
-const auto=()=>{const m=new Date().getMonth();return m===11||m<2?'winter':m<5?'spring':m<8?'summer':'autumn'};
-const pref=()=>{const s=LS.get('aok-season');return SEAS.includes(s)||s==='off'?s:'auto'};
-const get=()=>{const p=pref();return p==='auto'?auto():p};
 const root=document.documentElement;
-let cur=null;
+const md=d=>String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const auto=(d=new Date())=>{const m=d.getMonth();return m===11||m<2?'winter':m<5?'spring':m<8?'summer':'autumn'};
 
-/* ---------- zarrachalar ---------- */
-const sky={cv:null,ctx:null,ps:[],raf:0,last:0,W:0,H:0,dpr:1,
+/* ---------- bayramlar ---------- */
+// [kalit, dan (OO-KK), gacha (OO-KK)] — har yili; FEST_Y — hayitlar (har yil rasmiy e'londan keyin aniqlashtiriladi)
+const FEST=[['newyear','12-15','01-03'],['women','03-06','03-08'],['navruz','03-14','03-24'],['independence','08-28','09-02'],['teachers','09-28','10-02'],['lang','10-19','10-21']];
+const FEST_Y={2027:[['ramazon','03-09','03-11'],['qurbon','05-15','05-18']],2028:[['ramazon','02-26','02-28'],['qurbon','05-04','05-07']]};
+const inR=(x,a,b)=>a<=b?(x>=a&&x<=b):(x>=a||x<=b);
+function festAuto(d=new Date()){const x=md(d);for(const [k,a,b] of (FEST_Y[d.getFullYear()]||[]))if(inR(x,a,b))return k;for(const [k,a,b] of FEST)if(inR(x,a,b))return k;return ''}
+const nyYear=()=>{const d=new Date();return d.getMonth()===11?d.getFullYear()+1:d.getFullYear()};
+const FI={
+ newyear:{e:'🎄',t:()=>`Yangi ${nyYear()}-yilingiz bilan!`},
+ navruz:{e:'🌷',t:()=>'Navro\'z muborak!'},
+ ramazon:{e:'🌙',t:()=>'Ramazon hayiti muborak!'},
+ qurbon:{e:'🌙',t:()=>'Qurbon hayiti muborak!'},
+ independence:{e:'🇺🇿',t:()=>`Mustaqillik kuni muborak! ${new Date().getFullYear()-1991} yil`},
+ women:{e:'💐',t:()=>'8-mart muborak!'},
+ teachers:{e:'🍎',t:()=>'Ustozlar kuni muborak!'},
+ lang:{e:'📜',t:()=>'Özbek tili bayrami muborak!'}};
+const SN={winter:'❄️ Qiş',spring:'🌸 Bahor',summer:'☀️ Yoz',autumn:'🍂 Kuz'};
+
+const on=()=>LS.get('aok-fx')!=='off';
+const season=()=>{const s=LS.get('aok-season');return SEAS.includes(s)?s:auto()};
+const fest=()=>{const f=LS.get('aok-fest');return f==='none'?'':FI[f]?f:festAuto()};
+let cur=null,curF='';
+
+/* ---------- zarrachalar + mushaklar ---------- */
+const KIND=()=>({newyear:'snow',navruz:'navruz',women:'petal',independence:'flag',teachers:'conf',lang:'conf',ramazon:'gold',qurbon:'gold'}[curF]||({winter:'snow',spring:'petal',summer:'glow',autumn:'leaf'}[cur]));
+const sky={cv:null,ctx:null,ps:[],fw:[],raf:0,last:0,W:0,H:0,dpr:1,nextFw:0,
  init(){if(this.cv)return;const c=this.cv=document.createElement('canvas');c.className='fx-sky';c.setAttribute('aria-hidden','true');document.body.appendChild(c);this.ctx=c.getContext('2d');
   addEventListener('resize',()=>this.size());document.addEventListener('visibilitychange',()=>document.hidden?this.stop():this.start());this.size()},
  size(){const d=this.dpr=Math.min(2,devicePixelRatio||1);this.W=innerWidth;this.H=innerHeight;this.cv.width=this.W*d;this.cv.height=this.H*d;this.cv.style.width=this.W+'px';this.cv.style.height=this.H+'px'},
- count(){const a=this.W*this.H/(390*800);return Math.round(({winter:46,spring:22,summer:20,autumn:20}[cur]||0)*Math.min(2.2,Math.max(.6,a)))},
- mk(top){const W=this.W,H=this.H,r=Math.random;const p={x:r()*W,y:top?-20-r()*H*.3:r()*H,ph:r()*6.28,rot:r()*6.28};
-  if(cur==='winter'){p.s=1+r()*2.4;p.vy=18+p.s*14;p.vx=-6+r()*12;p.a=.45+r()*.5}
-  else if(cur==='spring'){p.s=4+r()*3.5;p.vy=22+r()*22;p.vx=10+r()*18;p.vr=(r()-.5)*2;p.c=['#FFC4DA','#FFB0CC','#FFD9E6','#FF9CC2'][r()*4|0]}
-  else if(cur==='summer'){p.s=1.4+r()*2.2;p.vy=-(6+r()*12);p.vx=-5+r()*10;p.tw=1+r()*2;if(top)p.y=H+10}
-  else {p.s=6+r()*5;p.vy=26+r()*26;p.vx=-8+r()*16;p.vr=(r()-.5)*2.4;p.c=['#E8772E','#D9481C','#F2B134','#B5651D','#C9302C'][r()*5|0]}
+ count(){const a=this.W*this.H/(390*800);const base={snow:46,petal:22,glow:20,leaf:20,navruz:24,flag:26,conf:22,gold:18}[KIND()]||0;return Math.round(base*Math.min(2.2,Math.max(.6,a))*(root.dataset.zone==='read'?.45:1))},
+ mk(top){const W=this.W,H=this.H,r=Math.random,k=KIND();const p={k,x:r()*W,y:top?-20-r()*H*.3:r()*H,ph:r()*6.28,rot:r()*6.28};
+  if(k==='snow'){p.s=1+r()*2.4;p.vy=18+p.s*14;p.vx=-6+r()*12;p.a=.45+r()*.5}
+  else if(k==='petal'||k==='navruz'){p.s=4+r()*3.5;p.vy=22+r()*22;p.vx=10+r()*18;p.vr=(r()-.5)*2;const cs=k==='navruz'?['#FF4D6D','#FFB0CC','#7BD389','#4CAF50','#FFD04D']:['#FFC4DA','#FFB0CC','#FFD9E6','#FF9CC2'];p.c=cs[r()*cs.length|0];if(k==='navruz'&&r()<.4)p.lf=1}
+  else if(k==='glow'||k==='gold'){p.s=1.4+r()*2.2;p.vy=-(6+r()*12);p.vx=-5+r()*10;p.tw=1+r()*2;if(top)p.y=H+10;p.gold=k==='gold'}
+  else if(k==='leaf'){p.s=6+r()*5;p.vy=26+r()*26;p.vx=-8+r()*16;p.vr=(r()-.5)*2.4;p.c=['#E8772E','#D9481C','#F2B134','#B5651D','#C9302C'][r()*5|0]}
+  else {p.s=3+r()*3;p.vy=40+r()*40;p.vx=-10+r()*20;p.vr=(r()-.5)*6;const cs=k==='flag'?['#1EB5E8','#FFFFFF','#1FA34A','#E53935']:['#FF7AA8','#FFD04D','#7CC4FF','#7DFFB0','#B98CFF'];p.c=cs[r()*cs.length|0]}
   return p},
- reset(){if(!this.cv)return;this.ps=[];if(!cur||cur==='off'||RM.matches){this.stop();this.ctx.clearRect(0,0,this.cv.width,this.cv.height);return}const n=this.count();for(let i=0;i<n;i++)this.ps.push(this.mk(false));this.start()},
- start(){if(this.raf||!this.ps.length||RM.matches)return;this.last=performance.now();const f=t=>{this.raf=requestAnimationFrame(f);const dt=Math.min(.05,(t-this.last)/1000);this.last=t;this.step(dt,t/1000)};this.raf=requestAnimationFrame(f)},
+ reset(){if(!this.cv)return;this.ps=[];this.fw=[];if(!cur||!on()||RM.matches){this.stop();this.ctx.clearRect(0,0,this.cv.width,this.cv.height);return}const n=this.count();for(let i=0;i<n;i++)this.ps.push(this.mk(false));this.nextFw=0;this.start()},
+ start(){if(this.raf||!this.ps.length||RM.matches||document.hidden)return;this.last=performance.now();const f=t=>{this.raf=requestAnimationFrame(f);const dt=Math.min(.05,(t-this.last)/1000);this.last=t;this.step(dt,t/1000)};this.raf=requestAnimationFrame(f)},
  stop(){cancelAnimationFrame(this.raf);this.raf=0},
+ boom(){const r=Math.random,x=this.W*(.15+r()*.7),y=this.H*(.08+r()*.28);const cols=curF==='independence'?['#1EB5E8','#fff','#1FA34A']:['#FFD04D','#FF5E7E','#7CC4FF','#7DFFB0','#C9A2FF'];const c=cols[r()*cols.length|0];
+  for(let i=0;i<42;i++){const a=i/42*6.283,v=70+r()*70;this.fw.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:0,c})}},
  step(dt,T){const c=this.ctx,d=this.dpr,W=this.W,H=this.H;c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,W,H);
   for(let i=0;i<this.ps.length;i++){let p=this.ps[i];p.y+=p.vy*dt;p.x+=(p.vx+Math.sin(T*1.3+p.ph)*14)*dt;if(p.vr)p.rot+=p.vr*dt;
-   if(p.y>H+24||p.y<-40||p.x<-40||p.x>W+40){p=this.ps[i]=this.mk(true);if(cur!=='summer')p.x=Math.random()*W}
-   this.draw(c,p,T)}},
- draw(c,p,T){
-  if(cur==='winter'){c.globalAlpha=p.a;c.fillStyle='#fff';c.shadowColor='rgba(170,210,255,.9)';c.shadowBlur=4;c.beginPath();c.arc(p.x,p.y,p.s,0,6.283);c.fill();c.shadowBlur=0;return}
-  if(cur==='summer'){const a=.35+.45*(.5+.5*Math.sin(T*p.tw*2+p.ph));const g=c.createRadialGradient(p.x,p.y,0,p.x,p.y,p.s*4);g.addColorStop(0,`rgba(255,236,150,${a})`);g.addColorStop(1,'rgba(255,190,60,0)');c.globalAlpha=1;c.fillStyle=g;c.beginPath();c.arc(p.x,p.y,p.s*4,0,6.283);c.fill();return}
-  c.save();c.translate(p.x,p.y);c.rotate(p.rot);c.scale(1,Math.abs(Math.sin(T*2+p.ph))*.7+.3);c.globalAlpha=.9;c.fillStyle=p.c;c.beginPath();
-  if(cur==='spring'){c.moveTo(0,-p.s);c.bezierCurveTo(p.s*.9,-p.s*.6,p.s*.7,p.s*.7,0,p.s);c.bezierCurveTo(-p.s*.7,p.s*.7,-p.s*.9,-p.s*.6,0,-p.s);c.fill()}
-  else{const s=p.s;c.moveTo(0,-s);c.quadraticCurveTo(s*.9,-s*.3,s*.35,s*.2);c.quadraticCurveTo(s*.8,s*.4,0,s);c.quadraticCurveTo(-s*.8,s*.4,-s*.35,s*.2);c.quadraticCurveTo(-s*.9,-s*.3,0,-s);c.fill();c.strokeStyle='rgba(90,40,10,.45)';c.lineWidth=.8;c.beginPath();c.moveTo(0,-s*.8);c.lineTo(0,s*1.25);c.stroke()}
+   if(p.y>H+24||p.y<-40||p.x<-40||p.x>W+40){p=this.ps[i]=this.mk(true);if(p.vy>0)p.x=Math.random()*W}
+   this.draw(c,p,T)}
+  if((curF==='newyear'||curF==='independence')&&root.dataset.zone!=='read'){if(T>this.nextFw){this.boom();this.nextFw=T+2.2+Math.random()*2.5}
+   for(const f of this.fw){f.t+=dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.vy+=60*dt;f.vx*=.985;c.globalAlpha=Math.max(0,1-f.t/1.3);c.fillStyle=f.c;c.beginPath();c.arc(f.x,f.y,1.8,0,6.283);c.fill()}
+   this.fw=this.fw.filter(f=>f.t<1.3)}
+  c.globalAlpha=1},
+ draw(c,p,T){const k=p.k;
+  if(k==='snow'){c.globalAlpha=p.a;c.fillStyle='#fff';c.shadowColor='rgba(170,210,255,.9)';c.shadowBlur=4;c.beginPath();c.arc(p.x,p.y,p.s,0,6.283);c.fill();c.shadowBlur=0;return}
+  if(k==='glow'||k==='gold'){const a=.35+.45*(.5+.5*Math.sin(T*p.tw*2+p.ph));const g=c.createRadialGradient(p.x,p.y,0,p.x,p.y,p.s*4);g.addColorStop(0,p.gold?`rgba(255,226,140,${a})`:`rgba(255,236,150,${a})`);g.addColorStop(1,'rgba(255,190,60,0)');c.globalAlpha=1;c.fillStyle=g;c.beginPath();c.arc(p.x,p.y,p.s*4,0,6.283);c.fill();return}
+  c.save();c.translate(p.x,p.y);c.rotate(p.rot);c.scale(1,Math.abs(Math.sin(T*2+p.ph))*.7+.3);c.globalAlpha=.9;c.fillStyle=p.c;c.beginPath();const s=p.s;
+  if(k==='flag'||k==='conf'){c.fillRect(-s,-s*.6,s*2,s*1.2)}
+  else if(p.lf){c.ellipse(0,0,s*.45,s*1.3,0,0,6.283);c.fill()}
+  else if(k==='petal'||k==='navruz'){c.moveTo(0,-s);c.bezierCurveTo(s*.9,-s*.6,s*.7,s*.7,0,s);c.bezierCurveTo(-s*.7,s*.7,-s*.9,-s*.6,0,-s);c.fill()}
+  else{c.moveTo(0,-s);c.quadraticCurveTo(s*.9,-s*.3,s*.35,s*.2);c.quadraticCurveTo(s*.8,s*.4,0,s);c.quadraticCurveTo(-s*.8,s*.4,-s*.35,s*.2);c.quadraticCurveTo(-s*.9,-s*.3,0,-s);c.fill();c.strokeStyle='rgba(90,40,10,.45)';c.lineWidth=.8;c.beginPath();c.moveTo(0,-s*.8);c.lineTo(0,s*1.25);c.stroke()}
   c.restore()}};
 
-/* ---------- tepa paneldagi burchak bezagi ---------- */
+/* ---------- tepa panel burchagi ---------- */
 const DECO={
  winter:`<svg viewBox="0 0 120 86"><g fill="none" stroke="#DDEEFF" stroke-width="1.6" stroke-linecap="round" opacity=".9"><g class="fx-sun"><path d="M92 4v28M78 11l28 14M78 25l28-14M86 6l6 4 6-4M86 30l6-4 6 4"/></g></g><path d="M40 0c10 14 30 10 44 4" stroke="#fff" stroke-width="3" fill="none" opacity=".55"/><circle cx="58" cy="9" r="2" fill="#fff"/><circle cx="70" cy="7" r="2.4" fill="#fff"/><circle cx="48" cy="6" r="1.6" fill="#fff"/></svg>`,
  spring:`<svg viewBox="0 0 120 86"><g class="fx-sway"><path d="M120 6C96 10 80 18 62 34" stroke="#6B3A2E" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M92 13c-2 8-6 12-12 16" stroke="#6B3A2E" stroke-width="2" fill="none"/>${[[64,32],[78,22],[96,12],[82,30],[106,8],[70,24]].map(([x,y],i)=>`<g transform="translate(${x} ${y}) scale(${i%2?.8:1})">${[0,72,144,216,288].map(a=>`<ellipse rx="3.4" ry="5" cy="-5" fill="#FFB7D2" transform="rotate(${a})"/>`).join('')}<circle r="1.8" fill="#E0528C"/></g>`).join('')}</g></svg>`,
  summer:`<svg viewBox="0 0 120 86"><g class="fx-sun"><circle cx="92" cy="18" r="11" fill="#FFD04D"/>${[...Array(12)].map((_,i)=>`<rect x="91" y="-1" width="2" height="7" rx="1" fill="#FFC23A" transform="rotate(${i*30} 92 18)"/>`).join('')}</g><circle cx="92" cy="18" r="16" fill="rgba(255,208,77,.18)"/></svg>`,
- autumn:`<svg viewBox="0 0 120 86"><g class="fx-sway"><path d="M120 4C100 8 86 16 70 30" stroke="#5A3216" stroke-width="3" fill="none" stroke-linecap="round"/>${[[74,28,'#D9481C',-20],[88,18,'#F2B134',10],[104,10,'#E8772E',-35],[96,26,'#C9302C',25]].map(([x,y,c,r])=>`<path transform="translate(${x} ${y}) rotate(${r})" d="M0-9 3-4 8-5 5 0 8 4 2 3 0 9-2 3-8 4-5 0-8-5-3-4Z" fill="${c}"/>`).join('')}</g></svg>`};
-function deco(){const bar=document.querySelector('.bar');if(!bar)return;let d=bar.querySelector(':scope>.fx-deco');if(cur==='off'){if(d)d.remove();return}if(!d){d=document.createElement('div');d.className='fx-deco';d.setAttribute('aria-hidden','true');bar.prepend(d)}d.innerHTML=DECO[cur]||''}
+ autumn:`<svg viewBox="0 0 120 86"><g class="fx-sway"><path d="M120 4C100 8 86 16 70 30" stroke="#5A3216" stroke-width="3" fill="none" stroke-linecap="round"/>${[[74,28,'#D9481C',-20],[88,18,'#F2B134',10],[104,10,'#E8772E',-35],[96,26,'#C9302C',25]].map(([x,y,c,r])=>`<path transform="translate(${x} ${y}) rotate(${r})" d="M0-9 3-4 8-5 5 0 8 4 2 3 0 9-2 3-8 4-5 0-8-5-3-4Z" fill="${c}"/>`).join('')}</g></svg>`,
+ hayit:`<svg viewBox="0 0 120 86"><path d="M101 6a14 14 0 1 0 10 24 11 11 0 1 1-10-24Z" fill="#FFD77A"/>${[[62,30,'#FFB347'],[80,40,'#FF7A59'],[44,22,'#FFD04D']].map(([x,l,c],i)=>`<g class="fx-lan" style="animation-delay:${i*.4}s;transform-origin:${x}px 0"><path d="M${x} 0v${l-12}" stroke="#C9A24A" stroke-width="1.2"/><path d="M${x-6} ${l-10}h12l-2 14h-8Z" fill="${c}" stroke="#8A5A1A" stroke-width="1"/><circle cx="${x}" cy="${l-3}" r="2.6" fill="#FFF3C4" class="fx-flick"/></g>`).join('')}</svg>`};
+function deco(){const bar=document.querySelector('.bar');if(!bar)return;let d=bar.querySelector(':scope>.fx-deco');if(!on()){if(d)d.remove();return}if(!d){d=document.createElement('div');d.className='fx-deco';d.setAttribute('aria-hidden','true');bar.prepend(d)}d.innerHTML=(curF==='ramazon'||curF==='qurbon')?DECO.hayit:(DECO[cur]||'')}
 
-function apply(){const p=pref();cur=p==='off'?'off':get();if(cur==='off')delete root.dataset.season;else root.dataset.season=cur;deco();sky.reset();document.dispatchEvent(new CustomEvent('aok:season',{detail:cur}))}
+/* ---------- bayram: lenta, chiroqlar, hero belgisi ---------- */
+const BULBS=['#FF4D6D','#FFD04D','#4DD9FF','#7DFF8A','#C98BFF'];
+const garland=w=>{const n=Math.ceil(w/34)+1;let d='M0,3';for(let i=1;i<=n;i++)d+=` Q${i*34-17},14 ${i*34},3`;let s=`<svg class="fx-gar" viewBox="0 0 ${n*34} 26" preserveAspectRatio="xMinYMin slice" aria-hidden="true"><path d="${d}" fill="none" stroke="#2E3B2E" stroke-width="1.6"/>`;
+ for(let i=0;i<n;i++){const x=i*34+17,c=BULBS[i%5];s+=`<g transform="translate(${x} 8)"><rect x="-2.5" y="0" width="5" height="4" rx="1" fill="#556"/><ellipse class="fx-bulb" style="--c:${c};animation-delay:${(i%5)*.28}s" cx="0" cy="10" rx="4.2" ry="6.2" fill="${c}"/></g>`}return s+'</svg>'};
+const HERO={
+ newyear:()=>`<div class="fx-neon" aria-label="Happy New Year ${nyYear()}"><span class="n1">Happy New Year</span><span class="n2">${nyYear()}</span></div>`,
+ navruz:()=>`<svg class="fx-sumalak" viewBox="0 0 120 100" aria-label="Sumalak"><g class="fx-steam" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="3" stroke-linecap="round"><path d="M44 30c-6-8 6-12 0-20"/><path d="M60 26c-6-8 6-12 0-20" style="animation-delay:.6s"/><path d="M76 30c-6-8 6-12 0-20" style="animation-delay:1.2s"/></g><ellipse cx="60" cy="44" rx="40" ry="9" fill="#5B2A12"/><ellipse cx="60" cy="43" rx="34" ry="6" fill="#8A4519"/><path d="M20 44c0 26 18 40 40 40s40-14 40-40Z" fill="#2B2B33"/><path d="M26 52c4 18 18 26 34 26s30-8 34-26" fill="none" stroke="#4A4A55" stroke-width="3"/><path d="M14 44h12M94 44h12" stroke="#2B2B33" stroke-width="6" stroke-linecap="round"/><g fill="#5FBF4A">${[30,42,54,66,78,90].map((x,i)=>`<path class="fx-sprout" style="animation-delay:${i*.2}s" d="M${x} 98c-3-8-1-14 2-18 1 6 0 12-2 18Z"/>`).join('')}</g></svg>`,
+ ramazon:()=>`<svg class="fx-moon" viewBox="0 0 100 100"><path d="M60 12a38 38 0 1 0 28 60 30 30 0 1 1-28-60Z" fill="#FFD77A"/><circle cx="74" cy="30" r="3" fill="#FFF3C4" class="fx-flick"/><circle cx="84" cy="48" r="2" fill="#FFF3C4" class="fx-flick" style="animation-delay:.7s"/></svg>`,
+ independence:()=>`<svg class="fx-flag" viewBox="0 0 120 80"><defs><clipPath id="fxfc"><path class="fx-wave" d="M6 6q28-6 54 0t54 0v60q-27 6-54 0T6 66Z"/></clipPath></defs><g clip-path="url(#fxfc)"><rect x="0" y="0" width="120" height="26" fill="#1EB5E8"/><rect x="0" y="26" width="120" height="2" fill="#E53935"/><rect x="0" y="28" width="120" height="20" fill="#fff"/><rect x="0" y="48" width="120" height="2" fill="#E53935"/><rect x="0" y="50" width="120" height="30" fill="#1FA34A"/><path d="M26 9a8 8 0 1 0 5 14 6.5 6.5 0 1 1-5-14Z" fill="#fff"/></g></svg>`,
+ women:()=>`<svg class="fx-bouq" viewBox="0 0 100 100">${[[50,30,'#FF4D8D'],[34,38,'#FF7AA8'],[66,38,'#FFB0CC'],[42,22,'#FFD04D'],[58,22,'#FF4D6D']].map(([x,y,c],i)=>`<g class="fx-bob" style="animation-delay:${i*.25}s"><path d="M50 92 ${x} ${y+8}" stroke="#3E8E41" stroke-width="2.5"/><path d="M${x-7} ${y}q7 14 14 0q-3-10-7-4q-4-6-7 4Z" fill="${c}"/></g>`).join('')}<path d="M36 70h28l-6 24H42Z" fill="#E0528C"/></svg>`,
+ teachers:()=>`<svg class="fx-apple" viewBox="0 0 100 100"><path d="M50 30c-18-10-34 4-30 24s18 34 30 28c12 6 26-8 30-28s-12-34-30-24Z" fill="#E53935"/><path d="M50 30c0-8 4-14 10-18" stroke="#5A3216" stroke-width="4" fill="none" stroke-linecap="round"/><path class="fx-bob" d="M54 22c8-8 18-6 20 0-8 4-14 4-20 0Z" fill="#4CAF50"/><ellipse cx="36" cy="48" rx="5" ry="9" fill="#fff" opacity=".35"/></svg>`,
+ lang:()=>`<div class="fx-neon alt"><span class="n1">Özbek tili</span><span class="n2">21.10</span></div>`};
+HERO.qurbon=HERO.ramazon;
+function festUI(){document.querySelectorAll('.fx-rib,.fx-gar,.fx-fhero').forEach(e=>e.remove());if(!on()||!curF)return;const F=FI[curF];
+ const bar=document.querySelector('.bar');
+ if(bar&&LS.get('aok-rib-x')!==curF+md(new Date())){const r=document.createElement('div');r.className='fx-rib';r.innerHTML=`<span class="e">${F.e}</span><b>${F.t()}</b><button type="button" aria-label="Yopiş">✕</button>`;bar.after(r);r.querySelector('button').onclick=()=>{LS.set('aok-rib-x',curF+md(new Date()));r.remove()}}
+ if(curF==='newyear'){if(bar)bar.insertAdjacentHTML('beforeend',garland(Math.max(innerWidth,400)));const bn=document.querySelector('.bnav');if(bn)bn.insertAdjacentHTML('afterbegin',garland(Math.max(innerWidth,400)))}
+ const hw=document.querySelector('.bhead .wrap');if(hw&&HERO[curF]&&root.dataset.zone!=='read'){const h=document.createElement('div');h.className='fx-fhero';h.innerHTML=HERO[curF]();hw.appendChild(h)}}
+
+/* ---------- eslatma (toast) ---------- */
+function toast(html,btns){document.querySelectorAll('.fx-toast').forEach(e=>e.remove());const t=document.createElement('div');t.className='fx-toast';t.setAttribute('role','status');t.innerHTML=`<div class="tx">${html}</div><div class="bt"></div>`;
+ const bye=()=>{t.classList.add('out');setTimeout(()=>t.remove(),300)};
+ btns.forEach(([l,f,pri])=>{const b=document.createElement('button');b.type='button';b.textContent=l;if(pri)b.className='pri';b.onclick=()=>{bye();f&&f()};t.querySelector('.bt').appendChild(b)});
+ document.body.appendChild(t);setTimeout(()=>{if(t.isConnected)bye()},9000)}
+function remind(force){const key=curF||cur;const seen=LS.get('aok-fx-seen');if(seen===key&&!force)return;LS.set('aok-fx-seen',key);if(!seen&&!curF&&!force)return;
+ const nm=curF?`${FI[curF].e} <b>${FI[curF].t()}</b>`:`${SN[cur]} <b>fasli keldi</b>`;
+ if(on())toast(`${nm}<br><small>Sayt bezagi avtomatik yangilandi.</small>`,[['Öçirib qöyiş',()=>{setOn(false);toast('Bezaklar öçirildi. Keyingi bayramda eslataman 🙂',[['OK',null,1]])}],['Zör!',null,1]]);
+ else toast(`${nm}<br><small>Bezaklar öçiq. Yoqib qöyaymi?</small>`,[['Kerak emas'],['Yoqiş',()=>setOn(true),1]])}
+
+/* ---------- zamonaviy jonli ikonkalar ---------- */
+const P={
+ book:'<path d="M3 5.5C5.5 4 8.5 4 12 6c3.5-2 6.5-2 9-.5V19c-2.5-1.5-5.5-1.5-9 .5-3.5-2-6.5-2-9-.5Z"/><path d="M12 6v13.5"/><path class="a-page" d="M12 6c2.2-1.3 4.8-1.6 7.5-.9v12.3"/>',
+ bolt:'<path class="a-glow" d="M13 2 4 14h7l-1 8 9-12h-7Z"/>',
+ shield:'<path d="M12 3 4.5 6v6c0 4.5 3.2 7.8 7.5 9 4.3-1.2 7.5-4.5 7.5-9V6Z"/><path class="a-draw" d="m8.5 12 2.5 2.5 4.5-5"/><path class="a-scan" d="M6 8h12"/>',
+ pen:'<path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/><path class="a-draw" d="M10 21c2-1.5 4 1 6-.5s3 .5 4 0"/>',
+ mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path class="a-wave" d="M2.5 8.5v5M21.5 8.5v5"/>',
+ head:'<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/><path class="a-eq" d="M10 18v-3"/><path class="a-eq" style="animation-delay:.2s" d="M12 19v-6"/><path class="a-eq" style="animation-delay:.4s" d="M14 18v-3"/>',
+ read:'<path d="M6 3h9l4 4v14H6Z"/><path d="M15 3v4h4"/><path d="M9 11h7M9 14.5h7M9 18h4"/><path class="a-scan" d="M5 10h15"/>',
+ chart:'<path d="M3 21h18"/><path class="a-bar" d="M6 18v-5"/><path class="a-bar" style="animation-delay:.2s" d="M11 18V8"/><path class="a-bar" style="animation-delay:.4s" d="M16 18v-8"/><path class="a-draw" d="m5 9 5-4 4 3 6-5"/>',
+ cap:'<path d="m2 9 10-5 10 5-10 5Z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5"/><path class="a-glow" d="M21 9.5v5"/>',
+ home:'<path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/><path class="a-glow" d="M10 20v-5h4v5"/>',
+ brain:'<path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a2.5 2.5 0 0 0-3-1Z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/><path class="a-draw" d="M8 10h2l1 2.5 1.5-5 1 2.5H16"/>',
+ kids:'<path d="M12 2c3 2.5 4.5 6 4.5 10L14 15h-4l-2.5-3C7.5 8 9 4.5 12 2Z"/><circle cx="12" cy="9" r="1.8"/><path d="M8 13 5 16l3 1M16 13l3 3-3 1"/><path class="a-flame" d="M10.5 17c0 2 .7 3.5 1.5 5 .8-1.5 1.5-3 1.5-5"/>'};
+let gid=0;
+function icon(ic,cls=''){const id='fxg'+(++gid);return `<svg class="fx-ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--s-a,#5B8CFF)"/><stop offset="1" stop-color="var(--s-b,#2C4FB8)"/></linearGradient></defs><g fill="none" stroke="url(#${id})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${P[ic]||P.brain}</g></svg>`}
+// hero: "AI yadro" — aylanuvchi halqalar, orbitadagi nuqtalar, skaner yoyi, ichida bo'lim ikonkasi
+function core(ic){const id='fxc'+(++gid);return `<span class="fx-core-in"><svg class="fx-rings" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--s-a,#5B8CFF)"/><stop offset="1" stop-color="var(--s-b,#2C4FB8)" stop-opacity=".25"/></linearGradient></defs>
+ <g class="r1"><circle cx="60" cy="60" r="56" fill="none" stroke="url(#${id})" stroke-width="1.5" stroke-dasharray="2 6"/><circle cx="60" cy="4" r="3" fill="var(--s-a,#5B8CFF)"/></g>
+ <g class="r2"><circle cx="60" cy="60" r="45" fill="none" stroke="url(#${id})" stroke-width="2.4" stroke-dasharray="60 26 14 26"/><circle cx="105" cy="60" r="2.6" fill="#fff"/></g>
+ <g class="r3"><circle cx="60" cy="60" r="35" fill="none" stroke="var(--s-a,#5B8CFF)" stroke-opacity=".5" stroke-width="1" stroke-dasharray="1 4"/><circle cx="25" cy="60" r="2" fill="var(--s-a,#5B8CFF)"/><circle cx="60" cy="95" r="2" fill="#fff"/></g>
+ <path class="r4" d="M60 14a46 46 0 0 1 46 46" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="2" stroke-linecap="round"/>
+ <g class="nn" stroke="var(--s-a,#5B8CFF)" stroke-width="1" fill="none" stroke-opacity=".55">${[[60,60,8,24],[60,60,112,30],[60,60,14,98],[60,60,104,100],[60,60,60,-2]].map(([a,b,c,d],i)=>`<path d="M${a} ${b}L${c} ${d}"/><circle class="pulse" style="animation-delay:${i*.45}s;--x:${c-a}px;--y:${d-b}px" cx="${a}" cy="${b}" r="2" fill="#fff" stroke="none"/>`).join('')}</g></svg><span class="fx-orb">${icon(ic,'xl')}</span></span>`}
+function heroIc(){const p=location.pathname;return /\/kids\//.test(p)?'kids':/\/checker\/writing/.test(p)?'pen':/\/checker\/speaking/.test(p)?'mic':/\/checker\/teacher/.test(p)?'cap':/\/checker\//.test(p)?'shield':/\/skills\//.test(p)?(/listen/.test(p)?'head':/read/.test(p)?'read':/speak/.test(p)?'mic':/writ/.test(p)?'pen':'bolt'):/\/aok\d\//.test(p)?'book':'brain'}
+function upgradeHero(){if(root.dataset.zone==='kids')return;document.querySelectorAll('.bhead span.big:not([data-fxc])').forEach(b=>{b.dataset.fxc=1;b.classList.add('fx-core');b.innerHTML=core(b.dataset.ic||heroIc())})}
+
+/* ---------- qo'llash ---------- */
+function zone(){const p=location.pathname;if(!root.dataset.zone)root.dataset.zone=/\/kids\//.test(p)?'kids':/\/aok\d\/unit-|\/skills\/.+\.html/.test(p)?'read':'site'}
+function apply(){cur=season();curF=fest();if(on()){root.dataset.season=cur;if(curF)root.dataset.fest=curF;else delete root.dataset.fest}else{delete root.dataset.season;delete root.dataset.fest}
+ deco();festUI();sky.reset();document.dispatchEvent(new CustomEvent('aok:fx',{detail:{season:cur,fest:curF,on:on()}}))}
 function set(s){LS.set('aok-season',s==='auto'?null:s);apply()}
+function setFest(f){LS.set('aok-fest',f==='auto'?null:f);LS.set('aok-rib-x',null);apply()}
+function setOn(v){LS.set('aok-fx',v?null:'off');apply()}
 
-/* ---------- jonli tugmalar: to'lqin (ripple) ---------- */
-const RIP='.fx-btn,.fx-rip-on,.bnav>*,.drw>a,.drw .it,.seg3 button,.nav-burger';
+/* ---------- jonli tugmalar: to'lqin ---------- */
+const RIP='.fx-btn,.fx-rip-on,.bnav>*,.drw>a,.drw .it,.seg3 button,.nav-burger,.kz-btn';
 document.addEventListener('pointerdown',e=>{if(RM.matches)return;const b=e.target.closest(RIP);if(!b)return;const r=b.getBoundingClientRect();const s=Math.max(r.width,r.height)*2.2;
  const k=document.createElement('span');k.className='fx-rip';k.style.cssText=`width:${s}px;height:${s}px;left:${e.clientX-r.left-s/2}px;top:${e.clientY-r.top-s/2}px`;
  const host=b.querySelector(':scope>.fx-clip')||b;if(getComputedStyle(host).position==='static')host.style.position='relative';if(host===b)b.style.overflow=b.style.overflow||'hidden';host.appendChild(k);setTimeout(()=>k.remove(),650)},{passive:true});
-/* fx-btn ichiga yaltirash qatlami */
 const prep=()=>document.querySelectorAll('.fx-btn:not([data-fxp])').forEach(b=>{b.dataset.fxp=1;const c=document.createElement('span');c.className='fx-clip';b.prepend(c)});
-/* drawer bandlari ketma-ketligi */
 const stag=()=>{const d=document.querySelector('.drw');if(d)[...d.children].forEach((x,i)=>x.style.setProperty('--i',i))};
 
-/* ---------- konfetti va raqam sanash ---------- */
 function confetti(x,y,n=26){if(RM.matches)return;const cs=getComputedStyle(root);const col=[cs.getPropertyValue('--s-a'),cs.getPropertyValue('--s-b'),'#7DFFB0','#FFD04D','#FF7AA8','#7CC4FF'];
  for(let i=0;i<n;i++){const e=document.createElement('i');e.className='fx-conf';e.style.background=col[i%col.length].trim()||'#FFD04D';e.style.left=x+'px';e.style.top=y+'px';document.body.appendChild(e);
   const a=Math.random()*Math.PI*2,v=120+Math.random()*180,dx=Math.cos(a)*v,dy=Math.sin(a)*v-160,rot=Math.random()*720;
@@ -67,8 +158,9 @@ function confetti(x,y,n=26){if(RM.matches)return;const cs=getComputedStyle(root)
 function count(el,to,dec=0,dur=900){const from=parseFloat(el.dataset.v||el.textContent)||0;el.dataset.v=to;if(RM.matches){el.textContent=(+to).toFixed(dec);return}const t0=performance.now();
  const f=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);el.textContent=(from+(to-from)*e).toFixed(dec);if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
 
-window.AOK_FX={set,get,pref,auto,confetti,count,SEAS};
-function boot(){sky.init();apply();prep();stag();new MutationObserver(()=>{prep();stag()}).observe(document.body,{childList:true,subtree:true});
- /* bar keyinroq paydo bo'lsa ham bezak qo'yiladi */ setTimeout(deco,300)}
+window.AOK_FX={set,setFest,setOn,on,get:season,season,fest,festAuto,auto,FI,SN,FEST,FEST_Y,confetti,count,icon,core,toast,remind,SEAS};
+function boot(){zone();sky.init();apply();upgradeHero();prep();stag();
+ let q=0;new MutationObserver(()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;prep();stag();upgradeHero();const bn=document.querySelector('.bnav');if(curF==='newyear'&&on()&&bn&&!bn.querySelector('.fx-gar'))bn.insertAdjacentHTML('afterbegin',garland(Math.max(innerWidth,400)))})}).observe(document.body,{childList:true,subtree:true});
+ setTimeout(()=>{deco();if(!document.querySelector('.fx-rib'))festUI()},300);setTimeout(()=>remind(),1800)}
 document.readyState==='loading'?document.addEventListener('DOMContentLoaded',boot):boot();
 })();

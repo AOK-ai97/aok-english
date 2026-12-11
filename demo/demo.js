@@ -4,13 +4,33 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const FX=window.AOK_FX;const NS='http://www.w3.org/2000/svg';
 const SN={winter:'❄️ Qiş',spring:'🌸 Bahor',summer:'☀️ Yoz',autumn:'🍂 Kuz'};
 /* fasl */
-function seasUI(){const p=FX.pref();$$('#seas button').forEach(b=>b.classList.toggle('on',b.dataset.s===p));$('#seasNote').textContent=p==='auto'?`Avto: hozir ${SN[FX.auto()]} — oy almaşganda özi özgaradi.`:`Sinov: ${SN[p]} (avtomatikka qaytiş — «Avto»).`}
-$$('#seas button').forEach(b=>b.onclick=()=>{FX.set(b.dataset.s);seasUI()});seasUI();
+function seasUI(){const p=localStorage.getItem('aok-season')||'auto';$$('#seas button').forEach(b=>b.classList.toggle('on',b.dataset.s===p));$('#seasNote').textContent=p==='auto'?`Avto: hozir ${SN[FX.auto()]} — oy almaşganda özi özgaradi.`:`Sinov: ${SN[p]} (avtomatikka qaytiş — «Avto»).`}
+$$('#seas button').forEach(b=>b.onclick=()=>{FX.set(b.dataset.s);seasUI()});
+
+/* bezak yoqilgan/o'chiq + eslatma */
+const segOn=$('#segOn');segOn.querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='1')===FX.on()));
+$('#showToast').onclick=()=>{localStorage.removeItem('aok-fx-seen');FX.remind(true)};
+/* bayramlar */
+const FL=[['auto','🔄','Avto'],['newyear','🎄','Yangi yil'],['navruz','🌷','Navro\'z'],['ramazon','🌙','Hayit'],['independence','🇺🇿','Mustaqillik'],['women','💐','8-mart'],['teachers','🍎','Ustozlar kuni'],['lang','📜','Özbek tili'],['none','🚫','Bayramsiz']];
+$('#fest').innerHTML=FL.map(([k,e,t])=>`<button type="button" class="fx-press" data-f="${k}"><b>${e}</b>${t}</button>`).join('');
+const festSel=()=>{const v=localStorage.getItem('aok-fest')||'auto';$$('#fest button').forEach(b=>b.classList.toggle('on',b.dataset.f===v))};festSel();
+$$('#fest button').forEach(b=>b.onclick=()=>{FX.setFest(b.dataset.f);festSel();seasUI();scrollTo({top:0,behavior:'smooth'})});
+const DN=['','yanvar','fevral','mart','aprel','may','iyun','iyul','avgust','sentabr','oktabr','noyabr','dekabr'];const dd=s=>{const [m,d]=s.split('-');return +d+'-'+DN[+m]};
+const NM={newyear:'🎄 Yangi yil',women:'💐 8-mart',navruz:'🌷 Navro\'z',independence:'🇺🇿 Mustaqillik kuni',teachers:'🍎 Ustozlar kuni',lang:'📜 Özbek tili bayrami',ramazon:'🌙 Ramazon hayiti',qurbon:'🌙 Qurbon hayiti'};
+const yr=new Date().getMonth()===11?new Date().getFullYear()+1:new Date().getFullYear();const now=FX.festAuto();
+$('#festTb').innerHTML=[...FX.FEST,...(FX.FEST_Y[yr]||[])].sort((a,b)=>a[1]<b[1]?-1:1).map(([k,a,b])=>`<tr${k===now?' class="now"':''}><td>${NM[k]}${k===now?' — hozir':''}</td><td>${dd(a)} – ${dd(b)}</td></tr>`).join('');
+/* ikonkalar */
+const IC=[['book','AOK kitoblar'],['bolt','Skills'],['shield','Checker'],['pen','Writing'],['mic','Speaking'],['head','Listening'],['read','Reading'],['chart','Natijalar'],['cap','Öqituvçi'],['home','Bosh sahifa'],['brain','AI tahlil'],['kids','Kids']];
+$('#ics').innerHTML=IC.map(([k,t])=>`<figure><span class="fx-tile">${FX.icon(k)}</span>${t}</figure>`).join('');
+/* kids qahramoni faslga qarab */
+const KH={winter:'⛄',spring:'🌷',summer:'😎',autumn:'🦔'},KF={newyear:'🎅',navruz:'🌷',ramazon:'🌙',qurbon:'🌙',independence:'🇺🇿',women:'💐',teachers:'🍎',lang:'📚'};
+seasUI();
+const kz=()=>{$('#kzHero').textContent=(FX.on()&&KF[FX.fest()])||KH[FX.season()]};kz();document.addEventListener('aok:fx',()=>{kz();festSel()});
 $('#openMenu').onclick=()=>{const b=$('.nav-burger');if(b)b.click()};
 /* segmentlar */
 function seg(el,cb){const ind=el.querySelector('.ind'),bs=[...el.querySelectorAll('button')];const mv=()=>{const o=el.querySelector('button.on');if(!o)return;ind.style.left=o.offsetLeft+'px';ind.style.width=o.offsetWidth+'px'};
  bs.forEach(b=>b.addEventListener('click',()=>{bs.forEach(x=>x.classList.toggle('on',x===b));mv();cb&&cb(b)}));mv();addEventListener('resize',mv);setTimeout(mv,300)}
-seg($('#seg1'));seg($('#segB'));seg($('#mb'));
+seg($('#seg1'));seg($('#segOn'),b=>FX.setOn(b.dataset.v==='1'));seg($('#segB'));seg($('#mb'));
 $('#sw1').onclick=e=>e.currentTarget.classList.toggle('on');
 $('#btnGo').addEventListener('click',e=>{const r=e.currentTarget.getBoundingClientRect();FX.confetti(r.left+r.width/2,r.top)});
 /* ko'rinishga kirganda ishga tushadi */

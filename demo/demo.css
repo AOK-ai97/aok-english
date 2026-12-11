@@ -88,3 +88,40 @@
 @keyframes pop{40%{transform:scale(1.05)}}@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 .dm-arrow{text-align:center;font-size:26px;animation:bob 1.4s ease-in-out infinite}@keyframes bob{50%{transform:translateY(6px)}}
 @media (prefers-reduced-motion:reduce){.lv-fill,.lv-fill::after,.dm-arrow{animation:none}}
+/* bayramlar */
+.dm-fest{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.dm-fest button{border:0;border-radius:14px;padding:9px 4px 8px;background:var(--tint);color:var(--ink);font:700 11.5px/1.2 var(--body);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;transition:transform .15s,background .3s,color .3s}
+.dm-fest button b{font-size:20px;font-family:"Noto Color Emoji","Apple Color Emoji",sans-serif}
+.dm-fest button.on{background:linear-gradient(145deg,var(--s-a),var(--s-b));color:#fff;transform:translateY(-2px);box-shadow:0 8px 16px -8px var(--s-glow)}
+.dm-tb{width:100%;margin-top:12px;border-collapse:collapse;font-size:13px}
+.dm-tb td{padding:6px 4px;border-bottom:1px dashed var(--line)}.dm-tb td:last-child{text-align:right;color:var(--muted);white-space:nowrap}
+.dm-tb tr.now td{font-weight:800;color:var(--ink)}
+/* ikonkalar */
+.dm-ics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 8px;justify-items:center}
+.dm-ics figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:7px;font:700 11.5px var(--body);color:var(--muted);text-align:center}
+/* kids */
+.kz-card{position:relative;height:230px;border-radius:26px;overflow:hidden;background:linear-gradient(180deg,#6FD3FF 0%,#B6ECFF 70%,#8BE07A 70%,#5CC94A 100%);box-shadow:inset 0 -6px 0 rgba(0,0,0,.08)}
+html[data-season="winter"] .kz-card{background:linear-gradient(180deg,#7FB8FF 0%,#CFE6FF 70%,#fff 70%,#E6F1FF 100%)}
+html[data-season="autumn"] .kz-card{background:linear-gradient(180deg,#FFC27A 0%,#FFE3B8 70%,#E8A040 70%,#C9782A 100%)}
+html[data-season="spring"] .kz-card{background:linear-gradient(180deg,#FFB7D9 0%,#FFE4F0 70%,#8BE07A 70%,#5CC94A 100%)}
+.kz-cloud{position:absolute;width:70px;height:24px;background:#fff;border-radius:20px;opacity:.95;animation:kzCloud 14s linear infinite}
+.kz-cloud::before,.kz-cloud::after{content:"";position:absolute;background:#fff;border-radius:50%}
+.kz-cloud::before{width:30px;height:30px;left:10px;top:-14px}.kz-cloud::after{width:24px;height:24px;left:34px;top:-10px}
+.kz-cloud.c1{top:28px;left:-80px}.kz-cloud.c2{top:66px;left:-80px;animation-delay:-7s;transform:scale(.7)}
+@keyframes kzCloud{to{left:110%}}
+.kz-rocket{position:absolute;right:26px;top:24px;width:62px;animation:kzFly 2.4s ease-in-out infinite}
+@keyframes kzFly{0%,100%{transform:translateY(0) rotate(6deg)}50%{transform:translateY(-14px) rotate(-4deg)}}
+.kz-fl,.kz-fl2{transform-box:fill-box;transform-origin:50% 0;animation:icFlame .18s ease-in-out infinite alternate}
+.kz-hero{position:absolute;left:18px;bottom:44px;font-size:56px;line-height:1;animation:kzHop 1.6s cubic-bezier(.3,1.6,.5,1) infinite;font-family:"Noto Color Emoji","Apple Color Emoji",sans-serif}
+@keyframes kzHop{0%,100%{transform:translateY(0) scale(1,1)}40%{transform:translateY(-16px) scale(.95,1.05)}60%{transform:translateY(0) scale(1.1,.9)}}
+.kz-abc{position:absolute;left:96px;bottom:22px;display:flex;gap:5px}
+.kz-abc span{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font:900 17px var(--display);color:#fff;background:var(--c);box-shadow:0 4px 0 rgba(0,0,0,.18);animation:kzJump 1.2s var(--d) ease-in-out infinite}
+@keyframes kzJump{0%,60%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(-14px) rotate(-8deg)}}
+.kz-title{position:absolute;left:18px;top:18px;font:900 26px var(--display);color:#fff;text-shadow:0 3px 0 #2B6FD8,0 6px 14px rgba(0,0,0,.2);animation:jelly 2.6s ease-in-out infinite}
+.kz-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.kz-tile{border:0;border-radius:20px;padding:12px 2px 9px;background:color-mix(in srgb,var(--kc) 18%,var(--surface));color:var(--ink);font:800 12px var(--body);display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;box-shadow:0 4px 0 color-mix(in srgb,var(--kc) 45%,transparent);transition:transform .1s}
+.kz-tile b{font-size:30px;line-height:1;font-family:"Noto Color Emoji","Apple Color Emoji",sans-serif;animation:kzWig 2.2s ease-in-out infinite}
+.kz-tile:nth-child(2) b{animation-delay:.3s}.kz-tile:nth-child(3) b{animation-delay:.6s}.kz-tile:nth-child(4) b{animation-delay:.9s}
+.kz-tile:active{transform:translateY(3px) scale(.96)}
+@keyframes kzWig{0%,70%,100%{transform:rotate(0)}80%{transform:rotate(-12deg)}90%{transform:rotate(10deg)}}
+.bhead .big.fx-core{margin-right:4px}
