@@ -125,13 +125,38 @@ const P={
  kids:'<path d="M12 2c3 2.5 4.5 6 4.5 10L14 15h-4l-2.5-3C7.5 8 9 4.5 12 2Z"/><circle cx="12" cy="9" r="1.8"/><path d="M8 13 5 16l3 1M16 13l3 3-3 1"/><path class="a-flame" d="M10.5 17c0 2 .7 3.5 1.5 5 .8-1.5 1.5-3 1.5-5"/>'};
 let gid=0;
 function icon(ic,cls=''){const id='fxg'+(++gid);return `<svg class="fx-ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--s-a,#5B8CFF)"/><stop offset="1" stop-color="var(--s-b,#2C4FB8)"/></linearGradient></defs><g fill="none" stroke="url(#${id})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${P[ic]||P.brain}</g></svg>`}
-// hero: "AI yadro" — aylanuvchi halqalar, orbitadagi nuqtalar, skaner yoyi, ichida bo'lim ikonkasi
-function core(ic){const id='fxc'+(++gid);return `<span class="fx-core-in"><svg class="fx-rings" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--s-a,#5B8CFF)"/><stop offset="1" stop-color="var(--s-b,#2C4FB8)" stop-opacity=".25"/></linearGradient></defs>
- <g class="r1"><circle cx="60" cy="60" r="56" fill="none" stroke="url(#${id})" stroke-width="1.5" stroke-dasharray="2 6"/><circle cx="60" cy="4" r="3" fill="var(--s-a,#5B8CFF)"/></g>
- <g class="r2"><circle cx="60" cy="60" r="45" fill="none" stroke="url(#${id})" stroke-width="2.4" stroke-dasharray="60 26 14 26"/><circle cx="105" cy="60" r="2.6" fill="#fff"/></g>
- <g class="r3"><circle cx="60" cy="60" r="35" fill="none" stroke="var(--s-a,#5B8CFF)" stroke-opacity=".5" stroke-width="1" stroke-dasharray="1 4"/><circle cx="25" cy="60" r="2" fill="var(--s-a,#5B8CFF)"/><circle cx="60" cy="95" r="2" fill="#fff"/></g>
- <path class="r4" d="M60 14a46 46 0 0 1 46 46" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="2" stroke-linecap="round"/>
- <g class="nn" stroke="var(--s-a,#5B8CFF)" stroke-width="1" fill="none" stroke-opacity=".55">${[[60,60,8,24],[60,60,112,30],[60,60,14,98],[60,60,104,100],[60,60,60,-2]].map(([a,b,c,d],i)=>`<path d="M${a} ${b}L${c} ${d}"/><circle class="pulse" style="animation-delay:${i*.45}s;--x:${c-a}px;--y:${d-b}px" cx="${a}" cy="${b}" r="2" fill="#fff" stroke="none"/>`).join('')}</g></svg><span class="fx-orb">${icon(ic,'xl')}</span></span>`}
+// hero: 8 xil zamonaviy "yadro" (A–H). Tanlov: html[data-core] yoki localStorage 'aok-core'
+const SA='var(--s-a,#5B8CFF)',SB='var(--s-b,#2C4FB8)';
+const grad=id=>`<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${SA}"/><stop offset="1" stop-color="${SB}" stop-opacity=".25"/></linearGradient></defs>`;
+const orb=ic=>`<span class="fx-orb">${icon(ic,'xl')}</span>`;
+const CORES={
+ A:(ic,id)=>`<svg class="fx-rings" viewBox="0 0 120 120" aria-hidden="true">${grad(id)}
+  <g class="r1"><circle cx="60" cy="60" r="56" fill="none" stroke="url(#${id})" stroke-width="1.5" stroke-dasharray="2 6"/><circle cx="60" cy="4" r="3" fill="${SA}"/></g>
+  <g class="r2"><circle cx="60" cy="60" r="45" fill="none" stroke="url(#${id})" stroke-width="2.4" stroke-dasharray="60 26 14 26"/><circle cx="105" cy="60" r="2.6" fill="#fff"/></g>
+  <g class="r3"><circle cx="60" cy="60" r="35" fill="none" stroke="${SA}" stroke-opacity=".5" stroke-width="1" stroke-dasharray="1 4"/><circle cx="25" cy="60" r="2" fill="${SA}"/><circle cx="60" cy="95" r="2" fill="#fff"/></g>
+  <path class="r4" d="M60 14a46 46 0 0 1 46 46" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="2" stroke-linecap="round"/>
+  <g class="nn" stroke="${SA}" stroke-width="1" fill="none" stroke-opacity=".55">${[[8,24],[112,30],[14,98],[104,100],[60,-2]].map(([c,d],i)=>`<path d="M60 60L${c} ${d}"/><circle class="pulse" style="animation-delay:${i*.45}s;--x:${c-60}px;--y:${d-60}px" cx="60" cy="60" r="2" fill="#fff" stroke="none"/>`).join('')}</g></svg>${orb(ic)}`,
+ // B — golografik kub (3D)
+ B:ic=>`<span class="cB-scene"><span class="cB-cube">${['f','b','l','r','t','d'].map(f=>`<i class="cB-${f}"></i>`).join('')}</span></span><span class="cB-floor"></span>${orb(ic)}`,
+ // C — suyuq shar (morf + aylanuvchi gradient)
+ C:ic=>`<span class="cC-blob"></span><span class="cC-blob b2"></span><span class="cC-glass">${icon(ic,'xl')}</span>`,
+ // D — radar
+ D:(ic,id)=>`<svg class="cD" viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="${SA}" stroke-opacity=".45"><circle cx="60" cy="60" r="56"/><circle cx="60" cy="60" r="40"/><circle cx="60" cy="60" r="24"/><path d="M4 60h112M60 4v112" stroke-dasharray="2 4"/></g>${[[30,36,0],[88,44,1.1],[78,90,2.2],[38,84,.6]].map(([x,y,d])=>`<circle class="cD-b" style="animation-delay:${d}s" cx="${x}" cy="${y}" r="3.2" fill="#fff"/>`).join('')}</svg><span class="cD-sweep"></span>${orb(ic)}`,
+ // E — neyron tarmoq
+ E:(ic,id)=>{const N=[[60,8],[100,24],[114,62],[98,100],[60,114],[22,100],[6,62],[20,24],[40,40],[82,38],[86,80],[36,82]];const L=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,0],[8,9],[9,10],[10,11],[11,8],[0,8],[1,9],[2,10],[3,10],[4,11],[5,11],[6,8],[7,8],[0,9],[2,9]];
+  return `<svg class="cE" viewBox="0 0 120 120" aria-hidden="true">${grad(id)}<g stroke="url(#${id})" stroke-width="1.1" opacity=".8">${L.map(([a,b])=>`<path id="${id}l${a}_${b}" d="M${N[a][0]} ${N[a][1]}L${N[b][0]} ${N[b][1]}"/>`).join('')}</g>
+  ${L.filter((_,i)=>i%2===0).map(([a,b],i)=>`<circle r="2.2" fill="#fff"><animateMotion dur="${1.6+(i%4)*.4}s" begin="${(i*.3).toFixed(1)}s" repeatCount="indefinite"><mpath href="#${id}l${a}_${b}"/></animateMotion></circle>`).join('')}
+  ${N.map(([x,y],i)=>`<circle class="cE-n" style="animation-delay:${(i*.17).toFixed(2)}s" cx="${x}" cy="${y}" r="${i>7?3.4:2.6}" fill="${i>7?'#fff':SA}"/>`).join('')}</svg>${orb(ic)}`},
+ // F — ekvalayzer halqa
+ F:ic=>`<span class="cF">${[...Array(40)].map((_,i)=>`<i style="transform:rotate(${i*9}deg);--d:${((i*37)%40)/40*1.2}s"></i>`).join('')}</span>${orb(ic)}`,
+ // G — atom
+ G:(ic,id)=>`<svg class="cG" viewBox="0 0 120 120" aria-hidden="true">${grad(id)}${[0,60,120].map((r,i)=>`<g transform="rotate(${r} 60 60)"><ellipse id="${id}e${i}" cx="60" cy="60" rx="56" ry="20" fill="none" stroke="url(#${id})" stroke-width="1.6"/><circle r="3.4" fill="#fff" class="cG-e"><animateMotion dur="${2+i*.5}s" repeatCount="indefinite" path="M4 60a56 20 0 1 0 112 0a56 20 0 1 0 -112 0"/></circle></g>`).join('')}</svg>${orb(ic)}`,
+ // H — olti burchakli portal
+ H:(ic,id)=>{const hx=r=>[...Array(6)].map((_,i)=>{const a=Math.PI/3*i-Math.PI/2;return (60+r*Math.cos(a)).toFixed(1)+','+(60+r*Math.sin(a)).toFixed(1)}).join(' ');
+  return `<svg class="cH" viewBox="0 0 120 120" aria-hidden="true">${grad(id)}<polygon class="h1" points="${hx(57)}" fill="none" stroke="url(#${id})" stroke-width="2" stroke-dasharray="14 6"/><polygon class="h2" points="${hx(46)}" fill="none" stroke="${SA}" stroke-width="1.2" stroke-opacity=".7"/><polygon class="h3" points="${hx(36)}" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="3 5"/><polygon class="h4" points="${hx(57)}" fill="none" stroke="#fff" stroke-width="2.4" stroke-dasharray="20 300"/></svg>${orb(ic)}`}};
+const CORE_NAMES={A:'AI yadro',B:'Golografik kub',C:'Suyuq shar',D:'Radar',E:'Neyron tarmoq',F:'Ekvalayzer halqa',G:'Atom',H:'Olti burçak portal'};
+function core(ic,v){v=v||LS.get('aok-core')||root.dataset.core||'A';if(!CORES[v])v='A';const id='fxc'+(++gid);return `<span class="fx-core-in fx-c${v}">${CORES[v](ic,id)}</span>`}
+function setCore(v){LS.set('aok-core',v);document.querySelectorAll('.bhead span.big[data-fxc]').forEach(b=>{b.innerHTML=core(b.dataset.ic||heroIc())})}
 function heroIc(){const p=location.pathname;return /\/kids\//.test(p)?'kids':/\/checker\/writing/.test(p)?'pen':/\/checker\/speaking/.test(p)?'mic':/\/checker\/teacher/.test(p)?'cap':/\/checker\//.test(p)?'shield':/\/skills\//.test(p)?(/listen/.test(p)?'head':/read/.test(p)?'read':/speak/.test(p)?'mic':/writ/.test(p)?'pen':'bolt'):/\/aok\d\//.test(p)?'book':'brain'}
 function upgradeHero(){if(root.dataset.zone==='kids')return;document.querySelectorAll('.bhead span.big:not([data-fxc])').forEach(b=>{b.dataset.fxc=1;b.classList.add('fx-core');b.innerHTML=core(b.dataset.ic||heroIc())})}
 
@@ -158,7 +183,7 @@ function confetti(x,y,n=26){if(RM.matches)return;const cs=getComputedStyle(root)
 function count(el,to,dec=0,dur=900){const from=parseFloat(el.dataset.v||el.textContent)||0;el.dataset.v=to;if(RM.matches){el.textContent=(+to).toFixed(dec);return}const t0=performance.now();
  const f=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);el.textContent=(from+(to-from)*e).toFixed(dec);if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
 
-window.AOK_FX={set,setFest,setOn,on,get:season,season,fest,festAuto,auto,FI,SN,FEST,FEST_Y,confetti,count,icon,core,toast,remind,SEAS};
+window.AOK_FX={setCore,CORE_NAMES,set,setFest,setOn,on,get:season,season,fest,festAuto,auto,FI,SN,FEST,FEST_Y,confetti,count,icon,core,toast,remind,SEAS};
 function boot(){zone();sky.init();apply();upgradeHero();prep();stag();
  let q=0;new MutationObserver(()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;prep();stag();upgradeHero();const bn=document.querySelector('.bnav');if(curF==='newyear'&&on()&&bn&&!bn.querySelector('.fx-gar'))bn.insertAdjacentHTML('afterbegin',garland(Math.max(innerWidth,400)))})}).observe(document.body,{childList:true,subtree:true});
  setTimeout(()=>{deco();if(!document.querySelector('.fx-rib'))festUI()},300);setTimeout(()=>remind(),1800)}

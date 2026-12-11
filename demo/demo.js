@@ -26,6 +26,11 @@ $('#ics').innerHTML=IC.map(([k,t])=>`<figure><span class="fx-tile">${FX.icon(k)}
 const KH={winter:'⛄',spring:'🌷',summer:'😎',autumn:'🦔'},KF={newyear:'🎅',navruz:'🌷',ramazon:'🌙',qurbon:'🌙',independence:'🇺🇿',women:'💐',teachers:'🍎',lang:'📚'};
 seasUI();
 const kz=()=>{$('#kzHero').textContent=(FX.on()&&KF[FX.fest()])||KH[FX.season()]};kz();document.addEventListener('aok:fx',()=>{kz();festSel()});
+/* hero variantlari */
+const CI=['brain','book','shield','pen','mic','head','chart','bolt'];
+$('#cores').innerHTML=Object.keys(FX.CORE_NAMES).map((k,i)=>`<button type="button" class="dm-core" data-c="${k}"><span class="big fx-core dm-cv">${FX.core(CI[i],k)}</span><b>${k}</b><small>${FX.CORE_NAMES[k]}</small></button>`).join('');
+const coreSel=()=>{const v=localStorage.getItem('aok-core')||'A';$$('#cores .dm-core').forEach(b=>b.classList.toggle('on',b.dataset.c===v))};coreSel();
+$$('#cores .dm-core').forEach(b=>b.onclick=()=>{FX.setCore(b.dataset.c);coreSel();scrollTo({top:0,behavior:'smooth'})});
 $('#openMenu').onclick=()=>{const b=$('.nav-burger');if(b)b.click()};
 /* segmentlar */
 function seg(el,cb){const ind=el.querySelector('.ind'),bs=[...el.querySelectorAll('button')];const mv=()=>{const o=el.querySelector('button.on');if(!o)return;ind.style.left=o.offsetLeft+'px';ind.style.width=o.offsetWidth+'px'};

@@ -165,3 +165,52 @@ html[data-zone="kids"]{--kz1:#FF7AA8;--kz2:#FFD04D;--kz3:#4DD9FF;--kz4:#7DDB5A;-
 .fx-rings .nn .pulse{animation:nnP 2.2s ease-in infinite;opacity:0}
 @keyframes nnP{0%{transform:translate(0,0);opacity:0}15%{opacity:1}100%{transform:translate(var(--x),var(--y));opacity:0}}
 .fx-rings .nn{mask:radial-gradient(circle at 50% 50%,transparent 26%,#000 30%)}
+
+/* ===== hero variantlari B–H ===== */
+.fx-core-in>*{pointer-events:none}
+/* B kub */
+.fx-cB{perspective:340px}
+.cB-scene{position:absolute;inset:14%;transform-style:preserve-3d}
+.cB-cube{position:absolute;inset:0;transform-style:preserve-3d;animation:cbRot 9s linear infinite}
+.cB-cube i{position:absolute;inset:0;border:1.6px solid var(--s-a);background:linear-gradient(135deg,color-mix(in srgb,var(--s-a) 22%,transparent),transparent 70%);box-shadow:0 0 14px var(--s-glow) inset,0 0 10px var(--s-glow)}
+.cB-f{transform:translateZ(43px)}.cB-b{transform:rotateY(180deg) translateZ(43px)}.cB-l{transform:rotateY(-90deg) translateZ(43px)}.cB-r{transform:rotateY(90deg) translateZ(43px)}.cB-t{transform:rotateX(90deg) translateZ(43px)}.cB-d{transform:rotateX(-90deg) translateZ(43px)}
+@keyframes cbRot{from{transform:rotateX(-22deg) rotateY(0)}to{transform:rotateX(-22deg) rotateY(360deg)}}
+.cB-floor{position:absolute;left:10%;right:10%;bottom:-4%;height:16%;border-radius:50%;background:radial-gradient(var(--s-glow),transparent 70%);animation:fxBreath 3s ease-in-out infinite}
+.fx-cB .fx-orb{width:40%;height:40%;background:radial-gradient(circle,rgba(255,255,255,.25),transparent 70%);box-shadow:none;animation:cbFloat 3s ease-in-out infinite}
+@keyframes cbFloat{50%{transform:translate(-50%,-58%)}}
+/* C suyuq shar */
+.cC-blob{position:absolute;inset:8%;background:conic-gradient(from 0deg,var(--s-a),#fff,var(--s-b),#7DFFB0,var(--s-a));animation:ccMorph 7s ease-in-out infinite,fxSpin 6s linear infinite;filter:blur(1px) saturate(1.3);box-shadow:0 0 40px var(--s-glow)}
+.cC-blob.b2{inset:16%;opacity:.6;mix-blend-mode:screen;animation:ccMorph 5s ease-in-out infinite reverse,fxSpin 4s linear infinite reverse;filter:blur(6px)}
+@keyframes ccMorph{0%,100%{border-radius:42% 58% 63% 37%/45% 41% 59% 55%}33%{border-radius:63% 37% 40% 60%/58% 62% 38% 42%}66%{border-radius:38% 62% 55% 45%/37% 55% 45% 63%}}
+.cC-glass{position:absolute;inset:27%;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.16);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45),0 8px 20px rgba(0,0,0,.25)}
+.cC-glass .fx-ic{width:60%;height:60%}.cC-glass .fx-ic g{stroke:#fff}
+/* D radar */
+.cD{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 4px var(--s-glow))}
+.cD-sweep{position:absolute;inset:3%;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 70%,color-mix(in srgb,var(--s-a) 60%,transparent) 97%,#fff 100%);animation:fxSpin 2.6s linear infinite;mask:radial-gradient(circle,#000 69%,transparent 70%)}
+.cD-b{animation:cdB 2.6s ease-out infinite;opacity:0}
+@keyframes cdB{0%,5%{opacity:0;r:1}10%{opacity:1;r:4.2}100%{opacity:0;r:2}}
+.fx-cD .fx-orb{width:38%;height:38%}
+/* E neyron */
+.cE{position:absolute;inset:0;width:100%;height:100%;animation:fxSpin 40s linear infinite;filter:drop-shadow(0 0 5px var(--s-glow))}
+.cE-n{animation:ceN 2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes ceN{50%{transform:scale(1.6);opacity:.6}}
+.fx-cE .fx-orb{width:40%;height:40%}
+/* F ekvalayzer */
+.cF{position:absolute;inset:0}
+.cF i{position:absolute;left:50%;top:50%;width:4px;height:50%;margin-left:-2px;transform-origin:50% 0;pointer-events:none}
+.cF i::before{content:"";position:absolute;left:0;right:0;top:62%;height:30%;border-radius:3px;background:linear-gradient(var(--s-a),#fff);transform-origin:50% 0;animation:cfEq .7s var(--d) ease-in-out infinite alternate;box-shadow:0 0 6px var(--s-glow)}
+@keyframes cfEq{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+.fx-cF{animation:fxSpin 20s linear infinite}.fx-cF .fx-orb{width:52%;height:52%}.fx-cF .fx-orb .fx-ic{animation:fxSpin 20s linear infinite reverse}
+/* G atom */
+.cG{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 5px var(--s-glow));animation:fxSpin 24s linear infinite}
+.cG-e{filter:drop-shadow(0 0 4px #fff)}
+.fx-cG .fx-orb{width:40%;height:40%}
+/* H portal */
+.cH{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 6px var(--s-glow))}
+.cH polygon{transform-origin:60px 60px}
+.cH .h1{animation:fxSpin 12s linear infinite}.cH .h2{animation:fxSpin 8s linear infinite reverse}.cH .h3{animation:fxSpin 5s linear infinite}
+.cH .h4{animation:chRun 2.4s linear infinite}
+@keyframes chRun{to{stroke-dashoffset:-320}}
+.fx-cH .fx-orb{width:44%;height:44%;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);border-radius:0;animation:chGl 4s infinite}
+@keyframes chGl{0%,92%,100%{transform:translate(-50%,-50%)}93%{transform:translate(-46%,-50%);filter:hue-rotate(60deg)}95%{transform:translate(-53%,-49%)}97%{transform:translate(-50%,-51%);filter:none}}
+@media (prefers-reduced-motion:reduce){.fx-core-in *{animation:none!important}}

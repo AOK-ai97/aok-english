@@ -125,3 +125,9 @@ html[data-season="spring"] .kz-card{background:linear-gradient(180deg,#FFB7D9 0%
 .kz-tile:active{transform:translateY(3px) scale(.96)}
 @keyframes kzWig{0%,70%,100%{transform:rotate(0)}80%{transform:rotate(-12deg)}90%{transform:rotate(10deg)}}
 .bhead .big.fx-core{margin-right:4px}
+.dm-cores{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.dm-core{border:0;border-radius:20px;padding:14px 8px 10px;background:var(--s-hero,linear-gradient(160deg,#0E1B33,#1F3864));color:#fff;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;position:relative;transition:transform .2s,box-shadow .2s}
+.dm-core .dm-cv{display:block;width:104px;height:104px;margin-bottom:6px;position:relative}
+.dm-core b{font:800 18px var(--display)}.dm-core small{font:600 12px var(--body);opacity:.8}
+.dm-core.on{box-shadow:0 0 0 3px var(--s-a),0 12px 24px -10px var(--s-glow);transform:translateY(-2px)}
+.dm-core.on::after{content:"✓";position:absolute;right:10px;top:8px;width:22px;height:22px;border-radius:50%;background:var(--s-a);color:#fff;font:800 13px/22px var(--body)}
