@@ -329,15 +329,32 @@ body.sp-live .cam{width:clamp(96px,14vw,170px);height:auto;aspect-ratio:4/3}
 .ttp>*,.ck-form>*,.tabp>*{min-width:0}
 #rTable,.tabp .rep-tb-w{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
 /* Öqituvçi paneli — bosh ekran plitkalar */
-.th-hub{display:grid;gap:12px;margin:6px 0 10px}.th-hub[hidden],.th-head[hidden]{display:none}
-.th-big{display:grid;grid-template-columns:1fr 1fr;gap:12px}.th-small{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.th-t{font:inherit;border:0;cursor:pointer;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:16px 8px;background:#EEF3FA;color:#1F3864;transition:transform .15s,box-shadow .15s}
-.th-t:hover{transform:translateY(-3px);box-shadow:0 8px 20px rgba(31,56,100,.16)}.th-t:active{transform:translateY(0)}.th-t:focus-visible{outline:3px solid #f2c200;outline-offset:2px}
-.th-t i{font-style:normal;font-size:30px;line-height:1}.th-t b{font-size:16px}.th-t small{font-size:12.5px;font-weight:600;opacity:.85}
-.th-big .th-t{min-height:150px;color:#fff}.th-big .th-t i{font-size:44px}.th-big .th-t b{font-size:24px}
+.thub .ttabs,.thub #kMode{display:none!important}
+.tlog{max-width:620px;margin:0 auto}.tlog-h{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.tlog-ic{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font-size:28px;background:linear-gradient(135deg,#1F3864,#2E5FA8);box-shadow:0 8px 18px rgba(31,56,100,.3)}
+.tlog-h b{display:block;font:800 24px/1.1 'Bricolage Grotesque',system-ui,sans-serif;color:#1F3864}.tlog-h small{color:#5b6b82;font-size:14px}
+.tlog #t_code{font-size:22px;letter-spacing:6px;text-align:center;padding:14px}
+.kgo .kgo-b{min-height:130px;border-radius:20px!important;color:#fff!important;border:0!important;box-shadow:0 12px 24px -10px rgba(20,40,80,.45)}
+#goLogin{background:linear-gradient(135deg,#1F5FBF,#3E86E8)!important}#goLoginS{background:linear-gradient(135deg,#E2502F,#F08A5D)!important}
+.kgo-b i{font-size:38px!important}.kgo-b b{font-size:22px}
+.th-hello{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:20px;margin-bottom:14px;color:#fff;background:linear-gradient(120deg,#13284d,#1F3864 55%,#2c4f8a);box-shadow:0 14px 30px -16px rgba(10,25,55,.6);position:relative;overflow:hidden}
+.th-hello::after{content:"";position:absolute;right:-40px;top:-60px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(168,216,107,.35),transparent 65%)}
+.th-av{width:58px;height:58px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:30px;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 2px rgba(168,216,107,.6)}
+.th-hi small{display:block;opacity:.75;font-size:13px;text-transform:capitalize}.th-hi b{display:block;font:800 22px/1.15 'Bricolage Grotesque',system-ui,sans-serif}
+.th-gs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.th-gs span{font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.12)}
+.th-hub{display:grid;gap:14px;margin:0 0 10px}.th-hub[hidden],.th-head[hidden]{display:none}
+.th-big{display:grid;grid-template-columns:1fr 1fr;gap:14px}.th-small{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.th-t{font:inherit;border:0;cursor:pointer;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:16px 10px;color:#1F3864;transition:transform .2s,box-shadow .2s}
+.th-t:focus-visible{outline:3px solid #f2c200;outline-offset:2px}
+.th-t i{font-style:normal;line-height:1}
+.th-big .th-t{min-height:170px;color:#fff;box-shadow:0 16px 30px -14px rgba(20,40,80,.55);position:relative;overflow:hidden}.th-big .th-t i{font-size:50px}.th-big .th-t b{font:800 28px/1 'Bricolage Grotesque',system-ui,sans-serif}.th-big .th-t small{font-size:13px;font-weight:700;opacity:.9;background:rgba(255,255,255,.18);padding:4px 10px;border-radius:999px;margin-top:4px}
 .th-writing{background:linear-gradient(135deg,#1F5FBF,#3E86E8)}.th-speaking{background:linear-gradient(135deg,#E2502F,#F08A5D)}
+.th-s{flex-direction:row;justify-content:flex-start;gap:12px;text-align:left;background:#fff;box-shadow:0 1px 0 rgba(31,56,100,.06),0 0 0 1.5px #E3E9F2;padding:14px}
+.th-s i{width:46px;height:46px;flex:none;border-radius:14px;display:grid;place-items:center;font-size:24px;background:color-mix(in srgb,var(--c) 22%,#fff);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 55%,transparent)}
+.th-s b{display:block;font-size:16px}.th-s small{display:block;font-size:12.5px;color:#6b7787;font-weight:600}
+.th-s:hover{box-shadow:0 0 0 2px var(--c),0 12px 24px -12px rgba(20,40,80,.35)}
 .th-t.wait{opacity:.6;pointer-events:none}
-.th-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#EEF3FA;border-radius:14px;padding:10px 12px;margin-bottom:10px;color:#1F3864}
-.th-head>b{font-size:18px}.th-back{font:inherit;font-weight:700;border:0;border-radius:10px;padding:8px 12px;background:#1F3864;color:#fff;cursor:pointer}
-.th-sub{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}.th-sub button{font:inherit;font-weight:700;font-size:14px;border:1.5px solid #c9d3e0;border-radius:10px;padding:7px 12px;background:#fff;color:#1F3864;cursor:pointer}.th-sub button.on{background:#1F3864;color:#fff;border-color:#1F3864}
-@media(max-width:600px){.th-small{grid-template-columns:repeat(2,minmax(0,1fr))}.th-big .th-t{min-height:120px}.th-sub{margin-left:0;width:100%}}
+.th-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#1F3864;border-radius:16px;padding:10px 12px;margin-bottom:12px;color:#fff;position:sticky;top:8px;z-index:5;box-shadow:0 10px 24px -14px rgba(10,25,55,.6)}
+.th-head>b{font-size:18px}.th-back{font:inherit;font-weight:700;border:0;border-radius:10px;padding:8px 12px;background:rgba(255,255,255,.14);color:#fff;cursor:pointer}.th-back:hover{background:rgba(255,255,255,.24)}
+.th-sub{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}.th-sub button{font:inherit;font-weight:700;font-size:14px;border:0;border-radius:10px;padding:8px 14px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}.th-sub button.on{background:#A8D86B;color:#173404}
+@media(max-width:600px){.th-small{grid-template-columns:1fr}.th-big .th-t{min-height:130px}.th-big .th-t i{font-size:40px}.th-sub{margin-left:0;width:100%}.th-hi b{font-size:19px}}

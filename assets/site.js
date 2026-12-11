@@ -214,13 +214,32 @@ new MutationObserver(()=>requestAnimationFrame(sync)).observe(document.body,{sub
 }catch(e){console.log('nav',e)}})();
 ;/* Kattalashuvchi dok — yuqori menyu (kompyuter) */
 (()=>{const nav=document.querySelector('header.bar nav');if(!nav||nav.classList.contains('dock'))return;
-const M=[[/aok1\//,'1','#A8D86B','#173404','A0 → A2'],[/aok2\//,'2','#5BB8E6','#042C53','A2 → B1'],[/aok3\//,'3','#F0815A','#4A1B0C','B1 → B2'],[/aok4\//,'4','#E9B63C','#412402','B2 → C1'],
- [/skills\//,'🧠','#7F77DD','#fff','Grammar · Vocabulary'],[/kids\//,'🧸','#ED93B1','#4B1528','AOK Kids'],[/checker\/teacher/,'👩‍🏫','#E2502F','#fff','Writing · Speaking'],[/checker\//,'✅','#5DCAA5','#04342C','AI Writing · Speaking'],[/mualliflar/,'✍️','#C9D3E0','#1F3864','']];
+const sv=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I={skills:sv('<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>'),kids:sv('<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 007 0"/><path d="M9 9.5h.01M15 9.5h.01"/>'),check:sv('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 12l3 3 5-6"/>'),teach:sv('<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20l4-4 4 4M7 9h6M7 12h10"/>'),auth:sv('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3 3 0 010 6M21 20c0-2.6-1.6-4.8-3.9-5.6"/>')};
+const M=[[/aok1\//,'n1','#A8D86B','A0 → A2'],[/aok2\//,'n2','#5BB8E6','A2 → B1'],[/aok3\//,'n3','#F0815A','B1 → B2'],[/aok4\//,'n4','#E9B63C','B2 → C1'],
+ [/skills\//,'skills','#A99CF5','Grammar · Vocabulary'],[/kids\//,'kids','#F4A6C4','Bolalar uçun'],[/checker\/teacher/,'teach','#FF8A65','Writing · Speaking'],[/checker\//,'check','#5DCAA5','AI tekşiruv'],[/mualliflar/,'auth','#C9D3E0','']];
 nav.classList.add('dock');
 [...nav.querySelectorAll('a')].forEach(a=>{const h=a.getAttribute('href')||'';const m=M.find(x=>x[0].test(h));if(!m)return;const lb=a.textContent.trim();
- a.textContent='';const ic=document.createElement('span');ic.className='dk-ic'+(m[1].length===1&&/\d/.test(m[1])?' num':'');ic.style.cssText=`--bg:${m[2]};--fg:${m[3]}`;ic.textContent=m[1];
- const t=document.createElement('span');t.className='dk-lb';t.innerHTML=`<b></b>${m[4]?`<small>${m[4]}</small>`:''}`;t.querySelector('b').textContent=lb;a.append(ic,t);a.setAttribute('aria-label',lb)});
+ a.textContent='';a.style.setProperty('--c',m[2]);const ic=document.createElement('span');
+ if(m[1][0]==='n'){ic.className='dk-ic num';ic.innerHTML=`<small>AOK</small>${m[1].slice(1)}`}else{ic.className='dk-ic';ic.innerHTML=I[m[1]]}
+ const t=document.createElement('span');t.className='dk-t';t.textContent=lb;
+ const tip=document.createElement('span');tip.className='dk-lb';tip.textContent=m[3]||lb;a.append(ic,t);if(m[3])a.append(tip)});
 const items=[...nav.querySelectorAll('a')];let raf=0,mx=null;
-const upd=()=>{raf=0;items.forEach(a=>{if(mx==null){a.style.removeProperty('--s');return}const r=a.getBoundingClientRect(),d=Math.abs(mx-(r.left+r.width/2));a.style.setProperty('--s',(1+.45*Math.max(0,1-d/110)).toFixed(3))})};
+const upd=()=>{raf=0;items.forEach(a=>{if(mx==null){a.style.removeProperty('--s');return}const r=a.getBoundingClientRect(),d=Math.abs(mx-(r.left+r.width/2));a.style.setProperty('--s',(1+.32*Math.max(0,1-d/120)).toFixed(3))})};
 nav.addEventListener('mousemove',e=>{if(matchMedia('(max-width:820px),(prefers-reduced-motion:reduce)').matches)return;mx=e.clientX;if(!raf)raf=requestAnimationFrame(upd)});
 nav.addEventListener('mouseleave',()=>{mx=null;if(!raf)raf=requestAnimationFrame(upd)});})();
+;/* 3D panellar — kursor kelganda egiladi, nur ergashadi */
+(()=>{if(!matchMedia('(hover:hover) and (pointer:fine)').matches)return;
+const SEL='.ucard,.cell,.dir,.step,.sk,.lvl,.ck-task,.th-t,.kgo-b,.card,.unit,.u-card,.bk,.book,.kcard,[data-tilt]';
+let cur=null,raf=0,ev=null;
+const ok=el=>{if(!el||matchMedia('(prefers-reduced-motion:reduce)').matches||document.documentElement.dataset.lite!=null)return false;const r=el.getBoundingClientRect();return r.width>=80&&r.height>=48&&r.width<900};
+const reset=el=>{el.style.transform='';el.classList.remove('t3d-on');el.style.removeProperty('--gx');el.style.removeProperty('--gy')};
+const frame=()=>{raf=0;if(!cur||!ev)return;const r=cur.getBoundingClientRect(),px=(ev.clientX-r.left)/r.width,py=(ev.clientY-r.top)/r.height;
+ const big=r.width>420?.5:1,rx=(.5-py)*14*big,ry=(px-.5)*16*big;
+ cur.style.transform=`perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateZ(14px) scale(1.025)`;
+ cur.style.setProperty('--gx',(px*100).toFixed(1)+'%');cur.style.setProperty('--gy',(py*100).toFixed(1)+'%')};
+document.addEventListener('pointermove',e=>{const el=e.target.closest&&e.target.closest(SEL);
+ if(el!==cur){if(cur)reset(cur);cur=ok(el)?el:null;if(cur){if(getComputedStyle(cur).position==='static')cur.style.position='relative';cur.classList.add('t3d','t3d-on')}}
+ if(cur){ev=e;if(!raf)raf=requestAnimationFrame(frame)}},{passive:true});
+document.addEventListener('pointerleave',()=>{if(cur)reset(cur);cur=null});
+document.addEventListener('scroll',()=>{if(cur){reset(cur);cur=null}},{passive:true});})();
