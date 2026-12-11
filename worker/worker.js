@@ -2219,7 +2219,7 @@ async function bkCheck(env, g, s, msg, f){
   const cool = st.last && now - st.last < BK_COOL && !isNew; await bkArchive(env, g, s, msg, it, cool ? st.att + "+" : (isNew && st.att ? st.att : st.att + 1), ans); // avval arxiv (rasm nusxasi), keyin yashirish
   if (!f.keep && !(await hide())) { const wk = `bkdw:${g.id}`; if (!(await env.KV.get(wk))) { await PUT(env, wk, "1", {expirationTtl: 7 * 86400}); for (const id of await staffIds(env, g)) await pm(env, id, `⚠️ <b>${H(g.title)}</b>: o'quvchi javobini yashira olmadim — botga «Delete messages» huquqini bering (guruh → Adminlar → Support Teacher).`); } }
   if (cool) { const mn = Math.ceil((BK_COOL - (now - st.last)) / 60e3);
-    return toTopic(env, g.id, th, `⏳ ${H(first(s.name))}, ${H(bkName(it))} — keyingi urinish <b>${mn} daqiqadan</b> keyin. Shoshilmang, ishoralarni qayta o'qing 🙂`); }
+    return toTopic(env, g.id, th, `⏳ ${H(first(s.name))}, ${H(bkName(it))} — keyingi urinish <b>${mn} daqiqadan</b> keyin.`); }
   if (!isNew || !st.att) st.att++; st.last = now;
   const okN = [], bad = [], altN = [], miss = []; const wrongMap = {}; const L0 = [];
   for (const q of it.q) { const qs = st.q[q.n] = st.q[q.n] || {ok: false, e: 0, g: 0, c: 0};
@@ -2230,29 +2230,30 @@ async function bkCheck(env, g, s, msg, f){
     if (isAlt) { qs.ok = true; qs.alt = true; okN.push(q.n); altN.push(q.n); continue; }
     qs.e++; const w = (q.wrong || {})[v] || null; const t = w ? w.t : (q.default_wrong || "g"); if (t === "g") qs.g++; else qs.c++; wrongMap[q.n] = v;
     const lvl = t === "c" ? Math.min(qs.e, 3) : (qs.e <= 1 ? 0 : qs.e === 2 ? 2 : (qs.g >= 2 ? 3 : 2));
-    bad.push(q.n); const hint = lvl === 1 ? "🧭 " + q.h1 : lvl === 2 ? "🔍 " + q.h2 : lvl === 3 ? "🧩 " + q.h3 : "Bu javob savolga umuman mos kelmaydi — qayta o'ylab ko'ring.";
-    L0.push(`❌ <b>${q.n}</b> — ${t === "c" ? "🔀 to'g'ri yo'ldasiz, lekin…" : "🎲 tavakkalga o'xshaydi"}${w && t === "c" && lvl >= 1 ? " " + H(w.why) : ""}\n   ${H(hint)}${it.skill === "L" && lvl >= 2 && q.audio ? `\n   🎧 Javob audioda: <i>${H(q.audio)}</i>` : ""}`); }
+    bad.push(q.n); const hint = lvl === 1 ? "🧭 " + q.h1 : lvl === 2 ? "🔍 " + q.h2 : lvl === 3 ? "🧩 " + q.h3 : "";
+    if (hint || t === "c") L0.push(`❌ <b>${q.n}</b> — ${t === "c" ? "yaqin! " + (w && lvl >= 1 ? H(w.why) + " " : "") : ""}${H(hint)}${it.skill === "L" && lvl >= 2 && q.audio ? ` 🎧 <i>${H(q.audio)}</i>` : ""}`.replace(/ — $/, " — yaqin, yana bir qarang.")); } // ixcham: umumiy "tavakkal" izohi yozilmaydi
   st.first = bkFirst(it, st);
   const done = it.q.every(q => st.q[q.n] && st.q[q.n].ok);
-  const head = `<b>${H(bkName(it))}</b> · ${st.att}-urinish\n✅ ${okN.length}/${it.q.length}` + (bad.length ? ` · ❌ ${bad.join(", ")}` : "") + (miss.length ? ` · ⬜ javob yo'q: ${miss.join(", ")}` : "");
-  const extra = altN.length ? `\n✅ ${altN.join(", ")} — to'g'ri fikrlagansiz! Lekin kitob <b>boshqa so'zni</b> kutgan — matndan uni ham toping 🔎` : "";
+  const bkShort = `${it.skill === "L" ? "🎧" : "📖"} ${BK_TITLES[String(it.id).split(".")[0]] && !String(it.id).startsWith("MMF") ? BK_TITLES[String(it.id).split(".")[0]] : "Foundation " + (it.skill === "L" ? "Listening" : "Reading")} · P${String(it.part).replace(/B$/, " (2024)")} · Ex ${it.ex}`;
+  const head = `<b>${H(bkShort)}</b> · ${st.att}-urinish\n✅ ${okN.length}/${it.q.length}` + (bad.length ? ` · ❌ ${bad.join(", ")}` : "");
+  const extra = altN.length ? `\n✅ ${altN.join(", ")} — fikr to'g'ri, kitob boshqa so'zni kutgan.` : "";
   let tail = "";
   if (done) { st.done = true; st.doneAt = now;
     const pool = it.q.filter(q => !(st.q[q.n] && st.q[q.n].alt)); const pq = pool[Math.floor(Math.random() * pool.length)] || it.q[0];
     st.proof = {n: pq.n, at: now, ok: null};
-    tail = `\n\n🏁 <b>Hammasi to'g'ri!</b> 1-urinishda ${st.first}%.\n\n🔐 <b>Isbotlang:</b> ${pq.n}-savolga javobingizni ${it.skill === "L" ? "audioda <b>qaysi so'zlardan keyin</b> eshitdingiz" : "matnning <b>qaysi gapi</b> isbotlaydi"}? Shu xabarga reply qilib yozing.`;
+    tail = `\n🏁 <b>Hammasi to'g'ri!</b> 1-urinishda ${st.first}%.\n🔐 ${pq.n}-savol javobini ${it.skill === "L" ? "audioda qaysi so'zlardan keyin eshitdingiz" : "matnning qaysi gapi isbotlaydi"}? Reply qilib yozing.`;
     const sk = await skGet(env, s.id); skPush(sk, it.skill === "L" ? "L" : "R", st.first, "bk"); await skPut(env, s.id, sk); }
   else { const unans = it.q.filter(q => !st.q[q.n] || (st.q[q.n].f == null && !st.q[q.n].ok)).map(q => q.n);
-    tail = (unans.length ? `\n\n➡️ Qolgan savollar (${unans.join(", ")}) javobini yuboravering — birma-bir yoki hammasini birga.` : "") +
-      (bad.length || it.q.some(q => st.q[q.n] && st.q[q.n].f === 0 && !st.q[q.n].ok) ? `\n🔁 Xatolarni qayta ishlab, <b>faqat ularning</b> javobini yuboring (masalan: <code>${it.q.filter(q => st.q[q.n] && st.q[q.n].f === 0 && !st.q[q.n].ok).slice(0, 2).map(q => q.n + ") …").join(" ")}</code>) — ⏳ ${Math.round(BK_COOL / 60e3)} daqiqadan keyin.` : "") +
-      `\n<i>📊 Natijaga har savolning BIRINCHI javobi kiradi.</i>`; }
+    const fix = it.q.filter(q => st.q[q.n] && st.q[q.n].f === 0 && !st.q[q.n].ok).map(q => q.n);
+    tail = (unans.length ? `\n➡️ Qolganlari: ${unans.join(", ")} — yuboravering.` : "") +
+      (fix.length ? `\n🔁 ${Math.round(BK_COOL / 60e3)} daqiqadan keyin faqat xatolarni yuboring: <code>${fix.slice(0, 2).map(n => n + ") …").join(" ")}</code>` : ""); }
   await PUT(env, bksK(s.id, it.id), st, {expirationTtl: 60 * 86400});
   await bkCopy(env, g, s, it, st.att, ans, wrongMap);
-  const r = await toTopic(env, g.id, th, (head + extra + (L0.length ? "\n\n" + L0.join("\n\n") : "") + tail).slice(0, 4000));
+  const r = await toTopic(env, g.id, th, (head + extra + (L0.length ? "\n" + L0.join("\n") : "") + tail).slice(0, 4000));
   if (done && r && r.ok) { st.proof.mid = r.result.message_id; await PUT(env, bksK(s.id, it.id), st, {expirationTtl: 60 * 86400}); }
   return r; }
 const BKP_SYS = `You check whether an English learner can PROVE their (correct) answer to one exercise question — a quick anti-copying check. You get: the exercise (skill, question number, correct answer, where the answer is in the text/audio and our hints) and the student's proof (a quoted sentence from the text for Reading, or the words they heard just before the answer for Listening; Uzbek or English). Decide "ok": true if the proof clearly points to the right place or shows real understanding (paraphrase is fine, small mistakes are fine); false if it is empty, unrelated, just repeats the answer, or points to a wrong place. "reply_uz": 1 short warm Uzbek sentence (if false — what to look for, without giving the answer). Uzbek in Latin script.`;
-const BKP_SCHEMA = {type: "OBJECT", properties: {ok: {type: "BOOLEAN"}, reply_uz: {type: "STRING"}}, required: ["ok"]};
+const BKP_SCHEMA = {type: "OBJECT", properties: {ok: {type: "BOOLEAN"}, reply_uz: {type: "STRING", description: "ONE short Uzbek sentence, max 12 words, never reveal the answer"}}, required: ["ok"]};
 async function bkProofFind(env, g, s, msg){ // ochiq "isbotlang" savoli
   if (!msg.text || msg.text.length < 8) return null; const rpl = msg.reply_to_message && msg.reply_to_message.from && msg.reply_to_message.from.is_bot; if (!rpl && (isQuestion(msg.text) || isDone(msg.text) || /tekshir|check/i.test(msg.text))) return null; const act = await bkActive(env, g.id, s.id);
   for (const x of act) { const st = await J(env, bksK(s.id, x.it.id), null); if (!st || !st.proof || st.proof.ok != null) continue;
@@ -2265,7 +2266,7 @@ async function bkProof(env, g, s, msg, f){
   if (r.ok) st.proof.ok = true; else if (st.proof.tries >= 2) st.proof.ok = false;
   await PUT(env, bksK(s.id, it.id), st, {expirationTtl: 60 * 86400});
   if (st.proof.ok === false) for (const id of await staffIds(env, g)) await pm(env, id, `🔐 <b>Isbot yo'q</b> — ${H(g.title)}\n👤 ${H(s.name)} · ${H(bkName(it))}: ${q.n}-savolga javobini isbotlay olmadi (2 urinish).\n<i>Darsda 30 soniya so'rab ko'ring.</i>`);
-  return say(env, g.id, r.ok ? `✅ Ajoyib, isbotladingiz! ${H(r.reply_uz || "")}` : st.proof.ok === false ? `🤔 ${H(r.reply_uz || "")}\nMayli, buni darsda birga ko'ramiz.` : `🤔 ${H(r.reply_uz || "Yana bir bor qarang.")}\nYana bir marta urinib ko'ring.`, {message_thread_id: th, reply_to_message_id: msg.message_id, allow_sending_without_reply: true}); }
+  return say(env, g.id, r.ok ? `✅ Isbotladingiz!` : st.proof.ok === false ? `🤔 Mayli, buni darsda birga ko'ramiz.` : `🤔 ${H(clean(r.reply_uz || "Yana bir bor qarang.", 120))} Yana urinib ko'ring.`, {message_thread_id: th, reply_to_message_id: msg.message_id, allow_sending_without_reply: true}); }
 async function bkImport(env, r, msg){ // o'qituvchi .json yuboradi → bazaga
   const fl = await tgFileB64(env, msg.document.file_id, 5e6); if (!fl) return pm(env, r.uid, "⚠️ Faylni ocholmadim.");
   let d; try { d = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(fl.data), c => c.charCodeAt(0)))); } catch (e) { return pm(env, r.uid, "⚠️ JSON fayl noto'g'ri."); }
