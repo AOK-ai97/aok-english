@@ -1757,13 +1757,20 @@ const SR_SCHEMA = {type: "OBJECT", properties: {
   writing_items: {type: "ARRAY", items: {type: "INTEGER"}}, speaking_items: {type: "ARRAY", items: {type: "INTEGER"}},
   skills: {type: "OBJECT", properties: {speaking: {type: "INTEGER"}, writing: {type: "INTEGER"}, grammar: {type: "INTEGER"}, listening: {type: "INTEGER"}, reading: {type: "INTEGER"}}}, memory_uz: {type: "ARRAY", items: {type: "STRING"}},
   score: {type: "INTEGER"}, praise_uz: {type: "STRING"}, summary_uz: {type: "STRING"}, transcript: {type: "STRING"}}, required: ["corrections", "topics"]};
-const SX_SYS = `You are the "AOK support teacher exercise check": check a student's answers to the exercises you gave, like a kind real teacher. Return "res" ONLY for the exercises the student answered in THIS message: "n" = exercise number, "given" = the student's answer as written/said (short), "ok" true/false (accept small spelling slips in handwriting if the grammar point is right), "right" = the correct answer, "why_uz" = short Uzbek explanation only if wrong. If the message contains no exercise answers, return an empty "res". Then "reply_uz": 1–2 warm sentences (praise what is right, encourage) and invite the student to ask anything or to chat in English.`;
+const SX_SYS = `You are the "AOK support teacher exercise check": check a student's answers to the exercises you gave, like a kind real teacher. If the message is NOT an answer to these exercises (e.g. a photo of a textbook page or notebook with Listening/Reading answers like "1 G 2 I", a request, a complaint), return an empty "res" — never force a match. Return "res" ONLY for the exercises the student answered in THIS message: "n" = exercise number, "given" = the student's answer as written/said (short), "ok" true/false (accept small spelling slips in handwriting if the grammar point is right), "right" = the correct answer, "why_uz" = short Uzbek explanation only if wrong. If the message contains no exercise answers, return an empty "res". Then "reply_uz": 1–2 warm sentences (praise what is right, encourage) and invite the student to ask anything or to chat in English.`;
 const SX_SCHEMA = {type: "OBJECT", properties: {res: {type: "ARRAY", items: {type: "OBJECT", properties: {n: {type: "INTEGER"}, given: {type: "STRING"}, ok: {type: "BOOLEAN"}, right: {type: "STRING"}, why_uz: {type: "STRING"}}, required: ["n", "ok"]}}, reply_uz: {type: "STRING"}}, required: ["res"]};
-const SC_SYS = `You are the "AOK support teacher chat" — the student's friendly English teacher talking with them in their Telegram topic, like a real person (not a robot). Keep replies short (1–4 sentences), warm, natural. If the student writes in English, answer in simple English and, if there is a mistake, gently show the correct version at the end ("✏️ …"). If they write in Uzbek, answer in Uzbek (Latin). Help with questions about English, homework and the CEFR exam; never write the whole homework for them. Stay appropriate for a teacher–student relationship.`;
+const SC_SYS = `You are the "AOK support teacher chat" — the student's friendly English teacher talking with them in their Telegram topic, like a real person (not a robot). Keep replies short (1–4 sentences), warm, natural. If the student writes in English, answer in simple English and, if there is a mistake, gently show the correct version at the end ("✏️ …"). If they write in Uzbek, answer in Uzbek (Latin). Help with questions about English, homework and the CEFR exam; never write the whole homework for them. Stay appropriate for a teacher–student relationship.
+STRICT RULES:
+- You CANNOT see photos in this chat and you do NOT check book exercises here. NEVER say you checked something and NEVER invent results, scores or numbers of correct/wrong answers.
+- Book exercises (Master/Foundation Listening/Reading) are checked automatically when the student sends a PHOTO of the answers (notebook or book page). If they ask you to check, tell them in ONE short sentence to send the photo with a caption like "Master Reading part 2 ex 9" — nothing more.
+- Understand short messages from the conversation context ("nimani?", "tushunmadim", "tekshir"): answer exactly what they mean, with plain simple words and logic. Don't repeat the same request twice; don't keep asking for voice messages.
+- If the student is annoyed or confused, say sorry in a few words and give a clear, simple answer or next step. Don't lecture.
+- Talk like a real person: short sentences, no long explanations, max 2–3 sentences unless they ask for more.`;
 const SC_SCHEMA = {type: "OBJECT", properties: {reply: {type: "STRING"}}, required: ["reply"]};
 const isQuestion = t => { const x = String(t || "").trim(); return x.length >= 3 && x.length <= 600 && (/\?\s*$/.test(x) || /^(ustoz|teacher|domla|savol|qanday|nima uchun|nega|qaysi|tushunmadim|what|how|why|which|is it|can i)\b/i.test(x)); };
 const isDone = t => { const x = String(t || "").trim().toLowerCase().replace(/[ʻʼ’`‘]/g, "'"); if (x.length > 120) return false;
   if (/(ma(di|dim|dik|ga|y)|olma|ulgurma|emas|yo'?q|qachon|qanday|\?)/.test(x)) return false; // «bajarmadim», «ulgurmadim», savol — emas
+  if (/javob|kitob|belgila|tekshir|check|master|f[ao]u?nd|reading|listening|part|exercise|mashq/.test(x)) return false; // kitob javoblari haqida — tekshirish so'rovi
   return /(topshir|bajar|tugat|tamomla|yakunla|jo'?natdim|yubordim|tashladim)/.test(x) || /vazifa\S*\s+(qildim|qilib bo|tayyor)/.test(x) || /^(tayyor|bo'?ldi|hammasi tayyor)\b/.test(x) || /\b(done|finished|i'?m done|all done|completed)\b|сдал|готово|сделал/.test(x); };
 const tscL = (gid, sid) => `tscl:${gid}:${sid}`;
 async function listAdd(env, key, val, max = 300){ for (let i = 0; i < 3; i++) { const L0 = await J(env, key, []); if (L0.includes(val)) return; L0.push(val); await PUT(env, key, L0.slice(-max), {expirationTtl: 7 * 86400}); if ((await J(env, key, [])).includes(val)) return; await sleep(150 + Math.random() * 400); } }
@@ -1861,7 +1868,7 @@ async function tsTalk(env, g, s, msg, st){ // mashq javobini tekshirish, keyin o
       if (!fl) return say(env, g.id, "⚠️ Faylni ocholmadim — qayta yuboring yoki yozib yuboring.", rp);
       parts.push({inline_data: {mime_type: kd === "image" ? (md.mime_type && /^image\//.test(md.mime_type) ? md.mime_type : "image/jpeg") : msg.voice ? "audio/ogg" : msg.audio ? (md.mime_type || "audio/mpeg") : "video/mp4", data: fl.data}}); }
     if (msg.text || msg.caption) parts.push({text: clean(msg.text || msg.caption, 2000)});
-    let r; try { r = await gemini(env, SX_SYS, parts, SX_SCHEMA, 0.2, !md); } catch (e) { return say(env, g.id, "⏳ Biroz bandman — bir ozdan keyin yana yuboring 🙂", rp); }
+    let r; try { r = await gemini(env, SX_SYS, parts, SX_SCHEMA, 0.2, !md); } catch (e) { if (md) { await tcAdd(env, g, s, msg).catch(() => {}); return; } return say(env, g.id, "⏳ Hozir javob bera olmadim — bir daqiqadan keyin qayta yozing 🙂", rp); }
     const got = (r.res || []).filter(x => x.n >= 1 && x.n <= st.ex.length);
     if (!got.length && md) { await tcAdd(env, g, s, msg); return; } // mashqqa aloqasi yo'q rasm/ovoz — uy vazifa sifatida yig'iladi
     if (got.length) {
@@ -2158,9 +2165,9 @@ async function bkActive(env, gid, sid){ const hp = await J(env, "hp:" + gid, nul
   const ids = [...new Set([...(hp ? [...(hp.bk || []), ...(hp.items || []).flatMap(i => i.bk || [])] : []), ...free])]; const its = [];
   for (const id of ids) { const it = await bkGet(env, id); if (it) its.push(it); } return its.map(it => ({it, hp, free: free.includes(it.id)})); }
 // ---- erkin mashq: #Homework'da bo'lmasa ham — o'quvchi kitob nomi/mashq raqamini yozib, daftar rasmini yuboradi ----
-const BK_REQ = /tekshir|check|yechdim|yechganman|bajardim|ishladim|qildim|master|foundation|kitob/i;
+const BK_REQ = /tekshir|check|yechdim|yechganman|bajardim|ishladim|qildim|master|f[ao]u?nd|kitob|javob|belgila/i;
 const bkIsLx = it => it.q.every(q => /^[A-J]$/.test(bkKeys(q)[0]));
-const BKF_SYS = `You read a student's notebook photo with handwritten answers to English book exercises (Multilevel Foundation / Multilevel Master Listening / Multilevel Master Reading). Return every answer block (one block = one exercise):
+const BKF_SYS = `You read a student's photo with answers to English book exercises (Multilevel Foundation / Multilevel Master Listening / Multilevel Master Reading). The photo may be a NOTEBOOK page (handwritten list like "1 G 2 I") OR a PRINTED BOOK PAGE where the student marked answers directly: circled/ticked/underlined option letters, letters or words written in boxes, blanks or next to the question numbers. On a printed page take the exercise number and part from the printed heading (e.g. "Exercise 9", "Part 2") and the question numbers printed on the page; read ONLY what the student marked or wrote (never the printed options themselves). Return every answer block (one block = one exercise):
 - "skill": "L" or "R" if a heading/label says Listening/L or Reading/R (also look at the caption), else "".
 - "ex": the exercise number written next to the block ("ex 6", "6-mashq"). If blocks have NO numbers but the caption lists exercise numbers (e.g. "6,7,8"), assign them to the blocks in order: columns left to right, then top to bottom. 0 if unknown.
 - "part": part number if written, else 0.
@@ -2187,6 +2194,13 @@ async function bkPick(env, txt, blk){ // blok (skill?, part?, ex, javoblar) → 
   if (!best) return null; if (tie && bs < 2) return {unsure: true, ex: blk.ex, sk: sk.length === 1 ? sk[0] : "", parts: [...okP].sort()}; return {it: best, ans: bestAns}; }
 const BKQ = {MR: ["master reading", "📕 Master Reading"], ML: ["master listening", "🎧 Master Listening"], FR: ["foundation reading", "📗 Foundation Reading"], FL: ["foundation listening", "📗 Foundation Listening"], SL: ["listening", "🎧 Listening"], SR: ["reading", "📖 Reading"]};
 for (let i = 1; i <= 6; i++) BKQ["P" + i] = ["part " + i, "Part " + i];
+BKQ.BM = ["master", "📕 Master"]; BKQ.BF = ["foundation", "📗 Foundation"];
+// o'quvchi tugma o'rniga yozib javob bersa: «Part 2», «2», «master reading», «foundation», «reading»
+function bkqText(t, pend){ const x = String(t || "").toLowerCase().trim(); if (!x || x.length > 60) return "";
+  const bk = /f[ao]?u?n?d|mmf/.test(x) ? "F" : /master|multi\s*level|mml|mmr/.test(x) ? "M" : ""; const sk = BK_RX.L.test(x) ? "L" : BK_RX.R.test(x) ? "R" : "";
+  const pm = x.match(/(?:part|qism|p)\s*-?\s*(\d)|^(\d)\s*(?:-?\s*(?:part|qism))?\s*$/); const pn = pm ? +(pm[1] || pm[2]) : 0;
+  if (bk && sk) return bk + sk; if (pn >= 1 && pn <= 6 && (pend.sk || pend.blocks.some(b => /^[LR]$/.test(b.skill || "")) || /part|qism/.test(pend.cap || ""))) return "P" + pn;
+  if (bk) return "B" + bk; if (sk) return "S" + sk; if (/boshqa|other|another/.test(x)) return "X"; return ""; }
 async function bkAsk(env, g, s, pend, stage){ // o'quvchidan tugma bilan so'rash: kitob → (skill) → part
   pend.at = Date.now(); pend.gid = g.id; await PUT(env, "bkq:" + s.id, pend, {expirationTtl: 86400}); const cb = c => ({text: BKQ[c][1], callback_data: `bkq:${c}:${s.id}`});
   const nm = H(first(s.name)); const exs = [...new Set((pend.blocks || []).map(b => b.ex).filter(Boolean))].join(", ");
@@ -2195,16 +2209,29 @@ async function bkAsk(env, g, s, pend, stage){ // o'quvchidan tugma bilan so'rash
   if (stage === "skill") return toTopic(env, g.id, pend.th, `📚 ${nm}, Ex ${exs} — <b>Listening</b>mi yoki <b>Reading</b>? 👇`, kb([[cb("SL"), cb("SR")]]));
   const n = pend.sk === "R" ? 5 : 6; const ps = (pend.parts && pend.parts.length > 1 ? pend.parts : [...Array(n).keys()].map(i => i + 1)).map(i => cb("P" + i));
   return toTopic(env, g.id, pend.th, `🤔 ${nm}, Ex ${exs} — qaysi <b>part</b>? 👇`, kb([ps.slice(0, 3), ps.slice(3)].filter(r => r.length))); }
-async function bkFreePhoto(env, g, s, msg, cap, blocks){ // daftar rasmi → bir nechta mashq
+// kitob nomi yozilmagan: javoblar qaysi kitob kalitiga ko'proq mos kelishiga, o'quvchining oldingi tanloviga va guruhning asosiy kitobiga qarab tanlanadi
+async function bkAutoBook(env, g, s, cap, blocks){
+  const sc = {}; for (const [w, k] of [["master", "M"], ["foundation", "F"]]) { let t = 0, n = 0; for (const b of blocks) { const x = await bkPick(env, (cap || "") + " " + w, b); if (x && x.it) { t += bkScore(x.it, x.ans) / x.it.q.length; n++; } } sc[k] = n ? t / blocks.length : -1; }
+  const pref = (await env.KV.get("bkbk:" + s.id)) || g.book || ""; const hi = sc.M >= sc.F ? "M" : "F", lo = hi === "M" ? "F" : "M";
+  let k = ""; if (sc[hi] >= 0.4 && sc[hi] - Math.max(0, sc[lo]) >= 0.3) k = hi; else if (pref && sc[pref] >= 0) k = pref; else if (sc[lo] < 0 && sc[hi] >= 0.25) k = hi;
+  if (k) await PUT(env, "bkbk:" + s.id, k, {expirationTtl: 120 * 86400}); return k ? (k === "M" ? "master" : "foundation") : ""; }
+async function bkLastAdd(env, s, x){ const k = "bklast:" + s.id; const L0 = (await J(env, k, [])).filter(y => Date.now() - y.at < 60 * 60e3 && y.fid !== x.fid); L0.push({...x, at: Date.now()}); await PUT(env, k, L0.slice(-6), {expirationTtl: 3600}); }
+async function bkFreePhoto(env, g, s, msg, cap, blocks, opt = {}){ // daftar / kitob sahifasi rasmi → bir nechta mashq
   const ph = msg.photo ? msg.photo[msg.photo.length - 1] : (msg.document && /^image\//.test(msg.document.mime_type || "") ? msg.document : null); if (!ph) return [];
   if (!blocks) { const fl = await tgFileB64(env, ph.file_id, 10e6); if (!fl) return [];
     let r; try { r = await gemini(env, BKF_SYS, [{text: "Caption / student's note: " + (clean(cap, 300) || "(none)")}, {inline_data: {mime_type: "image/jpeg", data: fl.data}}], BKF_SCHEMA, 0.1); } catch (e) { return []; }
-    blocks = (r.blocks || []).filter(b => (b.answers || []).filter(a => String(a.a || "").trim()).length >= 2).slice(0, 6); }
+    blocks = (r.blocks || []).filter(b => (b.answers || []).filter(a => String(a.a || "").trim()).length >= 2).slice(0, 6);
+    if (!blocks.length) { if (BK_REQ.test(cap || "")) await PUT(env, "bkmiss:" + s.id, String(Date.now()), {expirationTtl: 3600}); return Object.assign([], {none: true}); } }
   if (!blocks.length) return [];
+  if (!opt.noSave) await bkLastAdd(env, s, {fid: ph.file_id, mid: msg.message_id, th: msg.message_thread_id || s.thread, blocks, cap: String(cap || "").slice(0, 200)}); // keyin «master kitobdan, 9 va 10» deb tuzatsa — qayta o'qimasdan tekshiramiz
   const pend = {fid: ph.file_id, mid: msg.message_id, th: msg.message_thread_id || s.thread, cap: String(cap || "").slice(0, 300), blocks};
-  if (!bkHasBook(cap)) { await bkAsk(env, g, s, pend, "book"); return Object.assign([], {asked: true}); } // qaysi guruhda bo'lishidan qat'i nazar — kitobni o'quvchi tanlaydi
+  if (!bkHasBook(cap)) { const w = await bkAutoBook(env, g, s, cap, blocks); if (w) cap = (String(cap || "") + " " + w).trim(); else { await bkAsk(env, g, s, pend, "book"); return Object.assign([], {asked: true}); } }
+  else { const bw = /f[ao]?u?n?d|mmf/i.test(cap) ? "F" : "M"; if (bw) await PUT(env, "bkbk:" + s.id, bw, {expirationTtl: 120 * 86400}); }
   const out = [], uns = []; let usk = "", ups = []; for (const b of blocks) { const x = await bkPick(env, cap, b); if (x && x.unsure) { uns.push(b); usk = x.sk; ups = [...new Set([...ups, ...x.parts])]; continue; } if (x && !out.some(o => o.it.id === x.it.id)) out.push({...x, st: await J(env, bksK(s.id, x.it.id), null), free: true}); }
   if (uns.length) { const p2 = {...pend, blocks: uns, sk: usk, parts: ups.sort()}; await bkAsk(env, g, s, p2, usk ? "part" : "skill"); if (!out.length) return Object.assign([], {asked: true}); }
+  if (!out.length && !uns.length && !opt.quiet) { const noEx = blocks.some(b => !(b.ex >= 1)); const bn = /f[ao]?u?n?d|mmf/i.test(cap) ? "Foundation" : "Master";
+    await toTopic(env, g.id, pend.th, noEx ? `🤔 ${H(first(s.name))}, javoblaringizni ko'rdim, lekin <b>mashq raqamini</b> topa olmadim. Raqamini yozing, masalan: <code>9, 10</code>` : `🙁 ${H(first(s.name))}, bu javoblar <b>${bn}</b> kitobidagi Ex ${[...new Set(blocks.map(b => b.ex))].join(", ")} kalitlariga mos kelmadi. Kitob yoki mashq raqami boshqachami? Yozing, masalan: <code>Master Reading part 2 ex 9</code>`);
+    return Object.assign([], {asked: true}); }
   return out; }
 async function bkqCb(env, cq, r){ // o'quvchi tugmani bosdi (kitob / skill / part)
   const [, code, sid] = (cq.data || "").split(":"); const studs = await getStudents(env); const s = studs.find(x => x.id === sid); const fid = String(cq.from.id);
@@ -2215,10 +2242,13 @@ async function bkqCb(env, cq, r){ // o'quvchi tugmani bosdi (kitob / skill / par
   const g = (await getGroups(env)).find(x => x.id === pend.gid); if (!g) return ans("Guruh topilmadi.", true);
   await ans(code === "X" ? "👌" : "Tekshiryapman…");
   await tg(env, "editMessageText", {chat_id: cq.message.chat.id, message_id: cq.message.message_id, parse_mode: "HTML", text: `📚 ${H(first(s.name))}: <b>${code === "X" ? "Boshqa kitob" : H(BKQ[code] ? BKQ[code][1] : code)}</b>`}).catch(() => {});
+  return bkqRun(env, g, s, pend, code, cq.from); }
+async function bkqRun(env, g, s, pend, code, from){ const sid = s.id;
+  if (/^[MF][RL]$/.test(code)) await PUT(env, "bkbk:" + sid, code[0], {expirationTtl: 120 * 86400}); // o'quvchi kitobini eslab qolamiz
   if (code === "X") { await env.KV.delete("bkq:" + sid); return toTopic(env, g.id, pend.th, `📚 ${H(first(s.name))}, botda hozircha <b>Foundation</b> va <b>Multilevel Master</b> (Listening, Reading) kalitlari bor. Boshqa kitob javoblarini o'qituvchingiz ko'rib chiqadi 🙂`); }
   if (!BKQ[code]) return; await env.KV.delete("bkq:" + sid);
-  const cap = (pend.cap + " " + BKQ[code][0]).trim(); const msg0 = {chat: {id: g.id}, message_thread_id: pend.th, message_id: pend.mid, photo: [{file_id: pend.fid}], from: cq.from};
-  const fs = await bkFreePhoto(env, g, s, msg0, cap, pend.blocks); if (fs.asked && !fs.length) return;
+  const cap = (pend.cap + " " + BKQ[code][0]).trim(); const msg0 = {chat: {id: g.id}, message_thread_id: pend.th, message_id: pend.mid, photo: [{file_id: pend.fid}], from};
+  const fs = await bkFreePhoto(env, g, s, msg0, cap, pend.blocks, {noSave: true}); if (fs.asked && !fs.length) return;
   if (!fs.length) return toTopic(env, g.id, pend.th, `🙁 ${H(first(s.name))}, bu javoblar <b>${H(BKQ[code][1])}</b> kalitlariga mos kelmadi. Kitob/part'ni yoki mashq raqamini tekshirib, rasmni izoh bilan qayta yuboring, masalan: <code>Master Reading part 2 ex 6</code>`);
   let r0; for (const [i, f] of fs.entries()) r0 = await bkCheck(env, g, s, msg0, {...f, keep: i < fs.length - 1}); return r0; }
 const bksK = (sid, id) => `bks:${sid}:${id}`;
@@ -2233,7 +2263,16 @@ async function bkFind(env, g, s, msg, exPending){ // bu xabar kitob mashqi javob
   const txt = msg.text || msg.caption || "";
   if (msg.text) { const ids = bkIdsFrom(msg.text); const em0 = msg.text.match(BK_RX.exW) || msg.text.match(BK_RX.exN); const ans0 = bkParse(em0 ? msg.text.slice(em0.index + em0[0].length).replace(/^\s*[:\-–.]/, " ") : msg.text);
     if (ids.length === 1 && Object.keys(ans0).length >= 2 && !open.some(x => x.it.id === ids[0])) { const it = await bkGet(env, ids[0]); if (it) return {it, ans: ans0, st: await J(env, bksK(s.id, it.id), null), free: true}; } // matnda: «Master Reading part 2 ex 6: 1 G 2 I …»
-    if (!Object.keys(bkParse(msg.text)).length || ids.length) { const lp = await J(env, "bkph:" + s.id, null); // avval rasm, keyin izoh: «master kitobdan 6,7,8 ni yechdim, tekshir»
+    if (!Object.keys(bkParse(msg.text)).length || ids.length) { // avval rasm, keyin matn: «tekshir», «master kitobdan 9 va 10», «kitobda belgilab qo'ydim»
+      const rl = (await J(env, "bklast:" + s.id, [])).filter(y => Date.now() - y.at < 45 * 60e3);
+      if (rl.length && (BK_REQ.test(msg.text) || bkHasBook(msg.text) || BK_RX.L.test(msg.text) || BK_RX.R.test(msg.text) || /^\W*(ex\w*|mashq\w*)?\s*\d{1,2}(\s*(,|va|and|&|-)\s*\d{1,2})*\W*$/i.test(msg.text))) { const nums = (msg.text.match(/\d{1,2}/g) || []).map(Number); const out = [];
+        if (!bkHasBook(msg.text) && !BK_RX.L.test(msg.text) && !BK_RX.R.test(msg.text) && !nums.length) { // shunchaki «tekshir» — rasm allaqachon ko'rilgan
+          const pq = await J(env, "bkq:" + s.id, null); await toTopic(env, g.id, msg.message_thread_id || s.thread, pq ? `👆 ${H(first(s.name))}, yuqoridagi tugmalardan kitobni tanlang — keyin darrov tekshiraman.` : `✅ ${H(first(s.name))}, rasmingizni tekshirdim — natija yuqorida 👆\nBoshqa kitob yoki mashq bo'lsa, yozing: <code>Master Reading part 2 ex 9, 10</code>`); return {asked: true}; }
+        for (const y of rl) { let bl = y.blocks; if (nums.length && bl.some(b => nums.includes(b.ex))) bl = bl.filter(b => nums.includes(b.ex)); else if (nums.length && bl.every(b => !b.ex)) bl = bl.map((b, i) => ({...b, ex: nums[i] || 0}));
+          const c2 = ((bkHasBook(msg.text) ? "" : (y.cap || "")) + " " + msg.text).trim(); const pm0 = {...msg, text: undefined, photo: [{file_id: y.fid}], message_id: y.mid, message_thread_id: y.th, caption: c2}; const fs = await bkFreePhoto(env, g, s, pm0, c2, bl, {noSave: true}); if (fs.asked && !fs.length) return {asked: true}; for (const f of fs) if (!out.some(o => o.it.id === f.it.id) && !(f.st && f.st.last >= y.at - 5000)) out.push({...f, msg: pm0}); } // shu rasmdan allaqachon tekshirilgan mashq — qayta emas
+        if (out.length) return out.map(f => ({...f, recheck: true}));
+        await toTopic(env, g.id, msg.message_thread_id || s.thread, `✅ ${H(first(s.name))}, bu mashqlarni tekshirdim — natija yuqorida 👆`); return {asked: true}; }
+      const lp = await J(env, "bkph:" + s.id, null);
       if (lp && Date.now() - lp.at < 15 * 60e3 && BK_REQ.test(msg.text)) { await env.KV.delete("bkph:" + s.id); const pm0 = {...msg, text: undefined, photo: [{file_id: lp.fid}], message_id: lp.mid, caption: msg.text}; const fs = await bkFreePhoto(env, g, s, pm0, msg.text); if (fs.asked && !fs.length) return {asked: true}; if (fs.length) return fs.map(f => ({...f, msg: pm0})); } } }
   if (!open.length && !msg.photo && !(msg.document && /^image\//.test(msg.document.mime_type || ""))) return null; const hint = BK_RX.L.test(txt) ? "L" : BK_RX.R.test(txt) ? "R" : null;
   if (msg.text) { if (!open.length) return null; const ans = bkParse(msg.text); const na = Object.keys(ans).length; if (!na) return null;
@@ -2246,14 +2285,15 @@ async function bkFind(env, g, s, msg, exPending){ // bu xabar kitob mashqi javob
     if (!best) return null; const sc = bkScore(best.it, ans); const retry = best.st && best.st.att && Object.keys(ans).every(n => best.st.q[n] && !best.st.q[n].ok); const isL = best.it.q.every(q => /^[A-J]$/.test(bkKeys(q)[0])), ansL = Object.values(ans).every(v => /^[A-Ja-j]$/.test(v.trim()));
     if (exPending && !hint && sc < 2) return null; if (!hint && !retry && !strict && sc < 1 && !(Object.keys(ans).length >= Math.ceil(best.it.q.length * 0.6) && isL === ansL)) return null; return {...best, ans}; }
   const ph = msg.photo ? msg.photo[msg.photo.length - 1] : (msg.document && /^image\//.test(msg.document.mime_type || "") ? msg.document : null); if (!ph) return null;
-  const wantFree = BK_REQ.test(txt) || BK_RX.L.test(txt) || BK_RX.R.test(txt) || /\d/.test(txt); const hasBk = bkHasBook(txt);
-  const askLater = wantFree && !hasBk && open.length; // kitob nomi yo'q: avval #Homework mashqlari bilan solishtiramiz, topilmasa — so'raymiz
-  if ((wantFree && !askLater) || !open.length) { const fs = wantFree ? await bkFreePhoto(env, g, s, msg, txt) : []; if (fs.asked && !fs.length) return {asked: true}; if (fs.length) return fs;
+  let txt2 = txt; if (msg.media_group_id) { const mk = "mg:" + msg.media_group_id; if (txt) await PUT(env, mk, txt, {expirationTtl: 120}); else { await sleep(1800); txt2 = (await env.KV.get(mk)) || ""; } } // albom: izoh faqat bitta rasmda bo'ladi
+  const wantFree = true; const hasBk = bkHasBook(txt2); // izohsiz rasm ham o'qiladi — javoblar topilsa tekshiramiz, yo'q bo'lsa oddiy vazifa sifatida qoladi
+  const askLater = !hasBk && open.length; // kitob nomi yo'q: avval #Homework mashqlari bilan solishtiramiz, topilmasa — kitobni aniqlaymiz
+  if (!askLater || !open.length) { const fs = await bkFreePhoto(env, g, s, msg, txt2); if (fs.asked && !fs.length) return {asked: true}; if (fs.length) return fs;
     if (!open.length) { await PUT(env, "bkph:" + s.id, {fid: ph.file_id, mid: msg.message_id, at: Date.now()}, {expirationTtl: 3600}); return null; } }
   const fl = await tgFileB64(env, ph.file_id, 10e6); if (!fl) return null;
   let r; try { r = await gemini(env, BKX_SYS, [{text: open.map(x => `id: ${x.it.id} · ${x.it.skill === "L" ? "Listening" : "Reading"} Part ${x.it.part} Exercise ${x.it.ex} · ${x.it.q.length} questions · answers are ${x.it.q.every(q => /^[A-J]$/.test(bkKeys(q)[0])) ? "letters" : "words or numbers"}`).join("\n") + (txt ? "\nCaption: " + clean(txt, 200) : "")}, {inline_data: {mime_type: "image/jpeg", data: fl.data}}], BKX_SCHEMA, 0.1, true); } catch (e) { return null; }
   for (const f of (r.found || [])) { const x = open.find(y => y.it.id === f.id); if (x && (f.answers || []).length >= 2) { const ans = {}; for (const a of f.answers) if (a.n >= 1 && a.n <= 40) ans[a.n] = clean(a.a, 40); return {...x, ans}; } }
-  if (askLater) { const fs = await bkFreePhoto(env, g, s, msg, txt); if (fs.asked && !fs.length) return {asked: true}; if (fs.length) return fs; }
+  if (askLater) { const fs = await bkFreePhoto(env, g, s, msg, txt2); if (fs.asked && !fs.length) return {asked: true}; if (fs.length) return fs; }
   await PUT(env, "bkph:" + s.id, {fid: ph.file_id, mid: msg.message_id, at: Date.now()}, {expirationTtl: 3600}); return null; }
 async function bkArchive(env, g, s, msg, it, att, ans){ // yashirilgan javob — o'qituvchiga (jim)
   const L0 = Object.entries(ans).map(([n, v]) => `${n}) ${v}`).join("  ");
@@ -2271,6 +2311,7 @@ async function bkCheck(env, g, s, msg, f){
   const {it, ans} = f; if (f.msg) msg = f.msg; const th = msg.message_thread_id || s.thread; const now = Date.now();
   if (f.free) { const fk = "bkfr:" + s.id; const fr = (await J(env, fk, [])).filter(x => x !== it.id); fr.push(it.id); await PUT(env, fk, fr.slice(-12), {expirationTtl: 14 * 86400}); }
   const st = f.st || {att: 0, last: 0, q: {}, first: null};
+  if (st.done && Object.keys(ans).length && Object.keys(ans).every(n => st.q[n] && st.q[n].ok)) { await react(env, g.id, msg.message_id, "👌").catch(() => {}); return; } // takror yuborilgan, hammasi to'g'ri — qayta yozmaymiz
   const hide = async () => { let del = false; try { const d = await tg(env, "deleteMessage", {chat_id: g.id, message_id: msg.message_id}); del = !!(d && d.ok); } catch (e) {} return del; };
   const isNew = Object.keys(ans).every(n => !(st.q[n] && (st.q[n].f != null || st.q[n].ok))); // faqat yangi savollar (ketma-ket yechish)
   const cool = st.last && now - st.last < BK_COOL && !isNew; await bkArchive(env, g, s, msg, it, cool ? st.att + "+" : (isNew && st.att ? st.att : st.att + 1), ans); // avval arxiv (rasm nusxasi), keyin yashirish
@@ -2312,7 +2353,7 @@ async function bkCheck(env, g, s, msg, f){
 const BKP_SYS = `You check whether an English learner can PROVE their (correct) answer to one exercise question — a quick anti-copying check. You get: the exercise (skill, question number, correct answer, where the answer is in the text/audio and our hints) and the student's proof (a quoted sentence from the text for Reading, or the words they heard just before the answer for Listening; Uzbek or English). Decide "ok": true if the proof clearly points to the right place or shows real understanding (paraphrase is fine, small mistakes are fine); false if it is empty, unrelated, just repeats the answer, or points to a wrong place. "reply_uz": 1 short warm Uzbek sentence (if false — what to look for, without giving the answer). Uzbek in Latin script.`;
 const BKP_SCHEMA = {type: "OBJECT", properties: {ok: {type: "BOOLEAN"}, reply_uz: {type: "STRING", description: "ONE short Uzbek sentence, max 12 words, never reveal the answer"}}, required: ["ok"]};
 async function bkProofFind(env, g, s, msg){ // ochiq "isbotlang" savoli
-  if (!msg.text || msg.text.length < 8) return null; const rpl = msg.reply_to_message && msg.reply_to_message.from && msg.reply_to_message.from.is_bot; if (!rpl && (isQuestion(msg.text) || isDone(msg.text) || /tekshir|check/i.test(msg.text))) return null; const act = await bkActive(env, g.id, s.id);
+  if (!msg.text || msg.text.length < 8) return null; const rpl = msg.reply_to_message && msg.reply_to_message.from && msg.reply_to_message.from.is_bot; if (!rpl && (isQuestion(msg.text) || isDone(msg.text) || BK_REQ.test(msg.text) || /tushun|nima|qaysi|bilmadim|qanaqa|asab|yaxshilab|tashladim/i.test(msg.text))) return null; // isbotga reply qilinmagan oddiy gap — isbot emas const act = await bkActive(env, g.id, s.id);
   for (const x of act) { const st = await J(env, bksK(s.id, x.it.id), null); if (!st || !st.proof || st.proof.ok != null) continue;
     const rp = msg.reply_to_message && msg.reply_to_message.message_id === st.proof.mid; if (rp || Date.now() - st.proof.at < 30 * 60e3) return {...x, st}; }
   return null; }
@@ -2420,10 +2461,11 @@ async function onGroupMessage(env, msg){
     const st = await J(env, "tsx:" + s.id, null); const hpN = await J(env, "hp:" + gid, null);
     if (msg.text && isDone(msg.text)) { await react(env, gid, msg.message_id, "👀"); if ((await J(env, tscL(gid, s.id), [])).length) { await listAdd(env, "tsrq", `${gid}|${s.id}|done`); return toTopic(env, gid, th, `👌 ${H(first(s.name))}, qabul qildim — hammasini ko'rib chiqib, bir necha daqiqada shu yerga yozaman.`); } return toTopic(env, gid, th, `🤔 ${H(first(s.name))}, bugun hali hech narsa yubormagansiz-ku. Vazifalarni shu yerga tashlab, keyin «topshirib bo'ldim» deb yozing.`); }
     const fresh = st && st.gid === gid && (!hpN || hpN.at < st.at);
+    if (msg.text) { const pq = await J(env, "bkq:" + s.id, null); if (pq && Date.now() - pq.at < 60 * 60e3) { const c = msg.text.length <= 40 && !Object.keys(bkParse(msg.text)).length ? bkqText(msg.text, pq) : ""; if (c) return bkqRun(env, g, s, pq, c, msg.from); } } // bot «qaysi part?» deb so'ragan — o'quvchi yozib javob berdi
     const bkp = await bkProofFind(env, g, s, msg); if (bkp && !Object.keys(bkParse(msg.text)).length) return bkProof(env, g, s, msg, bkp); // 🔐 isbot
     const bkf = (msg.text || msg.photo || (msg.document && /^image\//.test(msg.document.mime_type || ""))) ? await bkFind(env, g, s, msg, fresh && st.stage === "ex") : null; if (bkf && bkf.asked) return; if (bkf) { const fs = Array.isArray(bkf) ? bkf : [bkf]; let r0; for (const [i, f] of fs.entries()) r0 = await bkCheck(env, g, s, msg, {...f, keep: i < fs.length - 1}); return r0; } // 📚 kitob mashqi javoblari (#Homework'da bo'lmasa ham)
-    if (msg.text && BK_REQ.test(msg.text) && /tekshir|check/i.test(msg.text) && (BK_RX.L.test(msg.text) || BK_RX.R.test(msg.text) || BK_RX.book.test(msg.text)) && !Object.keys(bkParse(msg.text)).length)
-      return toTopic(env, gid, th, `📚 ${H(first(s.name))}, daftaringiz <b>rasmini</b> shu yerga yuboring va izohiga qaysi kitob, qism va mashq ekanini yozing, masalan:\n<code>Master Reading part 2 ex 6,7,8</code>\n<code>Master Listening part 2 ex 6</code>\nYoki matn bilan: <code>Master Reading part 2 ex 6: 1 G 2 I 3 C …</code>`);
+    if (msg.text && msg.text.length < 200 && /tekshir|check|javob\w* (bor|tashladim|yubordim)|belgila/i.test(msg.text) && !Object.keys(bkParse(msg.text)).length && !(fresh && st.stage === "ex" && /^\s*\d/.test(msg.text)))
+      return toTopic(env, gid, th, (await env.KV.get("bkmiss:" + s.id)) ? `🙁 ${H(first(s.name))}, rasmdan javoblarni aniq o'qiy olmadim. Javoblar yaxshi ko'rinadigan qilib qayta suratga oling yoki yozib yuboring: <code>Master Reading part 2 ex 9: 1 G 2 I 3 C …</code>` : `📷 ${H(first(s.name))}, javoblaringiz <b>rasmini</b> yuboring — daftar yoki kitob sahifasi bo'lsa ham bo'ladi. Izohga kitob va mashqni yozsangiz, darrov tekshiraman: <code>Master Reading part 2 ex 9, 10</code>`);
     const chf = await chFind(env, g, s, msg, fresh && st.stage === "ex"); if (chf) return chCheck(env, g, s, msg, chf); // kunlik challenge javobi
     const exMedia = msg.photo || msg.voice || msg.audio || msg.video_note || (msg.document && /^(image|audio)\//.test(msg.document.mime_type || ""));
     if (fresh && st.stage === "ex" && (msg.text || exMedia)) return tsTalk(env, g, s, msg, st); // mashq javoblari — matn, ovoz yoki daftar rasmi
