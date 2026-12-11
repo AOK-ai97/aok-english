@@ -85,11 +85,11 @@ body.drw-open .nav-burger span::after{top:0;width:19px;transform:rotate(-45deg)}
 @keyframes icPage{0%,30%{transform:scaleX(1)}50%{transform:scaleX(-1)}80%,100%{transform:scaleX(1)}}
 .fx-ic .a-wave{animation:icWave 1.2s ease-in-out infinite}
 @keyframes icWave{50%{transform:scaleY(1.5);opacity:.4}}
-.fx-ic .a-wave,.fx-ic .a-eq,.fx-ic .a-bar{transform-box:fill-box;transform-origin:50% 100%}
-.fx-ic .a-eq{animation:icEq .9s ease-in-out infinite alternate}
-@keyframes icEq{to{transform:scaleY(.35)}}
-.fx-ic .a-bar{animation:icBar 2.4s ease-in-out infinite}
-@keyframes icBar{0%{transform:scaleY(.2)}40%,80%{transform:scaleY(1)}100%{transform:scaleY(.2)}}
+.fx-ic .a-wave{transform-box:fill-box;transform-origin:50% 50%}
+.fx-ic .a-eq{stroke-dasharray:7;animation:icEq .9s ease-in-out infinite alternate}
+@keyframes icEq{from{stroke-dashoffset:5}to{stroke-dashoffset:0}}
+.fx-ic .a-bar{stroke-dasharray:11;animation:icBar 2.4s ease-in-out infinite}
+@keyframes icBar{0%{stroke-dashoffset:9}40%,80%{stroke-dashoffset:0}100%{stroke-dashoffset:9}}
 .fx-ic .a-flame{transform-box:fill-box;transform-origin:50% 0;animation:icFlame .35s ease-in-out infinite alternate}
 @keyframes icFlame{to{transform:scaleY(1.35)}}
 /* ikonka plitasi: aylanuvchi nurli hoshiya */
@@ -223,3 +223,33 @@ html[data-zone="kids"]{--kz1:#FF7AA8;--kz2:#FFD04D;--kz3:#4DD9FF;--kz4:#7DDB5A;-
 @keyframes cIn{from{transform:scale(.4) rotate(90deg);opacity:0;filter:blur(6px)}}
 .fx-cname{position:absolute;left:50%;bottom:-20px;transform:translateX(-50%);white-space:nowrap;font:800 11px/1 var(--body);letter-spacing:.04em;color:#fff;background:rgba(255,255,255,.14);backdrop-filter:blur(6px);padding:4px 9px;border-radius:999px;animation:cName 2.4s ease forwards;pointer-events:none}
 @keyframes cName{0%{opacity:0;transform:translate(-50%,6px)}15%,70%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+
+/* ===== bayram ranglari (fasl rangidan ustun) ===== */
+html[data-fest="newyear"]{--s-a:#FFD04D;--s-b:#E0303F;--s-glow:rgba(255,120,90,.5)}
+html[data-fest="navruz"]{--s-a:#8BE07A;--s-b:#1E7A46;--s-glow:rgba(110,210,110,.5)}
+html[data-fest="ramazon"],html[data-fest="qurbon"]{--s-a:#FFD77A;--s-b:#1B6F8A;--s-glow:rgba(255,215,122,.5);--s-hero:linear-gradient(160deg,#0A1A2E 0%,#0F2E4A 55%,#1B4F72 100%)}
+html[data-fest="independence"]{--s-a:#1EB5E8;--s-b:#1FA34A;--s-glow:rgba(30,181,232,.5)}
+html[data-fest="women"]{--s-a:#FF9CC2;--s-b:#B620E0;--s-glow:rgba(255,100,170,.5)}
+html[data-fest="teachers"]{--s-a:#FFB347;--s-b:#C62828;--s-glow:rgba(240,90,60,.5)}
+html[data-fest="lang"]{--s-a:#7DFF8A;--s-b:#1565C0;--s-glow:rgba(100,220,140,.5)}
+/* ===== bayram belgilari: zamonaviy ===== */
+.fx-fhero svg{width:132px}
+.fx-ny{display:flex;flex-direction:column;align-items:center;gap:2px}
+.fx-ny .fx-balls{width:150px;height:auto}
+.fx-swing{animation:swing 3.2s ease-in-out infinite}
+@keyframes swing{0%,100%{transform:rotate(7deg)}50%{transform:rotate(-7deg)}}
+.fx-tw{transform-box:fill-box;transform-origin:center;animation:tw 1.8s ease-in-out infinite}
+@keyframes tw{0%,100%{transform:scale(.3) rotate(0);opacity:.3}50%{transform:scale(1.1) rotate(45deg);opacity:1}}
+.fx-rot{animation:fxSpin 24s linear infinite}
+.fx-pulse{animation:fxBreath2 3s ease-in-out infinite}@keyframes fxBreath2{50%{opacity:.55}}
+.fx-shine{animation:shine2 3s ease-in-out infinite}@keyframes shine2{50%{transform:translateX(18px);opacity:.15}}
+.fx-sway2{animation:sway2 3s ease-in-out infinite}@keyframes sway2{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+.fx-fshine{animation:fshine 3.5s ease-in-out infinite}@keyframes fshine{to{transform:translateX(220px)}}
+.fx-draw8{stroke-dasharray:330;stroke-dashoffset:330;animation:draw8 4s ease-in-out infinite}@keyframes draw8{0%{stroke-dashoffset:330}45%,80%{stroke-dashoffset:0}100%{stroke-dashoffset:-330}}
+.fx-float{animation:fxBobK 3s ease-in-out infinite}
+.fx-nv,.fx-hy,.fx-flag,.fx-w8,.fx-tc{filter:drop-shadow(0 10px 18px rgba(0,0,0,.35))}
+.fx-neon .n2{background:linear-gradient(90deg,#fff,#BFF3FF,#fff);-webkit-background-clip:text;background-clip:text}
+@media (max-width:420px){.fx-fhero svg,.fx-ny .fx-balls{width:112px}.fx-fhero{top:12px}}
+/* katta ekranda burchak bezagi menyu yozuvlari ustiga chiqmasin */
+@media (min-width:900px){.fx-deco{right:auto;left:250px;width:150px}.bar .fx-deco svg{left:0;right:auto;opacity:.85}}
+@media (prefers-reduced-motion:reduce){.fx-swing,.fx-tw,.fx-rot,.fx-pulse,.fx-shine,.fx-sway2,.fx-fshine,.fx-draw8,.fx-float{animation:none!important}.fx-draw8{stroke-dashoffset:0}}
