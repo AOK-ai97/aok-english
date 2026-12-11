@@ -55,7 +55,7 @@ function setup(){
    <div class="row" style="font-weight:600">Javob <input id="sa" type="number" min="5" max="120" style="width:4.5em"> s · Jarima <input id="sj" type="number" min="0" max="60" style="width:4.5em"> s · Duel <input id="sdu" type="number" min="30" max="600" step="30" style="width:5em"> s</div>
    <p class="lead" style="margin-top:10px">Belgilanmagan:</p><div class="chips" id="un"></div></div>
   ${S.teams.map((t,i)=>`<div class="box tm" style="--c:${t.c}"><h3>${i?'B':'A'} jamoa</h3><div class="row"><input id="tn${i}" value="${esc(t.n)}" style="flex:1" aria-label="Jamoa nomi"><button class="ghost" data-fn="${i}">🎲 Nom</button></div><div class="chips" id="ch${i}"></div></div>`).join('')}
- </div><div class="row" style="justify-content:center;margin-top:20px"><button class="go" id="start">▶ ÖYINNI BOSHLASH</button></div>`;
+ </div><div class="row" style="justify-content:center;margin-top:20px"><button class="go" id="start">▶ ÖYINNI BOŞLAŞ</button></div>`;
  const known=[...S.teams[0].m,...S.teams[1].m];$('#nm').value=[...new Set([...NAMES,...known])].join('\n');
  $('#sa').value=S.ans;$('#sj').value=S.jar;$("#sdu").value=S.dur;
  const list=()=>$('#nm').value.split('\n').map(s=>s.trim()).filter(Boolean);
