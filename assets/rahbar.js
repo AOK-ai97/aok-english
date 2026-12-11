@@ -61,7 +61,7 @@ function setup(){
  const list=()=>$('#nm').value.split('\n').map(s=>s.trim()).filter(Boolean);
  const draw=()=>{const L=list();S.teams.forEach(t=>t.m=t.m.filter(n=>L.includes(n)));S.teams.forEach((t,i)=>$('#ch'+i).innerHTML=t.m.map(n=>`<button class="chip" style="background:${t.c}" data-n="${esc(n)}">${esc(n)}</button>`).join('')||'<span class="lead">— hali heç kim —</span>');
   const un=L.filter(n=>!S.teams.some(t=>t.m.includes(n)));$('#un').innerHTML=un.map(n=>`<button class="chip" style="background:#777" data-n="${esc(n)}">${esc(n)}</button>`).join('')||'<span class="lead">hammasi taqsimlandi ✔</span>';saveSet()};
- onMain=e=>{const c=e.target.closest('.chip');if(c){const n=c.dataset.n;const a=S.teams[0].m.includes(n),b=S.teams[1].m.includes(n);S.teams.forEach(t=>t.m=t.m.filter(x=>x!==n));if(!a&&!b)S.teams[0].m.push(n);else if(a)S.teams[1].m.push(n);draw();return}
+ onMain=e=>{const c=e.target.closest('.chip');if(c){const n=c.dataset.n;const a=S.teams[0].m.includes(n),b=S.teams[1].m.includes(n);S.teams.forEach(t=>t.m=t.m.filter(x=>x!==n));if(!a&&!b)S.teams[0].m.push(n);else if(a)S.teams[1].m.push(n);S.teams.forEach(t=>t.turn=0);draw();return}
   const f=e.target.closest('[data-fn]');if(f){const i=+f.dataset.fn;const opts=FUN.filter(x=>x!==S.teams[1-i].n);S.teams[i].n=opts[Math.random()*opts.length|0];$('#tn'+i).value=S.teams[i].n;drawSc();saveSet()}};
  $('#auto').onclick=()=>{const L=mix(list());S.teams[0].m=L.filter((_,i)=>i%2===0);S.teams[1].m=L.filter((_,i)=>i%2===1);S.teams.forEach((t,i)=>{if(/^Jamoa [AB]$/.test(t.n)){const opts=FUN.filter(x=>x!==S.teams[1-i].n);t.n=opts[Math.random()*opts.length|0];$('#tn'+i).value=t.n}});S.teams.forEach(t=>t.turn=0);snd('ok');draw();drawSc()};
  $('#clr').onclick=()=>{S.teams.forEach(t=>t.m=[]);draw()};
@@ -73,6 +73,9 @@ function setup(){
 /* ───────── RAUND DVIGATELI (chap — A, o'ng — B) ───────── */
 let G=null,tk=null;
 const who=t=>t.m.length?t.m[t.turn%t.m.length]:"—";
+const nexts=t=>{const n=t.m.length;return n<2?'—':[1,2].filter(k=>k<n).map(k=>t.m[(t.turn+k)%n]).join(', ')};
+function drawQ(i){const t=S.teams[i],n=t.m.length,el=$('#qu'+i);if(!el||!n)return;const c=t.turn%n,lap=Math.floor(t.turn/n)+1;
+ el.innerHTML=`<span class="lap">${lap}-aylana</span>`+t.m.map((m,k)=>`<span class="${k===c?'cur':k<c?'dn':''}">${k<c?'✓ ':''}${k+1}. ${esc(m.split(' ')[0])}</span>`).join('')}
 function race(R){
  const items=[R.A,R.B];const len=i=>R.type==='bad'?items[i].t.filter(x=>Array.isArray(x)).length+items[i].h.length:items[i].length;
  G={R,done:false,paused:false,len:[len(0),len(1)],sides:[0,1].map(i=>({ph:'idle',idx:0,ok:0,end:0,tot:1,ord:R.type==='build'?mix(items[i].map((_,k)=>k)):null,found:[],hid:[]}))};
@@ -80,20 +83,20 @@ function race(R){
   <div class="row" style="margin:0"><button class="go" id="gogo">▶ START</button><button class="ghost" id="hold">⏸ Pauza</button></div></div>
   <div class="split">${[0,1].map(i=>{const t=S.teams[i],m=R['m'+(i?'B':'A')];return `<div class="side" id="sd${i}" style="--c:${t.c}">
    <div class="sh"><div><div class="nm">${esc(t.n)}</div><div class="who">🎤 <span id="wh${i}">${esc(who(t))}</span></div></div><div class="clk" id="ck${i}">${S.ans}</div></div>
-   <div class="bar"><i id="br${i}" style="width:100%"></i></div><div class="prog"><span id="pg${i}">0 / ${G.len[i]}</span><span>✔ <span id="ok${i}">0</span></span></div>
+   <div class="bar"><i id="br${i}" style="width:100%"></i></div><div class="qu" id="qu${i}"></div><div class="prog"><span id="pg${i}">0 / ${G.len[i]}</span><span>✔ <span id="ok${i}">0</span></span></div>
    ${m?`<div class="mail">${m}</div>`:''}
    <div id="bd${i}" style="flex:1;display:flex;flex-direction:column;gap:10px"></div>
-   <div class="veil on" id="vl${i}"><div><p>Tayyormisiz?</p><b>▶</b><p class="lead">START tugmasini bosing</p></div></div></div>`}).join('')}</div>`;
- [0,1].forEach(i=>body(i));
+   <div class="veil on" id="vl${i}"><div><p>Birinçi çiqadi:</p><p style="font-size:clamp(28px,3.6vw,48px)">${esc(who(t))}</p><b>▶</b><p class="lead">keyin: ${esc(nexts(t))} · START tugmasini bosing</p></div></div></div>`}).join('')}</div>`;
+ [0,1].forEach(i=>{body(i);drawQ(i)});
  onMain=e=>{const sd=e.target.closest('.side');if(sd&&G)click(+sd.id.slice(2),e)};
  $('#gogo').onclick=()=>{if(G.done||G.started)return;G.started=true;$('#gogo').disabled=true;let n=3;[0,1].forEach(i=>veil(i,`<b>${n}</b>`));snd('tick');const c=setInterval(()=>{n--;snd('tick');if(n>0)[0,1].forEach(i=>veil(i,`<b>${n}</b>`));else{clearInterval(c);[0,1].forEach(i=>ask(i))}},800)};
  $('#hold').onclick=()=>{G.paused=!G.paused;$('#hold').textContent=G.paused?'▶ Davom':'⏸ Pauza';const now=Date.now();G.sides.forEach(s=>{if(G.paused)s.left=s.end-now;else if(s.left!=null){s.end=now+s.left;s.left=null}})};
  clearInterval(tk);tk=setInterval(loop,200)}
 const veil=(i,h)=>{const v=$('#vl'+i);if(!v)return;if(h==null){v.classList.remove('on');return}v.innerHTML=`<div>${h}</div>`;v.classList.add('on')};
-function ask(i){const s=G.sides[i];if(G.done)return;s.ph='ans';s.end=Date.now()+S.ans*1000;s.tot=S.ans;s.lt=0;veil(i,null);$('#wh'+i).textContent=who(S.teams[i]);body(i)}
+function ask(i){const s=G.sides[i];if(G.done)return;drawQ(i);s.ph='ans';s.end=Date.now()+S.ans*1000;s.tot=S.ans;s.lt=0;veil(i,null);$('#wh'+i).textContent=who(S.teams[i]);body(i)}
 function ready(i,ok){const s=G.sides[i];s.ph='rdy';$('#ck'+i).textContent='👆';$('#br'+i).style.width='100%';
  veil(i,`<p>${ok?'✅ To\'g\'ri!':'⏱ Jarima tugadi'}</p><p>Keyingi öquvçi:</p><p style="font-size:clamp(26px,3.4vw,44px)">${esc(who(S.teams[i]))}</p><b>👆</b><p>Ekranga bosing — savol çiqadi</p>`)}
-function wait(i,ok){const s=G.sides[i],t=S.teams[i];t.turn++;body(i);if(ok||!S.jar){ready(i,ok);return}s.ph='pau';s.end=Date.now()+S.jar*1000;s.tot=S.jar;
+function wait(i,ok){const s=G.sides[i],t=S.teams[i];t.turn++;body(i);drawQ(i);if(ok||!S.jar){ready(i,ok);return}s.ph='pau';s.end=Date.now()+S.jar*1000;s.tot=S.jar;
  veil(i,`<p>❌ Xato yoki vaqt tugadi</p><p>Keyingi öquvçi:</p><p style="font-size:clamp(24px,3vw,38px)">${esc(who(t))}</p><b id="pv${i}">${S.jar}</b><p class="lead">jarima — kuting!</p>`)}
 function loop(){if(!G||G.paused||G.done)return;const now=Date.now();G.sides.forEach((s,i)=>{if(s.ph!=='ans'&&s.ph!=='pau')return;const left=Math.max(0,Math.ceil((s.end-now)/1000));$('#ck'+i).textContent=left;
  $('#br'+i).style.width=Math.max(0,100*(s.end-now)/(s.tot*1000))+'%';
