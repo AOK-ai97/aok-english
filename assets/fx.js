@@ -285,12 +285,16 @@ const GEAR=`<svg class="fx-gearic" viewBox="0 0 24 24" aria-hidden="true"><defs>
 function openSettings(){closeSettings();const ov=document.createElement('div');ov.className='fxs-ov';const sh=document.createElement('div');sh.className='fxs';sh.setAttribute('role','dialog');sh.setAttribute('aria-modal','true');sh.setAttribute('aria-label',L('set'));
  const now=curF?`${FI[curF].e} ${FI[curF].t()}`:snm(auto());
  sh.innerHTML=`<div class="fxs-h"><span class="fxs-ic">${GEAR}</span><div><b>${L('set')}</b><small>${L('look')}</small></div><button type="button" class="fxs-x" aria-label="${L('close')}">✕</button></div>
- <div class="fxs-b"><div class="fxs-mode">
+ <div class="fxs-b">${window.AOK_SITE?(()=>{const S=AOK_SITE,T=S.T,lg=S.lang(),th=S.theme();return `<div class="fxs-sec">🌐 ${T('lang')}</div><div class="fxs-seg" data-g="lang">${[['uz',"O'zbekça"],['en','English'],['ru','Русский']].map(([v,n])=>`<button type="button" data-v="${v}"${lg===v?' class="on"':''}><b>${v.toUpperCase()}</b><small>${n}</small></button>`).join('')}</div>
+  <div class="fxs-sec">🎨 ${T('theme')}</div><div class="fxs-seg" data-g="theme">${[['light','☀️'],['dark','🌙'],['auto','🌓']].map(([v,e])=>`<button type="button" data-v="${v}"${th===v?' class="on"':''}><b>${e}</b><small>${T(v)}</small></button>`).join('')}</div>
+  <div class="fxs-sec">✨ ${L('look')}</div>`})():''}<div class="fxs-mode">
   <button type="button" data-m="1"${on()?' class="on"':''}><span class="mi">🌸</span><b>${L('seasonal')}</b><small>${L('seasonalD')}</small><em>${L('nowIs')}: ${now}</em></button>
   <button type="button" data-m="0"${on()?'':' class="on"'}><span class="mi">◻️</span><b>${L('classic')}</b><small>${L('classicD')}</small></button>
  </div></div>`;
  document.body.append(ov,sh);requestAnimationFrame(()=>{ov.classList.add('in');sh.classList.add('in')});
  const x=()=>closeSettings();ov.onclick=x;sh.querySelector('.fxs-x').onclick=x;
+ sh.querySelectorAll('.fxs-seg[data-g="lang"] button').forEach(b=>b.onclick=async()=>{sh.querySelectorAll('.fxs-seg[data-g="lang"] button').forEach(z=>z.classList.toggle('on',z===b));await AOK_SITE.setLang(b.dataset.v);closeSettings();setTimeout(openSettings,320)});
+ sh.querySelectorAll('.fxs-seg[data-g="theme"] button').forEach(b=>b.onclick=()=>{sh.querySelectorAll('.fxs-seg[data-g="theme"] button').forEach(z=>z.classList.toggle('on',z===b));AOK_SITE.setTheme(b.dataset.v)});
  sh.querySelectorAll('.fxs-mode button').forEach(b=>b.onclick=()=>{sh.querySelectorAll('.fxs-mode button').forEach(z=>z.classList.toggle('on',z===b));setOn(b.dataset.m==='1')});
  document.addEventListener('keydown',escS)}
 const escS=e=>{if(e.key==='Escape')closeSettings()};

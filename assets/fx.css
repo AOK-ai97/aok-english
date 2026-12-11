@@ -382,3 +382,7 @@ html[data-lite] .bnav{background:color-mix(in srgb,var(--surface,#fff) 96%,trans
 .fxs-mode button[data-m="1"].on .mi{background:linear-gradient(135deg,var(--s-a,#5B8CFF),var(--s-b,#2C4FB8))}
 .fxs-mode button:active{transform:scale(.98)}
 :root[data-theme="dark"] .fxs-mode button{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.12);color:#E8EEF8}
+.fxs-sec{font-weight:800;font-size:14px;margin:14px 2px 8px;opacity:.85}.fxs-sec:first-child{margin-top:2px}
+.fxs-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.fxs-seg button{font:inherit;cursor:pointer;border-radius:14px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;background:rgba(127,140,170,.12);color:inherit;border:2px solid transparent;transition:border-color .15s,background .15s}
+.fxs-seg button b{font-size:16px}.fxs-seg button small{font-size:12px;opacity:.8}.fxs-seg button.on{border-color:#A8D86B;background:rgba(168,216,107,.18)}
+.fxs-seg button.on{color:#2f5a0c}html[data-theme=dark] .fxs-seg button.on{color:#d8f5b8}
