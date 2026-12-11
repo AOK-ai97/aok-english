@@ -2273,9 +2273,10 @@ async function bkFreePhoto(env, g, s, msg, cap, blocks, opt = {}){ // daftar / k
   if (!blocks.length) return [];
   if (!opt.noSave) await bkLastAdd(env, s, {fid: ph.file_id, mid: msg.message_id, mids, th: msg.message_thread_id || s.thread, blocks, cap: String(cap || "").slice(0, 200)}); // keyin «master kitobdan, 9 va 10» deb tuzatsa — qayta o'qimasdan tekshiramiz
   const pend = {fid: ph.file_id, mid: msg.message_id, mids, th: msg.message_thread_id || s.thread, cap: String(cap || "").slice(0, 300), blocks};
-  if (!bkHasBook(cap)) { const w = await bkAutoBook(env, g, s, cap, blocks); if (w) cap = (String(cap || "") + " " + w).trim(); else { await bkAsk(env, g, s, pend, "book"); return Object.assign([], {asked: true}); } }
+  if (!bkHasBook(cap)) { const w = await bkAutoBook(env, g, s, cap, blocks); if (w) cap = (String(cap || "") + " " + w).trim(); else { if (opt.noAsk) return []; await bkAsk(env, g, s, pend, "book"); return Object.assign([], {asked: true}); } }
   else { const bw = /f[ao]?u?n?d|mmf/i.test(cap) ? "F" : "M"; if (bw) await PUT(env, "bkbk:" + s.id, bw, {expirationTtl: 120 * 86400}); }
-  const out = [], uns = []; let usk = "", ups = []; for (const b of blocks) { const x = await bkPick(env, cap, b); if (x && x.unsure) { uns.push(b); usk = x.sk; ups = [...new Set([...ups, ...x.parts])]; continue; } if (x && !out.some(o => o.it.id === x.it.id)) out.push({...x, st: await J(env, bksK(s.id, x.it.id), null), free: true, mids, archMids: out.length ? [] : mids}); }
+  const out = [], uns = []; let usk = "", ups = []; for (const b of blocks) { const x = await bkPick(env, cap, b); if (x && x.unsure) { uns.push(b); usk = x.sk; ups = [...new Set([...ups, ...x.parts])]; continue; } if (x && !out.some(o => o.it.id === x.it.id) && !(opt.skip || []).includes(x.it.id)) out.push({...x, st: await J(env, bksK(s.id, x.it.id), null), free: true, mids, archMids: out.length || opt.archNone ? [] : mids}); }
+  if (uns.length && opt.noAsk) uns.length = 0;
   if (uns.length) { const p2 = {...pend, blocks: uns, sk: usk, parts: ups.sort()}; await bkAsk(env, g, s, p2, usk ? "part" : "skill"); if (!out.length) return Object.assign([], {asked: true}); }
   if (!out.length && !uns.length && !opt.quiet) { const noEx = blocks.some(b => !(b.ex >= 1)); const bn = /f[ao]?u?n?d|mmf/i.test(cap) ? "Foundation" : "Master";
     await toTopic(env, g.id, pend.th, noEx ? `🤔 ${H(first(s.name))}, javoblaringizni ko'rdim, lekin <b>mashq raqamini</b> topa olmadim. Raqamini yozing, masalan: <code>9, 10</code>` : `🙁 ${H(first(s.name))}, bu javoblar <b>${bn}</b> kitobidagi Ex ${[...new Set(blocks.map(b => b.ex))].join(", ")} kalitlariga mos kelmadi. Kitob yoki mashq raqami boshqachami? Yozing, masalan: <code>Master Reading part 2 ex 9</code>`);
@@ -2346,7 +2347,10 @@ async function bkFind(env, g, s, msg, exPending){ // bu xabar kitob mashqi javob
     if (!open.length) { await PUT(env, "bkph:" + s.id, {fid: ph.file_id, mid: msg.message_id, at: Date.now()}, {expirationTtl: 3600}); return null; } }
   const fl = await tgFileB64(env, ph.file_id, 10e6); if (!fl) return null;
   let r; try { r = await gemini(env, BKX_SYS, [{text: open.map(x => `id: ${x.it.id} · ${x.it.skill === "L" ? "Listening" : "Reading"} Part ${x.it.part} Exercise ${x.it.ex} · ${x.it.q.length} questions · answers are ${x.it.q.every(q => /^[A-J]$/.test(bkKeys(q)[0])) ? "letters" : "words or numbers"}`).join("\n") + (txt ? "\nCaption: " + clean(txt, 200) : "")}, {inline_data: {mime_type: "image/jpeg", data: fl.data}}], BKX_SCHEMA, 0.1, true); } catch (e) { return null; }
-  for (const f of (r.found || [])) { const x = open.find(y => y.it.id === f.id); if (x && (f.answers || []).length >= 2) { const ans = {}; for (const a of f.answers) if (a.n >= 1 && a.n <= 40) ans[a.n] = clean(a.a, 40); return {...x, ans}; } }
+  const hw = []; for (const f of (r.found || [])) { const x = open.find(y => y.it.id === f.id); if (x && !hw.some(h => h.it.id === x.it.id) && (f.answers || []).length >= 2) { const ans = {}; for (const a of f.answers) if (a.n >= 1 && a.n <= 40) ans[a.n] = clean(a.a, 40); hw.push({...x, ans}); } }
+  if (hw.length) { // #Homework mashqlari topildi — rasmda boshqa mashqlar ham bo'lishi mumkin (masalan Ex 9 vazifada, Ex 10 ham yechilgan)
+    let ex = []; try { ex = await bkFreePhoto(env, g, s, msg, txt2, null, {quiet: true, noAsk: true, skip: hw.map(h => h.it.id), archNone: true}); } catch (e) {}
+    return [...hw, ...(Array.isArray(ex) ? ex : [])]; }
   if (askLater) { const fs = await bkFreePhoto(env, g, s, msg, txt2); if (fs.asked && !fs.length) return {asked: true}; if (fs.length) return fs; }
   await PUT(env, "bkph:" + s.id, {fid: ph.file_id, mid: msg.message_id, at: Date.now()}, {expirationTtl: 3600}); return null; }
 async function bkArchive(env, g, s, msg, it, att, ans, archMids){ // yashirilgan javob — o'qituvchiga (jim); albom — barcha rasmlar bir marta
