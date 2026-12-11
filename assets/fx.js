@@ -19,17 +19,31 @@ const inR=(x,a,b)=>a<=b?(x>=a&&x<=b):(x>=a||x<=b);
 function festAuto(d=new Date()){const x=md(d);for(const [k,a,b] of (FEST_Y[d.getFullYear()]||[]))if(inR(x,a,b))return k;for(const [k,a,b] of FEST)if(inR(x,a,b))return k;return ''}
 const nyYear=()=>{const d=new Date();return d.getMonth()===11?d.getFullYear()+1:d.getFullYear()};
 const FI={
- newyear:{e:'🎄',t:()=>`Yangi ${nyYear()}-yilingiz bilan!`},
- navruz:{e:'🌷',t:()=>'Navro\'z muborak!'},
- ramazon:{e:'🌙',t:()=>'Ramazon hayiti muborak!'},
- qurbon:{e:'🌙',t:()=>'Qurbon hayiti muborak!'},
- independence:{e:'🇺🇿',t:()=>`Mustaqillik kuni muborak! ${new Date().getFullYear()-1991} yil`},
- women:{e:'💐',t:()=>'8-mart muborak!'},
- teachers:{e:'🍎',t:()=>'Ustozlar kuni muborak!'},
- lang:{e:'📜',t:()=>'Özbek tili bayrami muborak!'}};
-const SN={winter:'❄️ Qiş',spring:'🌸 Bahor',summer:'☀️ Yoz',autumn:'🍂 Kuz'};
+ newyear:{e:'🎄',t:()=>L('newyear')(nyYear())},
+ navruz:{e:'🌷',t:()=>L('navruz')},
+ ramazon:{e:'🌙',t:()=>L('ramazon')},
+ qurbon:{e:'🌙',t:()=>L('qurbon')},
+ independence:{e:'🇺🇿',t:()=>L('independence')(new Date().getFullYear()-1991)},
+ women:{e:'💐',t:()=>L('women')},
+ teachers:{e:'🍎',t:()=>L('teachers')},
+ lang:{e:'📜',t:()=>L('lang')}};
+const LANG=()=>{const l=LS.get('aok-lang');return l==='en'||l==='ru'?l:'uz'};
+const D={
+ uz:{set:'Sozlamalar',sub:'Bezak · fasl · bayram · belgi',deco:'Bezaklar',auto:'Avto',off:'Öçiq',on:'Yoqiq',season:'Fasl',fest:'Bayram bezagi',core:'Sarlavha belgisi',coreAuto:'Özi almaşadi',motion:'Harakatlar',full:'Töliq',low:'Kamroq',close:'Yopiş',
+  w:'Qiş',sp:'Bahor',su:'Yoz',au:'Kuz',came:'fasli keldi',upd:'Sayt bezagi avtomatik yangilandi.',offq:'Bezaklar öçiq. Yoqib qöyaymi?',turnOff:'Öçirib qöyiş',cool:'Zör!',no:'Kerak emas',yes:'Yoqiş',offd:'Bezaklar öçirildi. Keyingi bayramda eslataman 🙂',hint:'Fasl va bayramlar sana böyiça özi almaşadi.',
+  newyear:y=>`Yangi ${y}-yilingiz bilan!`,navruz:'Navro\'z muborak!',ramazon:'Ramazon hayiti muborak!',qurbon:'Qurbon hayiti muborak!',independence:n=>`Mustaqillik kuni muborak! ${n} yil`,women:'8-mart muborak!',teachers:'Ustozlar kuni muborak!',lang:'Özbek tili bayrami muborak!'},
+ en:{set:'Settings',sub:'Decor · season · holiday · emblem',deco:'Decorations',auto:'Auto',off:'Off',on:'On',season:'Season',fest:'Holiday decor',core:'Header emblem',coreAuto:'Changes by itself',motion:'Motion',full:'Full',low:'Reduced',close:'Close',
+  w:'Winter',sp:'Spring',su:'Summer',au:'Autumn',came:'is here',upd:'Site decor updated automatically.',offq:'Decorations are off. Turn them on?',turnOff:'Turn off',cool:'Nice!',no:'No thanks',yes:'Turn on',offd:'Decorations off. I\'ll remind you next holiday 🙂',hint:'Seasons and holidays change automatically by date.',
+  newyear:y=>`Happy New Year ${y}!`,navruz:'Happy Navruz!',ramazon:'Happy Eid al-Fitr!',qurbon:'Happy Eid al-Adha!',independence:n=>`Happy Independence Day! ${n} years`,women:'Happy Women\'s Day!',teachers:'Happy Teachers\' Day!',lang:'Happy Uzbek Language Day!'},
+ ru:{set:'Настройки',sub:'Декор · сезон · праздник · эмблема',deco:'Украшения',auto:'Авто',off:'Выкл',on:'Вкл',season:'Сезон',fest:'Праздничный декор',core:'Эмблема заголовка',coreAuto:'Меняется сама',motion:'Анимация',full:'Полная',low:'Меньше',close:'Закрыть',
+  w:'Зима',sp:'Весна',su:'Лето',au:'Осень',came:'пришла',upd:'Оформление сайта обновилось автоматически.',offq:'Украшения выключены. Включить?',turnOff:'Выключить',cool:'Класс!',no:'Не надо',yes:'Включить',offd:'Украшения выключены. Напомню в следующий праздник 🙂',hint:'Сезоны и праздники меняются автоматически по дате.',
+  newyear:y=>`С Новым ${y} годом!`,navruz:'С праздником Навруз!',ramazon:'С праздником Рамазан хайит!',qurbon:'С праздником Курбан хайит!',independence:n=>`С Днём независимости! ${n} лет`,women:'С 8 Марта!',teachers:'С Днём учителя!',lang:'С Днём узбекского языка!'}};
+const L=k=>(D[LANG()]||D.uz)[k]??D.uz[k];
+const SN={winter:'❄️ '+'',spring:'🌸 ',summer:'☀️ ',autumn:'🍂 '};const SNk={winter:'w',spring:'sp',summer:'su',autumn:'au'};const snm=s=>SN[s]+L(SNk[s]);
 
 const on=()=>LS.get('aok-fx')!=='off';
+const low=()=>LS.get('aok-motion')==='low'||RM.matches;
+const BOT=!!navigator.webdriver; // render/skrinshot paytida bezak va eslatma yo'q
 const season=()=>{const s=LS.get('aok-season');return SEAS.includes(s)?s:auto()};
 const fest=()=>{const f=LS.get('aok-fest');return f==='none'?'':FI[f]?f:festAuto()};
 let cur=null,curF='';
@@ -48,7 +62,7 @@ const sky={cv:null,ctx:null,ps:[],fw:[],raf:0,last:0,W:0,H:0,dpr:1,nextFw:0,
   else if(k==='leaf'){p.s=6+r()*5;p.vy=26+r()*26;p.vx=-8+r()*16;p.vr=(r()-.5)*2.4;p.c=['#E8772E','#D9481C','#F2B134','#B5651D','#C9302C'][r()*5|0]}
   else {p.s=3+r()*3;p.vy=40+r()*40;p.vx=-10+r()*20;p.vr=(r()-.5)*6;const cs=k==='flag'?['#1EB5E8','#FFFFFF','#1FA34A','#E53935']:['#FF7AA8','#FFD04D','#7CC4FF','#7DFFB0','#B98CFF'];p.c=cs[r()*cs.length|0]}
   return p},
- reset(){if(!this.cv)return;this.ps=[];this.fw=[];if(!cur||!on()||RM.matches){this.stop();this.ctx.clearRect(0,0,this.cv.width,this.cv.height);return}const n=this.count();for(let i=0;i<n;i++)this.ps.push(this.mk(false));this.nextFw=0;this.start()},
+ reset(){if(!this.cv)return;this.ps=[];this.fw=[];if(!cur||!on()||low()||BOT){this.stop();this.ctx.clearRect(0,0,this.cv.width,this.cv.height);return}const n=this.count();for(let i=0;i<n;i++)this.ps.push(this.mk(false));this.nextFw=0;this.start()},
  start(){if(this.raf||!this.ps.length||RM.matches||document.hidden)return;this.last=performance.now();const f=t=>{this.raf=requestAnimationFrame(f);const dt=Math.min(.05,(t-this.last)/1000);this.last=t;this.step(dt,t/1000)};this.raf=requestAnimationFrame(f)},
  stop(){cancelAnimationFrame(this.raf);this.raf=0},
  boom(){const r=Math.random,x=this.W*(.15+r()*.7),y=this.H*(.08+r()*.28);const cols=curF==='independence'?['#1EB5E8','#fff','#1FA34A']:['#FFD04D','#FF5E7E','#7CC4FF','#7DFFB0','#C9A2FF'];const c=cols[r()*cols.length|0];
@@ -82,7 +96,7 @@ const DECO={
  autumn:`<svg viewBox="0 0 120 86"><g class="fx-sway"><path d="M120 4C100 8 86 16 70 30" stroke="#5A3216" stroke-width="3" fill="none" stroke-linecap="round"/>${[[74,28,'#D9481C',-20],[88,18,'#F2B134',10],[104,10,'#E8772E',-35],[96,26,'#C9302C',25]].map(([x,y,c,r])=>`<path transform="translate(${x} ${y}) rotate(${r})" d="M0-9 3-4 8-5 5 0 8 4 2 3 0 9-2 3-8 4-5 0-8-5-3-4Z" fill="${c}"/>`).join('')}</g></svg>`,
  ny:`<svg viewBox="0 0 120 86"><defs>${BALL('db1','#FF5C7A','#B0102E')}${BALL('db2','#FFE08A','#C98A0B')}${BALL('db3','#7FD8FF','#1662C4')}</defs>${[[70,22,'db2',7,0],[88,38,'db1',9,.6],[106,18,'db3',7,1.1]].map(([x,l,g,r,d])=>`<g class="fx-swing" style="animation-delay:-${d}s;transform-origin:${x}px 0"><path d="M${x} 0v${l}" stroke="rgba(255,255,255,.5)"/><rect x="${x-2.5}" y="${l-1}" width="5" height="3" fill="#E8C35A"/><circle cx="${x}" cy="${l+2+r}" r="${r}" fill="url(#${g})"/></g>`).join('')}</svg>`,
  hayit:`<svg viewBox="0 0 120 86"><path d="M101 6a14 14 0 1 0 10 24 11 11 0 1 1-10-24Z" fill="#FFD77A"/>${[[62,30,'#FFB347'],[80,40,'#FF7A59'],[44,22,'#FFD04D']].map(([x,l,c],i)=>`<g class="fx-lan" style="animation-delay:${i*.4}s;transform-origin:${x}px 0"><path d="M${x} 0v${l-12}" stroke="#C9A24A" stroke-width="1.2"/><path d="M${x-6} ${l-10}h12l-2 14h-8Z" fill="${c}" stroke="#8A5A1A" stroke-width="1"/><circle cx="${x}" cy="${l-3}" r="2.6" fill="#FFF3C4" class="fx-flick"/></g>`).join('')}</svg>`};
-function deco(){const bar=document.querySelector('.bar');if(!bar)return;let d=bar.querySelector(':scope>.fx-deco');if(!on()){if(d)d.remove();return}if(!d){d=document.createElement('div');d.className='fx-deco';d.setAttribute('aria-hidden','true');bar.prepend(d)}d.innerHTML=(curF==='ramazon'||curF==='qurbon')?DECO.hayit:curF==='newyear'?DECO.ny:(DECO[cur]||'')}
+function deco(){const bar=document.querySelector('.bar');if(!bar)return;let d=bar.querySelector(':scope>.fx-deco');if(!on()||BOT){if(d)d.remove();return}if(!d){d=document.createElement('div');d.className='fx-deco';d.setAttribute('aria-hidden','true');bar.prepend(d)}d.innerHTML=(curF==='ramazon'||curF==='qurbon')?DECO.hayit:curF==='newyear'?DECO.ny:(DECO[cur]||'')}
 
 /* ---------- bayram: lenta, chiroqlar, hero belgisi ---------- */
 const BULBS=['#FF4D6D','#FFD04D','#4DD9FF','#7DFF8A','#C98BFF'];
@@ -128,21 +142,21 @@ const HERO={
   <g filter="url(#tgl)" fill="none" stroke="#FFE08A" stroke-width="2" stroke-linejoin="round"><path d="M20 106c14-7 30-7 44 0 14-7 30-7 44 0V96c-14-7-30-7-44 0-14-7-30-7-44 0Z"/><path d="M64 96v10"/></g>${STAR(110,30,4,0)}${STAR(22,36,3,.8)}</svg>`,
  lang:()=>`<div class="fx-neon alt"><span class="n1">Özbek tili</span><span class="n2">21.10</span></div>`};
 HERO.qurbon=HERO.ramazon;
-function festUI(){document.querySelectorAll('.fx-rib,.fx-gar,.fx-fhero').forEach(e=>e.remove());if(!on()||!curF)return;const F=FI[curF];
+function festUI(){document.querySelectorAll('.fx-rib,.fx-gar,.fx-fhero').forEach(e=>e.remove());if(!on()||!curF||BOT)return;const F=FI[curF];
  const bar=document.querySelector('.bar');
- if(bar&&LS.get('aok-rib-x')!==curF+md(new Date())){const r=document.createElement('div');r.className='fx-rib';r.innerHTML=`<span class="e">${F.e}</span><b>${F.t()}</b><button type="button" aria-label="Yopiş">✕</button>`;bar.after(r);r.querySelector('button').onclick=()=>{LS.set('aok-rib-x',curF+md(new Date()));r.remove()}}
+ if(bar&&LS.get('aok-rib-x')!==curF+md(new Date())){const r=document.createElement('div');r.className='fx-rib';r.innerHTML=`<span class="e">${F.e}</span><b>${F.t()}</b><button type="button" aria-label="${L('close')}">✕</button>`;bar.after(r);r.querySelector('button').onclick=()=>{LS.set('aok-rib-x',curF+md(new Date()));r.remove()}}
  if(curF==='newyear'){if(bar)bar.insertAdjacentHTML('beforeend',garland(Math.max(innerWidth,400)));const bn=document.querySelector('.bnav');if(bn)bn.insertAdjacentHTML('afterbegin',garland(Math.max(innerWidth,400)))}
- const hw=document.querySelector('.bhead .wrap');if(hw&&HERO[curF]&&root.dataset.zone!=='read'){const h=document.createElement('div');h.className='fx-fhero';h.innerHTML=HERO[curF]();hw.appendChild(h)}}
+ const hw=document.querySelector('.bhead .wrap,section.hero>.wrap');if(hw&&HERO[curF]&&root.dataset.zone!=='read'){const h=document.createElement('div');h.className='fx-fhero';h.innerHTML=HERO[curF]();hw.appendChild(h)}}
 
 /* ---------- eslatma (toast) ---------- */
 function toast(html,btns){document.querySelectorAll('.fx-toast').forEach(e=>e.remove());const t=document.createElement('div');t.className='fx-toast';t.setAttribute('role','status');t.innerHTML=`<div class="tx">${html}</div><div class="bt"></div>`;
  const bye=()=>{t.classList.add('out');setTimeout(()=>t.remove(),300)};
  btns.forEach(([l,f,pri])=>{const b=document.createElement('button');b.type='button';b.textContent=l;if(pri)b.className='pri';b.onclick=()=>{bye();f&&f()};t.querySelector('.bt').appendChild(b)});
  document.body.appendChild(t);setTimeout(()=>{if(t.isConnected)bye()},9000)}
-function remind(force){const key=curF||cur;const seen=LS.get('aok-fx-seen');if(seen===key&&!force)return;LS.set('aok-fx-seen',key);if(!seen&&!curF&&!force)return;
- const nm=curF?`${FI[curF].e} <b>${FI[curF].t()}</b>`:`${SN[cur]} <b>fasli keldi</b>`;
- if(on())toast(`${nm}<br><small>Sayt bezagi avtomatik yangilandi.</small>`,[['Öçirib qöyiş',()=>{setOn(false);toast('Bezaklar öçirildi. Keyingi bayramda eslataman 🙂',[['OK',null,1]])}],['Zör!',null,1]]);
- else toast(`${nm}<br><small>Bezaklar öçiq. Yoqib qöyaymi?</small>`,[['Kerak emas'],['Yoqiş',()=>setOn(true),1]])}
+function remind(force){if(BOT)return;const key=curF||cur;const seen=LS.get('aok-fx-seen');if(seen===key&&!force)return;LS.set('aok-fx-seen',key);if(!seen&&!curF&&!force)return;
+ const nm=curF?`${FI[curF].e} <b>${FI[curF].t()}</b>`:`<b>${snm(cur)}</b> ${L('came')}`;
+ if(on())toast(`${nm}<br><small>${L('upd')}</small>`,[[L('turnOff'),()=>{setOn(false);toast(L('offd'),[['OK',null,1]])}],[L('cool'),null,1]]);
+ else toast(`${nm}<br><small>${L('offq')}</small>`,[[L('no')],[L('yes'),()=>setOn(true),1]])}
 
 /* ---------- zamonaviy jonli ikonkalar ---------- */
 const P={
@@ -163,7 +177,7 @@ function icon(ic,cls=''){const id='fxg'+(++gid);return `<svg class="fx-ic ${cls}
 // hero: 8 xil zamonaviy "yadro" (A–H). Tanlov: html[data-core] yoki localStorage 'aok-core'
 const SA='var(--s-a,#5B8CFF)',SB='var(--s-b,#2C4FB8)';
 const grad=id=>`<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${SA}"/><stop offset="1" stop-color="${SB}" stop-opacity=".25"/></linearGradient></defs>`;
-const orb=ic=>`<span class="fx-orb">${icon(ic,'xl')}</span>`;
+let TXTC='';const orb=ic=>`<span class="fx-orb">${TXTC?`<b class="fx-otx">${TXTC}</b>`:icon(ic,'xl')}</span>`;
 const CORES={
  A:(ic,id)=>`<svg class="fx-rings" viewBox="0 0 120 120" aria-hidden="true">${grad(id)}
   <g class="r1"><circle cx="60" cy="60" r="56" fill="none" stroke="url(#${id})" stroke-width="1.5" stroke-dasharray="2 6"/><circle cx="60" cy="4" r="3" fill="${SA}"/></g>
@@ -192,21 +206,27 @@ const CORES={
 const CORE_NAMES={A:'AI yadro',B:'Golografik kub',C:'Suyuq shar',D:'Radar',E:'Neyron tarmoq',F:'Ekvalayzer halqa',G:'Atom',H:'Olti burçak portal'};
 const ORDER=Object.keys(CORES);let ci=0,ctm=0;
 const fixedCore=()=>{const v=LS.get('aok-core')||root.dataset.core;return CORES[v]?v:''};
-function core(ic,v){v=v||fixedCore()||ORDER[ci];if(!CORES[v])v='A';const id='fxc'+(++gid);return `<span class="fx-core-in fx-c${v}">${CORES[v](ic,id)}</span>`}
+function core(ic,v,txt){v=v||fixedCore()||ORDER[ci];if(!CORES[v])v='A';const id='fxc'+(++gid);TXTC=txt||'';const h=`<span class="fx-core-in fx-c${v}">${CORES[v](ic,id)}</span>`;TXTC='';return h}
 // almashish: avtomatik (har 7 s) va bosganda — keyingisi
-function swapCore(v){document.querySelectorAll('.bhead span.big[data-fxc]').forEach(b=>{const ic=b.dataset.ic||heroIc();b.classList.remove('fx-in');b.classList.add('fx-out');
- setTimeout(()=>{b.innerHTML=core(ic,v)+`<span class="fx-cname">${v} · ${CORE_NAMES[v]}</span>`;b.classList.remove('fx-out');void b.offsetWidth;b.classList.add('fx-in')},300)})}
+function swapCore(v){document.querySelectorAll('.bhead span.big[data-fxc],.uhead span.big[data-fxc]').forEach(b=>{const ic=b.dataset.ic||heroIc();b.classList.remove('fx-in');b.classList.add('fx-out');
+ setTimeout(()=>{b.innerHTML=core(ic,v,b.dataset.txt)+`<span class="fx-cname">${v} · ${CORE_NAMES[v]}</span>`;b.classList.remove('fx-out');void b.offsetWidth;b.classList.add('fx-in')},300)})}
 function nextCore(){ci=(ci+1)%ORDER.length;swapCore(ORDER[ci]);autoCore()}
-function autoCore(){clearInterval(ctm);if(fixedCore()||RM.matches)return;ctm=setInterval(()=>{if(!document.hidden)nextCore()},7000)}
+function autoCore(){clearInterval(ctm);if(fixedCore()||low())return;ctm=setInterval(()=>{if(!document.hidden)nextCore()},7000)}
 function setCore(v){if(v==='auto'||!CORES[v]){LS.set('aok-core',null);autoCore();return}LS.set('aok-core',v);ci=ORDER.indexOf(v);clearInterval(ctm);swapCore(v)}
-document.addEventListener('click',e=>{const b=e.target.closest('.bhead span.big[data-fxc]');if(!b)return;if(fixedCore()){ci=ORDER.indexOf(fixedCore());LS.set('aok-core',null)}nextCore()});
+document.addEventListener('click',e=>{const b=e.target.closest('.bhead span.big[data-fxc],.uhead span.big[data-fxc]');if(!b)return;if(fixedCore()){ci=ORDER.indexOf(fixedCore());LS.set('aok-core',null)}nextCore()});
 function heroIc(){const p=location.pathname;return /\/kids\//.test(p)?'kids':/\/checker\/writing/.test(p)?'pen':/\/checker\/speaking/.test(p)?'mic':/\/checker\/teacher/.test(p)?'cap':/\/checker\//.test(p)?'shield':/\/skills\//.test(p)?(/listen/.test(p)?'head':/read/.test(p)?'read':/speak/.test(p)?'mic':/writ/.test(p)?'pen':'bolt'):/\/aok\d\//.test(p)?'book':'brain'}
-function upgradeHero(){if(root.dataset.zone==='kids')return;document.querySelectorAll('.bhead span.big:not([data-fxc])').forEach(b=>{b.dataset.fxc=1;b.classList.add('fx-core');b.innerHTML=core(b.dataset.ic||heroIc())})}
+const KH={winter:'⛄',spring:'🌷',summer:'😎',autumn:'🦔'},KF={newyear:'🎅',navruz:'🌷',ramazon:'🌙',qurbon:'🌙',independence:'🇺🇿',women:'💐',teachers:'🍎',lang:'📚'};
+const ROCKET=`<svg class="kz-rocket" viewBox="0 0 80 120" aria-hidden="true"><path class="kz-fl" d="M30 92q10 30 20 0Z" fill="#FFB020"/><path class="kz-fl" d="M35 92q5 18 10 0Z" fill="#FFF07A"/><path d="M40 6c18 16 24 40 20 72H20C16 46 22 22 40 6Z" fill="#fff" stroke="#2B2B48" stroke-width="3"/><path d="M40 6c8 7 13 16 16 26H24c3-10 8-19 16-26Z" fill="#FF4D6D" stroke="#2B2B48" stroke-width="3"/><circle cx="40" cy="48" r="10" fill="#4DD9FF" stroke="#2B2B48" stroke-width="3"/><circle cx="36" cy="45" r="3" fill="#fff"/><path d="M20 62 6 82l16-2M60 62l14 20-16-2" fill="#FF4D6D" stroke="#2B2B48" stroke-width="3" stroke-linejoin="round"/><path d="M24 78h32v10H24Z" fill="#B98CFF" stroke="#2B2B48" stroke-width="3"/></svg>`;
+function kidHero(){document.querySelectorAll('.uhead>.wrap:not([data-fxk])').forEach(w=>{w.dataset.fxk=1;const k=document.createElement('span');k.className='fx-kid';k.setAttribute('aria-hidden','true');w.prepend(k)});
+ document.querySelectorAll('.fx-kid').forEach(k=>{k.innerHTML=ROCKET+`<b class="kz-hop">${(on()&&KF[curF])||KH[cur]||'⭐'}</b>`})}
+function upgradeHero(){if(root.dataset.zone==='kids'){kidHero();return}if(root.dataset.zone==='read')return;
+ document.querySelectorAll('.bhead span.big:not([data-fxc])').forEach(b=>{b.dataset.fxc=1;const t=b.textContent.trim();if(t&&t.length<=2&&!b.dataset.ic)b.dataset.txt=t;b.classList.add('fx-core');b.innerHTML=core(b.dataset.ic||heroIc(),null,b.dataset.txt)});
+ document.querySelectorAll('.uhead>.wrap:not([data-fxc])').forEach(w=>{w.dataset.fxc=1;const b=document.createElement('span');b.className='big fx-core fx-uc';b.dataset.fxc=1;b.innerHTML=core(heroIc());w.prepend(b)})}
 
 /* ---------- qo'llash ---------- */
 function zone(){const p=location.pathname;if(!root.dataset.zone)root.dataset.zone=/\/kids\//.test(p)?'kids':/\/aok\d\/unit-|\/skills\/.+\.html/.test(p)?'read':'site'}
-function apply(){cur=season();curF=fest();if(on()){root.dataset.season=cur;if(curF)root.dataset.fest=curF;else delete root.dataset.fest}else{delete root.dataset.season;delete root.dataset.fest}
- deco();festUI();sky.reset();document.dispatchEvent(new CustomEvent('aok:fx',{detail:{season:cur,fest:curF,on:on()}}))}
+function apply(){cur=season();curF=fest();if(low())root.dataset.motion='low';else delete root.dataset.motion;if(on()&&!BOT){root.dataset.season=cur;if(curF)root.dataset.fest=curF;else delete root.dataset.fest}else{delete root.dataset.season;delete root.dataset.fest}
+ deco();festUI();sky.reset();if(root.dataset.zone==='kids')kidHero();document.dispatchEvent(new CustomEvent('aok:fx',{detail:{season:cur,fest:curF,on:on()}}))}
 function set(s){LS.set('aok-season',s==='auto'?null:s);apply()}
 function setFest(f){LS.set('aok-fest',f==='auto'?null:f);LS.set('aok-rib-x',null);apply()}
 function setOn(v){LS.set('aok-fx',v?null:'off');apply()}
@@ -226,8 +246,33 @@ function confetti(x,y,n=26){if(RM.matches)return;const cs=getComputedStyle(root)
 function count(el,to,dec=0,dur=900){const from=parseFloat(el.dataset.v||el.textContent)||0;el.dataset.v=to;if(RM.matches){el.textContent=(+to).toFixed(dec);return}const t0=performance.now();
  const f=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);el.textContent=(from+(to-from)*e).toFixed(dec);if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
 
-window.AOK_FX={setCore,nextCore,fixedCore,CORE_NAMES,set,setFest,setOn,on,get:season,season,fest,festAuto,auto,FI,SN,FEST,FEST_Y,confetti,count,icon,core,toast,remind,SEAS};
-function boot(){zone();sky.init();apply();upgradeHero();autoCore();prep();stag();
+/* ---------- ⚙️ Sozlamalar oynasi ---------- */
+const GEAR=`<svg class="fx-gearic" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="fxgear" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" stop-color="var(--s-a,#5B8CFF)"/><stop offset="1" stop-color="var(--s-b,#2C4FB8)"/></linearGradient></defs><g fill="none" stroke="url(#fxgear)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path class="g-rot" d="M12 2.8l1.6 2.4 2.8-.6.6 2.8 2.4 1.6-1.2 2.6 1.2 2.6-2.4 1.6-.6 2.8-2.8-.6L12 21.2l-1.6-2.4-2.8.6-.6-2.8-2.4-1.6L5.8 12 4.6 9.4 7 7.8l.6-2.8 2.8.6Z"/><circle cx="12" cy="12" r="3.2"/><path class="g-spark" d="M12 8.8v-.01"/></g></svg>`;
+function openSettings(){closeSettings();const ov=document.createElement('div');ov.className='fxs-ov';const sh=document.createElement('div');sh.className='fxs';sh.setAttribute('role','dialog');sh.setAttribute('aria-modal','true');sh.setAttribute('aria-label',L('set'));
+ const seg=(g,opts,val)=>`<div class="fxs-seg" data-g="${g}" style="--n:${opts.length}">${opts.map(([v,t])=>`<button type="button" data-v="${v}"${v===val?' class="on"':''}>${t}</button>`).join('')}</div>`;
+ const fv=LS.get('aok-season')||'auto',bf=LS.get('aok-fest')==='none'?'none':'auto',cv=fixedCore()||'auto';
+ sh.innerHTML=`<div class="fxs-h"><span class="fxs-ic">${GEAR}</span><div><b>${L('set')}</b><small>${L('hint')}</small></div><button type="button" class="fxs-x" aria-label="${L('close')}">✕</button></div>
+ <div class="fxs-b">
+  <div class="fxs-lb">✨ ${L('deco')}</div>${seg('on',[['1',L('auto')],['0',L('off')]],on()?'1':'0')}
+  <div class="fxs-lb">🍃 ${L('season')}</div>${seg('season',[['auto','🔄<small>'+L('auto')+'</small>'],['winter','❄️<small>'+L('w')+'</small>'],['spring','🌸<small>'+L('sp')+'</small>'],['summer','☀️<small>'+L('su')+'</small>'],['autumn','🍂<small>'+L('au')+'</small>']],fv)}
+  <div class="fxs-lb">🎉 ${L('fest')}</div>${seg('fest',[['auto',L('auto')],['none',L('off')]],bf)}
+  <div class="fxs-lb">🌀 ${L('core')}</div><div class="fxs-cores"><button type="button" data-c="auto" class="fxs-ca${cv==='auto'?' on':''}">🔄<small>${L('coreAuto')}</small></button>${ORDER.map((k,i)=>`<button type="button" data-c="${k}"${cv===k?' class="on"':''}><span class="fxs-cv">${core(['brain','book','shield','pen','mic','head','chart','bolt'][i],k)}</span><small>${k} · ${CORE_NAMES[k]}</small></button>`).join('')}</div>
+  <div class="fxs-lb">🎬 ${L('motion')}</div>${seg('motion',[['full',L('full')],['low',L('low')]],LS.get('aok-motion')==='low'?'low':'full')}
+ </div>`;
+ document.body.append(ov,sh);requestAnimationFrame(()=>{ov.classList.add('in');sh.classList.add('in')});
+ const x=()=>closeSettings();ov.onclick=x;sh.querySelector('.fxs-x').onclick=x;
+ sh.querySelectorAll('.fxs-seg button').forEach(b=>b.onclick=()=>{const g=b.parentNode.dataset.g,v=b.dataset.v;b.parentNode.querySelectorAll('button').forEach(z=>z.classList.toggle('on',z===b));
+  if(g==='on')setOn(v==='1');else if(g==='season')set(v);else if(g==='fest')setFest(v);else if(g==='motion'){LS.set('aok-motion',v==='low'?'low':null);apply();autoCore()}});
+ sh.querySelectorAll('.fxs-cores button').forEach(b=>b.onclick=()=>{sh.querySelectorAll('.fxs-cores button').forEach(z=>z.classList.toggle('on',z===b));setCore(b.dataset.c)});
+ document.addEventListener('keydown',escS)}
+const escS=e=>{if(e.key==='Escape')closeSettings()};
+function closeSettings(){document.removeEventListener('keydown',escS);document.querySelectorAll('.fxs,.fxs-ov').forEach(e=>{e.classList.remove('in');setTimeout(()=>e.remove(),300)})}
+// katta ekranda (☰ menyu yo'q) — tepa panelda ⚙️ tugma
+function gearBtn(){const w=document.querySelector('.bar>.wrap');if(!w||w.querySelector('.fx-gear'))return;const b=document.createElement('button');b.type='button';b.className='fx-gear';b.setAttribute('aria-label',L('set'));b.title=L('set');b.innerHTML=GEAR;b.onclick=openSettings;w.appendChild(b)}
+
+window.AOK_FX={openSettings,closeSettings,GEAR,L,setCore,nextCore,fixedCore,CORE_NAMES,set,setFest,setOn,on,get:season,season,fest,festAuto,auto,FI,SN,FEST,FEST_Y,confetti,count,icon,core,toast,remind,SEAS};
+function boot(){zone();sky.init();apply();upgradeHero();autoCore();gearBtn();
+ new MutationObserver(()=>{festUI();document.querySelectorAll('.fx-gear').forEach(b=>{b.title=L('set');b.setAttribute('aria-label',L('set'))})}).observe(root,{attributes:true,attributeFilter:['lang']});prep();stag();
  let q=0;new MutationObserver(()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;prep();stag();upgradeHero();const bn=document.querySelector('.bnav');if(curF==='newyear'&&on()&&bn&&!bn.querySelector('.fx-gar'))bn.insertAdjacentHTML('afterbegin',garland(Math.max(innerWidth,400)))})}).observe(document.body,{childList:true,subtree:true});
  setTimeout(()=>{deco();if(!document.querySelector('.fx-rib'))festUI()},300);setTimeout(()=>remind(),1800)}
 document.readyState==='loading'?document.addEventListener('DOMContentLoaded',boot):boot();

@@ -135,9 +135,9 @@ const GR={course:['#7c5cff','#4f7dff'],kids:['#ff9a5a','#ff5f8a'],home:['#2b5ce6
 const AOKC={'AOK 1':['#9ed46a','#5f9e2e'],'AOK 2':['#5ec3f2','#2a8fd0'],'AOK 3':['#ff9a6e','#e0603a'],'AOK 4':['#f6c84f','#d59a12']};
 const gi=(k,big)=>{const g=GR[k]||['#9aa5b8','#66738a'];return `<i class="gi" style="--g1:${g[0]};--g2:${g[1]}">${SVG(IC[k]||IC.menu, k==='game'?' style="stroke-width:2.4"':'')}</i>`};
 const gnum=(t)=>{const g=AOKC[t]||['#9aa5b8','#66738a'];return `<i class="gi" style="--g1:${g[0]};--g2:${g[1]}"><b>${t.replace('AOK ','')}</b></i>`};
-const TXT={uz:{home:'Bosh sahifa',menu:'Menyu',books:'Kitoblar',sections:'Bo\'limlar',panel:'Panel',authors:'Mualliflar',install:'O\'rnatish',lang:'Til',theme:'Ekran rejimi',light:'Yorug\'',dark:'Tungi',auto:'Avto',course:'Course',close:'Yopiş'},
- en:{home:'Home',menu:'Menu',books:'Books',sections:'Sections',panel:'Panel',authors:'Authors',install:'Install',lang:'Language',theme:'Display mode',light:'Light',dark:'Dark',auto:'Auto',course:'Course',close:'Close'},
- ru:{home:'Главная',menu:'Меню',books:'Книги',sections:'Разделы',panel:'Панель',authors:'Авторы',install:'Установить',lang:'Язык',theme:'Режим экрана',light:'Светлый',dark:'Тёмный',auto:'Авто',course:'Курс',close:'Закрыть'}};
+const TXT={uz:{home:'Bosh sahifa',menu:'Menyu',books:'Kitoblar',sections:'Bo\'limlar',panel:'Panel',authors:'Mualliflar',install:'O\'rnatish',lang:'Til',theme:'Ekran rejimi',light:'Yorug\'',dark:'Tungi',auto:'Avto',course:'Course',close:'Yopiş',set:'Sozlamalar',setSub:'Bezak · fasl · bayram · belgi'},
+ en:{home:'Home',menu:'Menu',books:'Books',sections:'Sections',panel:'Panel',authors:'Authors',install:'Install',lang:'Language',theme:'Display mode',light:'Light',dark:'Dark',auto:'Auto',course:'Course',close:'Close',set:'Settings',setSub:'Decor · season · holiday · emblem'},
+ ru:{home:'Главная',menu:'Меню',books:'Книги',sections:'Разделы',panel:'Панель',authors:'Авторы',install:'Установить',lang:'Язык',theme:'Режим экрана',light:'Светлый',dark:'Тёмный',auto:'Авто',course:'Курс',close:'Закрыть',set:'Настройки',setSub:'Декор · сезон · праздник · эмблема'}};
 const T=k=>(TXT[I.lang]||TXT.uz)[k]||TXT.uz[k];
 // ---- tarjima: lug'at (assets/i18n/en.json, ru.json) — matn tugunlari va placeholder/title; dinamik matn ham (MutationObserver) ----
 const base=(document.querySelector('script[src*="site.js"]')||{}).src||'';const I18N_URL=l=>base.replace(/site\.js(\?.*)?$/,'i18n/'+l+'.json$1');
@@ -188,8 +188,10 @@ function render(){
   const th=LS.get('aok-theme')||'auto';
   h+=`<div class="drw-foot"><div class="lb">${esc(T('lang'))}</div><div class="seg3" data-g="lang">${['uz','en','ru'].map(l=>`<button type="button" data-v="${l}"${I.lang===l?' class="on"':''}>${l.toUpperCase()}</button>`).join('')}</div>
    <div class="lb">${esc(T('theme'))}</div><div class="seg3" data-g="theme">${[['light','☀️'],['dark','🌙'],['auto','🌓']].map(([v,e])=>`<button type="button" data-v="${v}"${th===v?' class="on"':''}>${e}<small>${esc(T(v))}</small></button>`).join('')}</div></div>`;
+  if(window.AOK_FX)h=h.replace('<div class="drw-foot">','<div class="drw-foot">'+`<button type="button" class="drw-setbtn"><span class="gw">${AOK_FX.GEAR}</span><span><b>${esc(T('set'))}</b><small>${esc(T('setSub'))}</small></span><span class="ar">›</span></button>`);
   drw.innerHTML=h;drw.setAttribute('aria-label',T('menu'));drw.querySelector('.drw-x').onclick=()=>open(false);
   drw.querySelectorAll('[data-pi]').forEach(x=>x.onclick=()=>{pbtns()[+x.dataset.pi]?.click();open(false);scrollTo({top:0,behavior:'smooth'})});
+  const sb=drw.querySelector('.drw-setbtn');if(sb)sb.onclick=()=>{open(false);setTimeout(()=>AOK_FX.openSettings(),220)};
   const ii=drw.querySelector('[data-inst]');if(ii)ii.onclick=()=>{open(false);ib.click()};
   drw.querySelectorAll('[data-g="theme"] button').forEach(b=>b.onclick=()=>{const v=b.dataset.v;LS.set('aok-theme',v==='auto'?null:v);applyTheme(v);render()});
   drw.querySelectorAll('[data-g="lang"] button').forEach(b=>b.onclick=()=>{setLang(b.dataset.v);render();sig='';sync()});

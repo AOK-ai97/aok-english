@@ -251,5 +251,75 @@ html[data-fest="lang"]{--s-a:#7DFF8A;--s-b:#1565C0;--s-glow:rgba(100,220,140,.5)
 .fx-neon .n2{background:linear-gradient(90deg,#fff,#BFF3FF,#fff);-webkit-background-clip:text;background-clip:text}
 @media (max-width:420px){.fx-fhero svg,.fx-ny .fx-balls{width:112px}.fx-fhero{top:12px}}
 /* katta ekranda burchak bezagi menyu yozuvlari ustiga chiqmasin */
-@media (min-width:900px){.fx-deco{right:auto;left:250px;width:150px}.bar .fx-deco svg{left:0;right:auto;opacity:.85}}
+@media (min-width:821px){.bar .fx-deco{display:none}}
 @media (prefers-reduced-motion:reduce){.fx-swing,.fx-tw,.fx-rot,.fx-pulse,.fx-shine,.fx-sway2,.fx-fshine,.fx-draw8,.fx-float{animation:none!important}.fx-draw8{stroke-dashoffset:0}}
+
+/* ===== sarlavhadagi yadro: uhead (o'ngda) va raqamli variant ===== */
+.uhead>.wrap{position:relative}
+.uhead span.fx-uc{float:right;width:92px;height:92px;margin:0 0 8px 12px;display:block}
+@media (min-width:821px){.uhead span.fx-uc{width:118px;height:118px}}
+.fx-otx{font:800 30px/1 var(--display);color:#fff;text-shadow:0 0 12px var(--s-glow,rgba(91,140,255,.6))}
+.uhead .fx-cname{bottom:-14px}
+/* bayram belgisi uhead/hero'da: yadro bilan to'qnashmasin */
+.uhead .fx-fhero{position:relative;float:right;transform:none;top:auto;right:auto;margin:0 4px 6px 0}
+.uhead .fx-fhero svg,.uhead .fx-ny .fx-balls{width:96px}.uhead .fx-neon .n1{font-size:13px}.uhead .fx-neon .n2{font-size:26px}
+section.hero>.wrap{position:relative}section.hero .fx-fhero{top:8px;right:8px;transform:none}
+@media (max-width:820px){section.hero .fx-fhero{opacity:.9}section.hero .fx-fhero svg{width:90px}}
+/* harakat kamroq */
+html[data-motion="low"] .fx-core-in *,html[data-motion="low"] .fx-ic *,html[data-motion="low"] .fx-tile::before{animation-duration:0s!important;animation:none!important}
+
+/* ===== ⚙️ tugma (katta ekran) ===== */
+.fx-gear{display:none;margin-left:10px;width:40px;height:40px;border-radius:13px;border:0;cursor:pointer;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);place-items:center;transition:background .2s,transform .2s}
+.fx-gear:hover{background:rgba(255,255,255,.18);transform:rotate(30deg)}
+.fx-gear svg{width:24px;height:24px}
+@media (min-width:821px){.fx-gear{display:grid}}
+.fx-gearic{overflow:visible}.fx-gearic .g-rot{transform-origin:12px 12px;animation:fxSpin 8s linear infinite}
+.fx-gear .fx-gearic g,.drw-setbtn .fx-gearic g{stroke:#fff}
+/* ☰ menyudagi Sozlamalar tugmasi */
+.drw-setbtn{position:relative;display:flex;align-items:center;gap:12px;width:100%;margin:14px 0 4px;padding:11px 12px;border:0;border-radius:16px;cursor:pointer;text-align:left;color:#fff;
+ background:linear-gradient(135deg,var(--s-a,#5B8CFF),var(--s-b,#2C4FB8));box-shadow:0 10px 22px -12px var(--s-glow,rgba(91,140,255,.6));overflow:hidden;isolation:isolate}
+.drw-setbtn::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);animation:fxShine 3.6s ease-in-out infinite;z-index:-1}
+.drw-setbtn .gw{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3);flex:none}
+.drw-setbtn .gw svg{width:24px;height:24px}
+.drw-setbtn b{display:block;font:800 15px var(--display)}.drw-setbtn small{display:block;font:600 11.5px var(--body);opacity:.85}
+.drw-setbtn .ar{margin-left:auto;font-size:18px;opacity:.85}
+
+/* ===== Sozlamalar oynasi ===== */
+.fxs-ov{position:fixed;inset:0;z-index:400;background:rgba(8,14,28,.45);backdrop-filter:blur(3px);opacity:0;transition:opacity .3s}
+.fxs-ov.in{opacity:1}
+.fxs{position:fixed;z-index:401;left:50%;bottom:0;width:min(100%,520px);max-height:88vh;display:flex;flex-direction:column;transform:translate(-50%,105%);transition:transform .42s cubic-bezier(.2,.9,.25,1);
+ border-radius:26px 26px 0 0;background:color-mix(in srgb,var(--surface,#fff) 92%,transparent);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:var(--ink,#0E1B33);box-shadow:0 -20px 50px -20px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.5);padding-bottom:env(safe-area-inset-bottom)}
+.fxs.in{transform:translate(-50%,0)}
+@media (min-width:821px){.fxs{bottom:50%;border-radius:26px;transform:translate(-50%,calc(50% + 30px));opacity:0;transition:transform .35s cubic-bezier(.2,.9,.25,1),opacity .3s}.fxs.in{transform:translate(-50%,50%);opacity:1}}
+.fxs-h{display:flex;align-items:center;gap:12px;padding:16px 16px 10px;border-bottom:1px solid var(--line,#e3e8f0)}
+.fxs-h::before{content:"";position:absolute;left:50%;top:7px;width:40px;height:4px;margin-left:-20px;border-radius:4px;background:var(--line,#d5dbe6)}
+.fxs-ic{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(135deg,var(--s-a,#5B8CFF),var(--s-b,#2C4FB8));box-shadow:0 8px 18px -8px var(--s-glow,rgba(91,140,255,.6));flex:none}
+.fxs-ic svg{width:28px;height:28px}.fxs-ic .fx-gearic g{stroke:#fff}
+.fxs-h b{font:800 19px var(--display);display:block}.fxs-h small{font-size:12.5px;color:var(--muted,#66738a)}
+.fxs-x{margin-left:auto;border:0;width:34px;height:34px;border-radius:50%;background:var(--tint,#eef2f8);color:var(--ink);cursor:pointer;font-size:14px;flex:none}
+.fxs-b{overflow:auto;padding:4px 16px 20px;-webkit-overflow-scrolling:touch}
+.fxs-lb{font:800 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#66738a);margin:16px 2px 8px}
+.fxs-seg{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:6px}
+.fxs-seg button{border:0;border-radius:13px;padding:10px 4px;background:var(--tint,#eef2f8);color:var(--ink);font:700 13.5px var(--body);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;transition:transform .15s,background .25s,color .25s}
+.fxs-seg button small{font-size:11px;font-weight:700}
+.fxs-seg button.on{background:linear-gradient(135deg,var(--s-a,#5B8CFF),var(--s-b,#2C4FB8));color:#fff;box-shadow:0 8px 16px -10px var(--s-glow);transform:translateY(-1px)}
+.fxs-seg button:active,.fxs-cores button:active{transform:scale(.95)}
+.fxs-cores{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.fxs-cores button{border:0;border-radius:16px;padding:8px 4px 7px;cursor:pointer;color:#fff;background:var(--s-hero,linear-gradient(160deg,#0E1B33,#1F3864));display:flex;flex-direction:column;align-items:center;gap:4px;transition:transform .15s,box-shadow .2s}
+.fxs-cores button small{font:700 10.5px/1.2 var(--body);opacity:.85;text-align:center}
+.fxs-cores .fxs-cv{display:block;position:relative;width:62px;height:62px}
+.fxs-cores .fxs-ca{font-size:26px;justify-content:center}
+.fxs-cores button.on{box-shadow:0 0 0 2.5px var(--s-a),0 10px 20px -10px var(--s-glow)}
+:root[data-theme="dark"] .fxs{background:rgba(22,30,46,.92);color:#E8EEF8}
+:root[data-theme="dark"] .fxs-seg button,:root[data-theme="dark"] .fxs-x{background:rgba(255,255,255,.08);color:#d7deea}
+@media (prefers-reduced-motion:reduce){.fx-gearic .g-rot,.drw-setbtn::after{animation:none}}
+.drw-setbtn{margin:0 0 6px}
+/* Kids sarlavhasi: raketa + sakrovchi qahramon */
+.fx-kid{float:right;position:relative;width:110px;height:104px;margin:-6px 0 4px 8px;display:block}
+.fx-kid .kz-rocket{position:absolute;right:6px;top:0;width:52px;animation:kzFly 2.4s ease-in-out infinite}
+.fx-kid .kz-hop{position:absolute;left:0;bottom:0;font-size:44px;line-height:1;animation:kzHop 1.6s cubic-bezier(.3,1.6,.5,1) infinite;font-family:"Noto Color Emoji","Apple Color Emoji",sans-serif}
+@keyframes kzFly{0%,100%{transform:translateY(0) rotate(6deg)}50%{transform:translateY(-12px) rotate(-4deg)}}
+@keyframes kzHop{0%,100%{transform:translateY(0) scale(1,1)}40%{transform:translateY(-14px) scale(.95,1.05)}60%{transform:translateY(0) scale(1.1,.9)}}
+.kz-fl{transform-box:fill-box;transform-origin:50% 0;animation:icFlame .18s ease-in-out infinite alternate}
+html[data-zone="kids"] .uhead h1{animation:jelly 3s ease-in-out infinite;transform-origin:left center}
+@media (prefers-reduced-motion:reduce){.fx-kid *,html[data-zone="kids"] .uhead h1{animation:none!important}}
