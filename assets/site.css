@@ -281,3 +281,17 @@ body.guarded .shield{display:grid}
 
 .wm2{position:fixed;inset:0;z-index:41;pointer-events:none;opacity:.075;background-repeat:repeat}
 @media print{.wm2{display:none}}
+/* Kattalashuvchi dok */
+@media (min-width:821px){
+.bar nav.dock{display:flex;align-items:flex-start;gap:12px;flex-wrap:nowrap;height:46px;padding:5px 14px 0;border-radius:16px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.10);overflow:visible}
+.bar nav.dock a{position:relative;display:flex;flex-direction:column;align-items:center;padding:0!important;background:none!important;border-radius:0;--s:1;z-index:1}
+.bar nav.dock a:hover{z-index:2}
+.dk-ic{width:36px;height:36px;border-radius:10px;background:var(--bg);color:var(--fg);display:grid;place-items:center;font-size:19px;line-height:1;box-shadow:0 4px 10px rgba(0,0,0,.28);transform:scale(var(--s));transform-origin:50% 0;transition:transform .12s ease-out}
+.dk-ic.num{font:800 18px/1 'Bricolage Grotesque',system-ui,sans-serif}
+.dock a[aria-current="page"]::after{content:"";position:absolute;top:40px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#A8D86B}
+.dk-lb{position:absolute;top:calc(36px*var(--s) + 10px);left:50%;transform:translate(-50%,-4px);white-space:nowrap;background:#0E1B33;color:#fff;border-radius:10px;padding:6px 10px;font-size:13px;line-height:1.25;text-align:center;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:60}
+.dk-lb b{display:block;font-weight:800}.dk-lb small{display:block;opacity:.75;font-size:11.5px}
+.dock a:hover .dk-lb,.dock a:focus-visible .dk-lb{opacity:1;transform:translate(-50%,0)}
+.dock a:focus-visible{outline:none}.dock a:focus-visible .dk-ic{outline:3px solid #f2c200;outline-offset:2px}
+}
+@media (max-width:820px){.dk-ic{display:none}.dk-lb small{display:none}.dk-lb b{font-weight:inherit}}

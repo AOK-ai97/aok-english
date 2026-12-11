@@ -212,3 +212,15 @@ let sig='';function sync(){
 sync();MQ.addEventListener?MQ.addEventListener('change',sync):MQ.addListener(sync);
 new MutationObserver(()=>requestAnimationFrame(sync)).observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden','class']});
 }catch(e){console.log('nav',e)}})();
+;/* Kattalashuvchi dok — yuqori menyu (kompyuter) */
+(()=>{const nav=document.querySelector('header.bar nav');if(!nav||nav.classList.contains('dock'))return;
+const M=[[/aok1\//,'1','#A8D86B','#173404','A0 → A2'],[/aok2\//,'2','#5BB8E6','#042C53','A2 → B1'],[/aok3\//,'3','#F0815A','#4A1B0C','B1 → B2'],[/aok4\//,'4','#E9B63C','#412402','B2 → C1'],
+ [/skills\//,'🧠','#7F77DD','#fff','Grammar · Vocabulary'],[/kids\//,'🧸','#ED93B1','#4B1528','AOK Kids'],[/checker\/teacher/,'👩‍🏫','#E2502F','#fff','Writing · Speaking'],[/checker\//,'✅','#5DCAA5','#04342C','AI Writing · Speaking'],[/mualliflar/,'✍️','#C9D3E0','#1F3864','']];
+nav.classList.add('dock');
+[...nav.querySelectorAll('a')].forEach(a=>{const h=a.getAttribute('href')||'';const m=M.find(x=>x[0].test(h));if(!m)return;const lb=a.textContent.trim();
+ a.textContent='';const ic=document.createElement('span');ic.className='dk-ic'+(m[1].length===1&&/\d/.test(m[1])?' num':'');ic.style.cssText=`--bg:${m[2]};--fg:${m[3]}`;ic.textContent=m[1];
+ const t=document.createElement('span');t.className='dk-lb';t.innerHTML=`<b></b>${m[4]?`<small>${m[4]}</small>`:''}`;t.querySelector('b').textContent=lb;a.append(ic,t);a.setAttribute('aria-label',lb)});
+const items=[...nav.querySelectorAll('a')];let raf=0,mx=null;
+const upd=()=>{raf=0;items.forEach(a=>{if(mx==null){a.style.removeProperty('--s');return}const r=a.getBoundingClientRect(),d=Math.abs(mx-(r.left+r.width/2));a.style.setProperty('--s',(1+.45*Math.max(0,1-d/110)).toFixed(3))})};
+nav.addEventListener('mousemove',e=>{if(matchMedia('(max-width:820px),(prefers-reduced-motion:reduce)').matches)return;mx=e.clientX;if(!raf)raf=requestAnimationFrame(upd)});
+nav.addEventListener('mouseleave',()=>{mx=null;if(!raf)raf=requestAnimationFrame(upd)});})();

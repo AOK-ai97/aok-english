@@ -328,3 +328,16 @@ body.sp-live .cam{width:clamp(96px,14vw,170px);height:auto;aspect-ratio:4/3}
 /* panel ustunlari ekrandan kengaymasin: keng jadval o'z joyida yonga suriladi */
 .ttp>*,.ck-form>*,.tabp>*{min-width:0}
 #rTable,.tabp .rep-tb-w{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+/* Öqituvçi paneli — bosh ekran plitkalar */
+.th-hub{display:grid;gap:12px;margin:6px 0 10px}.th-hub[hidden],.th-head[hidden]{display:none}
+.th-big{display:grid;grid-template-columns:1fr 1fr;gap:12px}.th-small{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.th-t{font:inherit;border:0;cursor:pointer;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:16px 8px;background:#EEF3FA;color:#1F3864;transition:transform .15s,box-shadow .15s}
+.th-t:hover{transform:translateY(-3px);box-shadow:0 8px 20px rgba(31,56,100,.16)}.th-t:active{transform:translateY(0)}.th-t:focus-visible{outline:3px solid #f2c200;outline-offset:2px}
+.th-t i{font-style:normal;font-size:30px;line-height:1}.th-t b{font-size:16px}.th-t small{font-size:12.5px;font-weight:600;opacity:.85}
+.th-big .th-t{min-height:150px;color:#fff}.th-big .th-t i{font-size:44px}.th-big .th-t b{font-size:24px}
+.th-writing{background:linear-gradient(135deg,#1F5FBF,#3E86E8)}.th-speaking{background:linear-gradient(135deg,#E2502F,#F08A5D)}
+.th-t.wait{opacity:.6;pointer-events:none}
+.th-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#EEF3FA;border-radius:14px;padding:10px 12px;margin-bottom:10px;color:#1F3864}
+.th-head>b{font-size:18px}.th-back{font:inherit;font-weight:700;border:0;border-radius:10px;padding:8px 12px;background:#1F3864;color:#fff;cursor:pointer}
+.th-sub{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}.th-sub button{font:inherit;font-weight:700;font-size:14px;border:1.5px solid #c9d3e0;border-radius:10px;padding:7px 12px;background:#fff;color:#1F3864;cursor:pointer}.th-sub button.on{background:#1F3864;color:#fff;border-color:#1F3864}
+@media(max-width:600px){.th-small{grid-template-columns:repeat(2,minmax(0,1fr))}.th-big .th-t{min-height:120px}.th-sub{margin-left:0;width:100%}}
