@@ -385,15 +385,35 @@ if(!API) msg("⚙️ Checker hali ulanmagan. Öqituvçiga murojaat qiling.",true
 
 /* ================= 📈 NATIJALARIM (profil, chartlar, tahlil) ================= */
 const COLORS=["#2E7D32","#1565C0","#EF6C00","#8E24AA","#C62828"];
+let CHN=0;
+// jonli grafik: silliq chiziq, gradient maydon, chizilish animatsiyasi, nuqtani bosganda qiymat, afsonani bosganda chiziqni yashirish
 function lineSVG(series,labels,max,unit=""){
-  const W=680,H=250,pl=34,pr=12,pt=12,pb=28,n=labels.length;if(n<1)return"";
+  const W=680,H=250,pl=34,pr=14,pt=14,pb=28,n=labels.length;if(n<1)return"";const id="ch"+(++CHN);
   const X=i=>pl+(n===1?(W-pl-pr)/2:i*(W-pl-pr)/(n-1)),Y=v=>pt+(H-pt-pb)*(1-v/max);
   let g="";for(let k=0;k<=5;k++){const v=max*k/5,y=Y(v);g+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" class="gl"/><text x="${pl-6}" y="${y+4}" text-anchor="end" class="ax">${Math.round(v*10)/10}${unit}</text>`}
   const step=Math.max(1,Math.ceil(n/8));labels.forEach((l,i)=>{if(i%step===0||i===n-1)g+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle" class="ax">${esc(l)}</text>`});
-  series.forEach((s,si)=>{const pts=s.data.map((v,i)=>v==null?null:[X(i),Y(v)]);let d="",pen=false;pts.forEach(p=>{if(!p){pen=false;return}d+=(pen?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1);pen=true});
-    g+=`<path d="${d}" fill="none" stroke="${s.color||COLORS[si%5]}" stroke-width="2.6" stroke-linejoin="round"/>`+pts.filter(Boolean).map(p=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.4" fill="${s.color||COLORS[si%5]}"/>`).join("")});
-  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img">${g}</svg><div class="lg">${series.map((s,si)=>`<span><i style="background:${s.color||COLORS[si%5]}"></i>${esc(s.name)}</span>`).join("")}</div></div>`;
+  const smooth=P=>P.map((p,i)=>{if(!i)return`M${p[0].toFixed(1)} ${p[1].toFixed(1)}`;const q=P[i-1],cx=((q[0]+p[0])/2).toFixed(1);return`C${cx} ${q[1].toFixed(1)} ${cx} ${p[1].toFixed(1)} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`}).join("");
+  let defs="";series.forEach((s,si)=>{const c=s.color||COLORS[si%5];
+    const segs=[];let cur=[];s.data.forEach((v,i)=>{if(v==null){if(cur.length)segs.push(cur);cur=[]}else cur.push([X(i),Y(v),i,v])});if(cur.length)segs.push(cur);
+    let gg="";if(series.length===1){defs+=`<linearGradient id="${id}a" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".32"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient>`;
+      segs.forEach(sg=>{if(sg.length>1)gg+=`<path class="ar" d="${smooth(sg)}L${sg[sg.length-1][0].toFixed(1)} ${H-pb}L${sg[0][0].toFixed(1)} ${H-pb}Z" fill="url(#${id}a)"/>`})}
+    segs.forEach(sg=>{gg+=`<path class="ln" pathLength="1" d="${smooth(sg)}" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="--c:${c}"/>`});
+    segs.flat().forEach(([x,y,i,v],k)=>{gg+=`<circle class="pt" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${n>14?3.4:4.6}" fill="#fff" stroke="${c}" stroke-width="2.4" style="--d:${(0.6+k*0.04).toFixed(2)}s" data-l="${esc(labels[i])}" data-v="${Math.round(v*10)/10}${unit}" data-n="${esc(s.name)}" data-c="${c}"/>`});
+    g+=`<g class="sr" data-si="${si}">${gg}</g>`});
+  return `<div class="chart fxch"><svg viewBox="0 0 ${W} ${H}" role="img"><defs>${defs}</defs>${g}</svg><div class="lg">${series.map((s,si)=>`<span data-si="${si}" role="button" tabindex="0"><i style="background:${s.color||COLORS[si%5]}"></i>${esc(s.name)}</span>`).join("")}</div></div>`;
 }
+function wireCharts(root){root.querySelectorAll(".fxch:not([data-w])").forEach(ch=>{ch.dataset.w=1;const sv=ch.querySelector("svg");let tip=null,on=null;
+  const close=()=>{if(tip)tip.remove();tip=null;if(on)on.classList.remove("on");on=null};
+  sv.addEventListener("click",e=>{const c=e.target.closest(".pt");close();if(!c)return;on=c;c.classList.add("on");
+    tip=document.createElement("div");tip.className="ch-tip";tip.innerHTML=`<i>${c.dataset.l} · ${c.dataset.n}</i><b style="color:${c.dataset.c}">${c.dataset.v}</b>`;ch.appendChild(tip);
+    const r=sv.getBoundingClientRect(),cr=c.getBoundingClientRect(),hr=ch.getBoundingClientRect();let x=cr.left-hr.left+cr.width/2-tip.offsetWidth/2;x=Math.max(4,Math.min(hr.width-tip.offsetWidth-4,x));tip.style.left=x+"px";tip.style.top=(cr.top-hr.top-tip.offsetHeight-10)+"px"});
+  ch.querySelectorAll(".lg span").forEach(l=>l.onclick=()=>{const g=sv.querySelector(`.sr[data-si="${l.dataset.si}"]`);const off=l.classList.toggle("off");if(g)g.classList.toggle("off",off);close()})})}
+// mezonlar: jonli ustunlar, bosganda o'sha mezonning tarixi
+function critBars(names,H){return `<div class="crb">${names.map((n,i)=>{const vals=H.map(e=>e.cr&&e.cr[n]!=null?e.cr[n]:null);const t=trend(vals);const v=vals.filter(x=>x!=null);const last=v.slice(-1)[0];
+  const sp=v.slice(-10),lo=Math.min(...sp,5)-.3,hi=Math.max(...sp,0)+.3;const pts=sp.map((y,k)=>`${(4+k*(312/Math.max(1,sp.length-1))).toFixed(1)},${(52-(y-lo)/Math.max(.5,hi-lo)*46).toFixed(1)}`).join(" ");
+  return `<div class="crb-it" tabindex="0"><div class="crb-h"><span>${esc(n)}</span><span><b>${last!=null?last:"—"}</b> / 5 <em class="${t==null?"":t>0.15?"up":t<-0.15?"dn":""}">${t==null?"":t>0.15?"▲ +"+t.toFixed(1):t<-0.15?"▼ "+t.toFixed(1):"●"}</em></span></div>
+   <div class="crb-bar"><i style="--w:${last!=null?(last/5*100).toFixed(1):0}%;--c:${COLORS[i%5]};--d:${(i*.12).toFixed(2)}s"></i></div>
+   <div class="crb-x">${sp.length>1?`<svg viewBox="0 0 320 56"><polyline pathLength="1" points="${pts}" style="--c:${COLORS[i%5]}"/></svg>`:""}<small>${t==null?"Dinamika uçun kamida 2 ta natija kerak.":t>0.15?`ösyapti (+${t.toFixed(1)})`:t<-0.15?`tushyapti (${t.toFixed(1)})`:"bir xil"} · ${v.length} ta natija</small></div></div>`}).join("")}</div>`}
 function trend(vals){const v=vals.filter(x=>x!=null);if(v.length<2)return null;const k=Math.min(3,Math.floor(v.length/2))||1;const a=v.slice(-k),b=v.slice(-2*k,-k);if(!b.length)return null;
   const d=a.reduce((x,y)=>x+y,0)/a.length-b.reduce((x,y)=>x+y,0)/b.length;return d}
 async function loadMe(){
@@ -402,22 +422,26 @@ async function loadMe(){
   const H=(M.h||[]).filter(e=>e.k===PAGE);let h=`<div class="me-h">📈 <b>${esc(M.name)}</b> · ${esc(M.group||"")} — ${PAGE==="speaking"?"Speaking":"Writing"} natijalari</div>`;
   if(!H.length) h+=`<div class="ck-msg">Hali ${PAGE==="speaking"?"Speaking":"Writing"} topşirmagansiz. Birinçi natijadan keyin bu yerda çartlar paydo böladi.</div>`;
   else{
-    const labels=H.map(e=>dt(e.at).slice(0,5));
     const names=[...new Set(H.flatMap(e=>Object.keys(e.cr||{})))];
     const ov=H.map(e=>Math.round(e.tot/(e.max||5)*1000)/10);
-    h+=`<div class="me-l">Umumiy natija (%)</div>`+lineSVG([{name:"Umumiy %",data:ov,color:"#1F3864"}],labels,100,"");
-    h+=`<div class="me-l">Har bir kriteriya böyiça (0–5)</div>`+lineSVG(names.map((n,i)=>({name:n,data:H.map(e=>e.cr&&e.cr[n]!=null?e.cr[n]:null),color:COLORS[i%5]})),labels,5);
-    const rows=names.map(n=>{const vals=H.map(e=>e.cr&&e.cr[n]!=null?e.cr[n]:null);const t=trend(vals);const last=vals.filter(x=>x!=null).slice(-1)[0];
-      return `<tr><td>${esc(n)}</td><td><b>${last!=null?last:"—"}</b> / 5</td><td class="${t==null?"":t>0.15?"up":t<-0.15?"dn":""}">${t==null?"— (kam ma'lumot)":t>0.15?`↑ ösyapti (+${t.toFixed(1)})`:t<-0.15?`↓ tushyapti (${t.toFixed(1)})`:"→ bir xil"}</td></tr>`}).join("");
+    h+=`<div class="me-per" role="tablist"><span class="ind"></span><button type="button" data-p="7">1 hafta</button><button type="button" data-p="30">1 oy</button><button type="button" data-p="0" class="on">Hammasi</button></div><div id="meCharts"></div>`;
+    h+=`<div class="me-l">📊 Mezonlar — oxirgi natija</div>`+critBars(names,H);
     const to=trend(ov);
     h+=`<div class="me-l">📊 Tahlil</div><div class="me-an ${to==null?"":to>2?"up":to<-2?"dn":""}">${to==null?"Tahlil uçun kamida 2 ta natija kerak.":to>2?`🚀 Natijangiz ösyapti: oxirgi urinişlarda örtaça +${to.toFixed(0)}%. Şu tempni uşlang!`:to<-2?`⚠️ Natijangiz pasaymoqda (${to.toFixed(0)}%). Quyidagi kriteriyalar va takroriy xatolarga e'tibor bering.`:"→ Natijangiz barqaror. Keyingi bosqiçga çiqiş uçun eng past kriteriyani kuçaytiring."}</div>
-      <table class="rep-tb"><tr><th>Kriteriya</th><th>Oxirgi</th><th>Dinamika</th></tr>${rows}</table>`;
+`;
     const R=Object.entries(M.rules||{}).filter(([,c])=>c>=2).sort((a,b)=>b[1]-a[1]).slice(0,10);
     if(R.length) h+=`<div class="me-l">🔁 Ko'p takrorlanayotgan xatolar</div><ol class="rep-tips">${R.map(([r,c])=>`<li><b>${esc(r)}</b> — ${c} marta</li>`).join("")}</ol>`;
     h+=`<div class="me-l">🗂 Topşirişlar tarixi</div><table class="rep-tb"><tr><th>Sana</th><th>Rejim</th><th>Ball</th></tr>${H.slice().reverse().slice(0,30).map(e=>`<tr><td>${dt(e.at)}</td><td>${esc(MODES[e.m]||"")} <small>${esc(e.t||"")}</small>${e.late?" ⏰":""}</td><td><b>${fmt(e.tot)} / ${e.max}</b>${e.s75!=null?` · ${e.s75}/75`:""}</td></tr>`).join("")}</table>`;
   }
   if((M.days||[]).length) h+=`<div class="me-l">📋 Darsdagi baholar (oxirgi 4 hafta)</div><table class="rep-tb"><tr><th>Sana</th><th>Belgi</th><th>Baholar</th></tr>${M.days.map(x=>`<tr><td>${esc(x.d.slice(8,10)+"."+x.d.slice(5,7))}</td><td>${esc(x.m)}</td><td>${Object.entries(x.it).map(([k,v])=>`${esc(k)}: ${esc(v)}`).join(" · ")}</td></tr>`).join("")}</table>`;
   box.innerHTML=h;
+  if(H.length){const per=box.querySelector(".me-per"),ind=per.querySelector(".ind");
+    const draw=d=>{const Hs=d?H.filter(e=>e.at>=Date.now()-d*864e5):H;const L=Hs.map(e=>dt(e.at).slice(0,5));const nm=[...new Set(Hs.flatMap(e=>Object.keys(e.cr||{})))];
+      $("#meCharts").innerHTML=Hs.length?`<div class="me-l">Umumiy natija (%)</div>`+lineSVG([{name:"Umumiy %",data:Hs.map(e=>Math.round(e.tot/(e.max||5)*1000)/10),color:"#2C6BED"}],L,100,"")+`<div class="me-l">Har bir kriteriya böyiça (0–5)</div>`+lineSVG(nm.map((n,i)=>({name:n,data:Hs.map(e=>e.cr&&e.cr[n]!=null?e.cr[n]:null),color:COLORS[i%5]})),L,5):`<div class="ck-msg">Bu davrda natija yöq.</div>`;wireCharts(box)};
+    const mv=()=>{const o=per.querySelector("button.on");ind.style.left=o.offsetLeft+"px";ind.style.width=o.offsetWidth+"px"};
+    per.querySelectorAll("button").forEach(b=>b.onclick=()=>{per.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));mv();draw(+b.dataset.p)});draw(0);requestAnimationFrame(mv);
+    box.querySelectorAll(".crb-it").forEach(x=>x.onclick=()=>x.classList.toggle("open"));
+    requestAnimationFrame(()=>requestAnimationFrame(()=>box.querySelectorAll(".crb").forEach(c=>c.classList.add("go"))))}
 }
 
 /* ================= BOSHLASH ================= */
@@ -485,7 +509,7 @@ async function wResume(){if(PAGE!=="writing")return;const c=ls.get("aok_code");i
   if(!p||!p.body||Date.now()-p.at>48*3600e3){if(p)idb.del("wpend:"+c);return}
   LOG.add("auto_resubmit",{page:"writing"});msg("🔄 Tekşirilmay qolgan writinğingiz bor — AI'ga avtomatik qayta yuborilmoqda…");RUN={mode:p.body.mode,title:p.body.title,items:(p.body.ids||[]).map(id=>({id}))};
   setTimeout(()=>{step(3);wSubmit(p.body,null)},1500)}
-/* ---- 📶 Daraja energiyasi: A0 → C1. Noldan boshlanadi, har natija bilan haqiqiy darajaga qarab ko'tariladi yoki tushadi ---- */
+/* ---- 📶 Daraja o'lchagichi: A0 → C1. Noldan boshlanadi, har natija bilan haqiqiy darajaga qarab ko'tariladi yoki tushadi ---- */
 const LVN=["A0","A1","A2","B1","B2","C1"];
 function lvMeter(H){const box=$("#lvMeter");if(!box)return;if(!ME||!Array.isArray(H)){box.hidden=true;return}box.hidden=false;
   const A=.45;let v=0,prev=0;const tr=[0];for(const e of H){prev=v;v=v+A*(Math.max(0,Math.min(6,e.L))-v);tr.push(v)}
@@ -493,10 +517,12 @@ function lvMeter(H){const box=$("#lvMeter");if(!box)return;if(!ME||!Array.isArra
   const nm=LVN[idx]+(frac>=.67?"+":frac<.34&&idx>0?"−":""),next=idx<5?LVN[idx+1]:null,need=next?Math.max(0,(idx+1)-cur):0;
   const sk=PAGE==="speaking"?"🎤 Speaking":"✍️ Writing";
   const pts=tr.slice(-12),W=120,Hh=30,mx=6;const poly=pts.map((y,i)=>`${(i/(Math.max(1,pts.length-1))*W).toFixed(1)},${(Hh-y/mx*Hh).toFixed(1)}`).join(" ");
-  box.innerHTML=`<div class="lvm-top"><span class="lvm-sk">${sk} · energiya</span><span class="lvm-d ${d>0.005?"up":d<-0.005?"dn":""}">${H.length?(d>0.005?"▲ +":d<-0.005?"▼ ":"● ")+Math.abs(d).toFixed(2):"● start"}</span></div>
-  <div class="lvm-row"><div class="lvm-badge"><b>${nm}</b><small>${cur.toFixed(1)}</small></div>
-   <div class="lvm-bar"><div class="lvm-fill" style="--p:${pct.toFixed(1)}%"><i class="lvm-spark">⚡</i></div>${LVN.map((n,i)=>`<span class="lvm-c${i<=idx?" on":""}" style="left:${(i/6*100).toFixed(2)}%">${n}</span>`).join("")}<span class="lvm-c lvm-end" style="left:100%">C2</span></div></div>
-  <div class="lvm-bot"><svg viewBox="0 0 ${W} ${Hh}" class="lvm-sp"><polyline points="${poly}"/></svg><span>${H.length?(next?`${next} gacha <b>${need.toFixed(1)}</b> qoldi · ${H.length} ta natija asosida`:"Eng yuqori daraja — barakalla!"):"Birinçi vazifangizdan keyin energiya töla boşlaydi."}</span></div>`}
+  box.innerHTML=`<div class="lvm-top"><span class="lvm-sk">${sk} · daraja</span><span class="lvm-d ${d>0.005?"up":d<-0.005?"dn":""}">${H.length?(d>0.005?"▲ +":d<-0.005?"▼ ":"● ")+Math.abs(d).toFixed(2):"● start"}</span></div>
+  <div class="lvm-row"><div class="lvm-badge"><b>${nm}</b><small class="lvm-num">${(window._lvP||0).toFixed(1)}</small></div>
+   <div class="lvm-bar"><div class="lvm-fill" style="--p:${((window._lvP||0)/6*100).toFixed(1)}%"><i class="lvm-spark"></i></div>${LVN.map((n,i)=>`<span class="lvm-c${i<=idx?" on":""}" style="left:${(i/6*100).toFixed(2)}%">${n}</span>`).join("")}<span class="lvm-c lvm-end" style="left:100%">C2</span></div></div>
+  <div class="lvm-bot"><svg viewBox="0 0 ${W} ${Hh}" class="lvm-sp"><polyline pathLength="1" points="${poly}"/></svg><span>${H.length?(next?`${next} gacha <b>${need.toFixed(1)}</b> qoldi · ${H.length} ta natija asosida`:"Eng yuqori daraja — barakalla!"):"Birinçi vazifangizdan keyin darajangiz şu yerda paydo böladi."}</span></div>`;
+  // jonli: avvalgi qiymatdan yangisiga silliq ötadi
+  const f=box.querySelector(".lvm-fill"),nu=box.querySelector(".lvm-num");requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.setProperty("--p",pct.toFixed(1)+"%");if(window.AOK_FX)AOK_FX.count(nu,cur,1,1200);else nu.textContent=cur.toFixed(1)}));window._lvP=cur}
 async function refreshHome(){try{HOME=await post("/home",{code:ls.get("aok_code"),kind:PAGE});ME=HOME.me;renderHome()}catch(e){}}
 
 /* ================= SPEAKING (imtihon kabi + video + davom ettirish) ================= */
@@ -842,7 +868,25 @@ if(PAGE==="teacher"){
   $("#lgPrev").onclick=()=>{const d=new Date($("#lgDate").value);d.setDate(d.getDate()-1);$("#lgDate").value=d.toISOString().slice(0,10);loadLog()};
   $("#lgNext").onclick=()=>{const d=new Date($("#lgDate").value);d.setDate(d.getDate()+1);$("#lgDate").value=d.toISOString().slice(0,10);loadLog()};
   /* --- natijalar --- */
+  // 📊 guruh diagrammasi: har o'quvchining oxirgi natijasi (75 lik shkala yoki %), bosganda shaxsiy grafigi
+  function tDiag(R){const box=$("#rDiag");if(!box)return;if(!R.length){box.innerHTML="";return}
+    const nv=r=>r.s75!=null?r.s75/75*100:(r.total||0)/(r.max||5)*100,lab=r=>r.s75!=null?`${r.s75}<small>/75 ${esc(cefrOf(r.s75))}</small>`:`${fmt(r.total)}<small>/${r.max||5}</small>`;
+    const by={};R.forEach(r=>{const k=r.sid||r.name;(by[k]=by[k]||[]).push(r)});
+    const grs=[...new Set(R.map(r=>r.grp).filter(Boolean))];let G=box.dataset.g||"";if(G&&!grs.includes(G))G="";
+    const rows=Object.values(by).map(a=>a.sort((x,y)=>(x.at||0)-(y.at||0))).filter(a=>!G||a[a.length-1].grp===G).map(a=>({a,last:a[a.length-1]})).sort((x,y)=>nv(y.last)-nv(x.last));
+    const col=v=>v>=68?"linear-gradient(90deg,#3ad1a0,#1E7A46)":v>=50?"linear-gradient(90deg,#6EA8FF,#2C4FB8)":"linear-gradient(90deg,#FFB36B,#E0601C)";
+    const avg=rows.length?rows.reduce((t,x)=>t+nv(x.last),0)/rows.length:0;
+    box.innerHTML=`<div class="tdg-h"><b>📊 Guruh diagrammasi</b><span>${rows.length} öquvçi · örtaça <b>${Math.round(avg)}%</b></span></div>
+     ${grs.length>1?`<div class="tdg-g">${["",...grs].map(g=>`<button type="button" data-g="${esc(g)}"${g===G?' class="on"':""}>${g?esc(g):"Hammasi"}</button>`).join("")}</div>`:""}
+     <div class="tdg-l">${rows.map((x,i)=>{const v=nv(x.last);const sp=x.a.slice(-10).map(nv);const lo=Math.min(...sp)-4,hi=Math.max(...sp)+4;
+       const pts=sp.map((y,k)=>`${(6+k*(308/Math.max(1,sp.length-1))).toFixed(1)},${(60-(y-lo)/Math.max(8,hi-lo)*52).toFixed(1)}`).join(" ");
+       return `<div class="tdg-it" tabindex="0"><span class="tdg-n">${esc(x.last.name||"—")}</span><div class="tdg-bar"><i style="--w:${v.toFixed(1)}%;--bg:${col(v)};--d:${(i*.06).toFixed(2)}s"></i></div><span class="tdg-v">${lab(x.last)}</span>
+        <div class="tdg-x">${sp.length>1?`<svg viewBox="0 0 320 66"><polyline pathLength="1" points="${pts}"/><circle cx="${pts.split(" ").pop().split(",")[0]}" cy="${pts.split(" ").pop().split(",")[1]}" r="4.5"/></svg>`:""}<small>${x.a.length} ta natija · oxirgisi ${dt(x.last.at)}${x.last.grp?" · "+esc(x.last.grp):""}</small></div></div>`}).join("")}</div>`;
+    box.querySelectorAll(".tdg-it").forEach(x=>x.onclick=()=>x.classList.toggle("open"));
+    box.querySelectorAll(".tdg-g button").forEach(b=>b.onclick=()=>{box.dataset.g=b.dataset.g;tDiag(R)});
+    requestAnimationFrame(()=>requestAnimationFrame(()=>box.querySelector(".tdg-l")&&box.querySelector(".tdg-l").classList.add("go")))}
   async function loadResults(){const j=await post("/teacher/results",{tcode:T(),kind:KIND});const R=j.results||[];
+    if(!$("#rDiag")){const d=document.createElement("div");d.id="rDiag";d.className="tdg";$("#rTable").before(d)}try{tDiag(R)}catch(e){}
     $("#rTable").innerHTML=R.length?`<table class="rep-tb"><tr><th>Öquvçi</th><th>Rejim</th><th>Ball</th><th>Vaqt</th><th></th></tr>`+R.map(r=>`<tr><td>${esc(r.name)}${r.grp?`<small style="display:block;opacity:.7">${esc(r.grp)}</small>`:""}</td>
       <td>${esc(MODES[r.mode]||"")}<small style="display:block;opacity:.7">${esc(r.title||"")}</small></td>
       <td><b>${fmt(r.total)} / ${r.max||5}</b>${r.s75!=null?` · <b>${r.s75}</b>/75 <small>${esc(cefrOf(r.s75))}</small>`:""}${brk(r)}${r.off?' ⚠️':""}${r.miss?' <span title="Javob berilmagan savol bor">❌</span>':""}${r.late?' <span title="Kech topshirilgan">⏰</span>':""}${r.away&&r.away.n?` <span title="Imtihondan chiqib ketgan">🚪${r.away.n}× (${Math.round(r.away.s)} s)</span>`:""}${r.sent?' <span title="Telegramga yuborilgan">📤</span>':""}${r.parts?`<small style="display:block;opacity:.7">Part ${esc(r.parts)}</small>`:""}</td><td>${dt(r.at)}</td>
