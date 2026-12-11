@@ -251,7 +251,7 @@ body.sp-live .cam{width:clamp(96px,14vw,170px);height:auto;aspect-ratio:4/3}
 .lvm-fill{transition:width 1.3s cubic-bezier(.3,1.15,.4,1)}
 .lvm-spark{width:20px;height:20px;right:-10px;border-radius:50%;background:radial-gradient(circle,#fff 0 28%,rgba(255,255,255,.55) 42%,rgba(110,231,255,.0) 70%);font-size:0}
 .lvm-sp polyline{stroke-dasharray:1;stroke-dashoffset:1;animation:chDraw 1.4s .3s ease forwards}
-.lvm-badge{animation:lvmB 3s ease-in-out infinite}@keyframes lvmB{50%{box-shadow:0 0 22px rgba(110,231,255,.55)}}
+.lvm-badge{box-shadow:0 0 18px rgba(110,231,255,.4)}
 /* ===== jonli grafiklar ===== */
 .fxch{position:relative;overflow:visible;border-radius:16px;box-shadow:0 10px 26px -18px rgba(31,56,100,.5)}
 .fxch .ln{stroke-dasharray:1;stroke-dashoffset:1;animation:chDraw 1.2s cubic-bezier(.4,.1,.2,1) forwards;filter:drop-shadow(0 3px 5px color-mix(in srgb,var(--c) 45%,transparent))}
@@ -306,3 +306,6 @@ body.sp-live .cam{width:clamp(96px,14vw,170px);height:auto;aspect-ratio:4/3}
 :root[data-theme="dark"] .tdg{background:#16203a;border-color:rgba(255,255,255,.08)}
 :root[data-theme="dark"] .me-per .ind{background:#26324d}:root[data-theme="dark"] .me-per button.on{color:#fff}
 @media (prefers-reduced-motion:reduce){.fxch .ln,.fxch .ar,.fxch .pt,.lvm-sp polyline{animation:none;stroke-dashoffset:0;opacity:1}.crb-bar i,.tdg-bar i,.lvm-fill{transition:none}}
+
+/* tezlik: nuqta filtrsiz */
+.lvm-spark{filter:none!important}

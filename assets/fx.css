@@ -6,7 +6,7 @@ html[data-season="summer"]{--s-a:#FFD04D;--s-b:#FF8A1F;--s-glow:rgba(255,190,60,
 html[data-season="autumn"]{--s-a:#F2A03D;--s-b:#B9481E;--s-glow:rgba(230,120,50,.5);--s-tint:#FFF1E4;--s-hero:linear-gradient(160deg,#2A160C 0%,#4A2412 55%,#7A3A16 100%)}
 
 /* zarrachalar qatlami (qor / gul barglari / yoz uchqunlari / kuz barglari) */
-.fx-sky{position:fixed;inset:0;z-index:45;pointer-events:none}
+.fx-sky{position:fixed;inset:0;z-index:52;pointer-events:none;contain:strict}
 /* tepa paneldagi fasl bezagi (burchakda) */
 .fx-deco{position:absolute;right:0;top:0;height:100%;width:170px;pointer-events:none;overflow:visible;z-index:0}
 .bar{position:sticky}.bar>.wrap{position:relative;z-index:1}
@@ -34,8 +34,8 @@ html[data-season] .bnav .home .gi::after{content:"";position:absolute;inset:-6px
 .fx-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:16px;padding:14px 22px;font:800 16px var(--display);color:#fff;cursor:pointer;
  background:linear-gradient(135deg,var(--s-a),var(--s-b));box-shadow:0 10px 22px -10px var(--s-glow),inset 0 1px 0 rgba(255,255,255,.35);transition:transform .15s,box-shadow .2s;isolation:isolate}
 .fx-btn>.fx-clip{position:absolute;inset:0;border-radius:inherit;overflow:hidden;z-index:-1}
-.fx-btn>.fx-clip::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);animation:fxShine 3.2s ease-in-out infinite}
-@keyframes fxShine{0%,60%{left:-60%}100%{left:130%}}
+.fx-btn>.fx-clip::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:0;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);transform:translateX(-150%);animation:fxShine 3.2s ease-in-out infinite;will-change:transform}
+@keyframes fxShine{0%,60%{transform:translateX(-150%)}100%{transform:translateX(330%)}}
 .fx-btn:active{transform:scale(.95) translateY(1px);box-shadow:0 4px 10px -6px var(--s-glow)}
 .fx-btn.ghost{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
 .fx-btn.ghost>.fx-clip::after{display:none}
@@ -62,14 +62,14 @@ body.drw-open .nav-burger span::after{top:0;width:19px;transform:rotate(-45deg)}
 /* ===== zamonaviy hero yadrosi ===== */
 .bhead .big.fx-core{display:inline-block;width:124px;height:124px;font-size:0;line-height:0;flex:none}
 .fx-core-in{position:relative;display:block;width:100%;height:100%}
-.fx-rings{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 6px var(--s-glow,rgba(91,140,255,.5)))}
+.fx-rings{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .fx-rings .r1{transform-origin:60px 60px;animation:fxSpin 14s linear infinite}
 .fx-rings .r2{transform-origin:60px 60px;animation:fxSpin 7s linear infinite reverse}
 .fx-rings .r3{transform-origin:60px 60px;animation:fxSpin 4.5s linear infinite}
 .fx-rings .r4{transform-origin:60px 60px;animation:fxSpin 2.4s cubic-bezier(.6,.1,.4,.9) infinite}
 .fx-orb{position:absolute;left:50%;top:50%;width:54%;height:54%;transform:translate(-50%,-50%);border-radius:50%;display:grid;place-items:center;
  background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.35),rgba(255,255,255,.06) 45%,rgba(0,0,0,.25) 100%),linear-gradient(145deg,color-mix(in srgb,var(--s-a,#5B8CFF) 55%,#0E1B33),color-mix(in srgb,var(--s-b,#2C4FB8) 70%,#000));
- box-shadow:0 0 0 1px rgba(255,255,255,.25) inset,0 0 26px var(--s-glow,rgba(91,140,255,.5)),0 0 60px -10px var(--s-glow,rgba(91,140,255,.5));animation:fxBreath 3.2s ease-in-out infinite}
+ box-shadow:0 0 0 1px rgba(255,255,255,.25) inset,0 0 26px var(--s-glow,rgba(91,140,255,.5)),0 0 60px -10px var(--s-glow,rgba(91,140,255,.5))}
 @keyframes fxBreath{50%{box-shadow:0 0 0 1px rgba(255,255,255,.35) inset,0 0 38px var(--s-glow,rgba(91,140,255,.6)),0 0 90px -6px var(--s-glow,rgba(91,140,255,.6))}}
 .fx-orb .fx-ic.xl{width:58%;height:58%}
 .fx-orb .fx-ic g{stroke:#fff}
@@ -102,7 +102,7 @@ body.drw-open .nav-burger span::after{top:0;width:19px;transform:rotate(-45deg)}
 
 /* ===== bayram lentasi ===== */
 .fx-rib{position:relative;z-index:19;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 40px 8px 14px;font:700 14px var(--body);color:#fff;text-align:center;
- background:linear-gradient(90deg,var(--s-b),var(--s-a),var(--s-b));background-size:200% 100%;animation:ribFlow 6s linear infinite;box-shadow:0 6px 16px -10px rgba(0,0,0,.5)}
+ background:linear-gradient(90deg,var(--s-b),var(--s-a),var(--s-b));box-shadow:0 6px 16px -10px rgba(0,0,0,.5)}
 .fx-rib .e{font-size:18px;animation:fxBobK 1.6s ease-in-out infinite;display:inline-block}
 .fx-rib button{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:rgba(255,255,255,.2);color:#fff;width:26px;height:26px;border-radius:50%;cursor:pointer;font-size:12px}
 @keyframes ribFlow{to{background-position:-200% 0}}
@@ -115,15 +115,15 @@ html[data-fest="navruz"] .bar{box-shadow:0 4px 0 -1px #FFD04D,0 7px 0 -1px #E539
 /* ===== yangi yil chiroqlari ===== */
 .fx-gar{position:absolute;left:0;bottom:-20px;width:100%;height:26px;pointer-events:none;z-index:2;overflow:visible}
 .bnav>.fx-gar{position:absolute;top:-14px;bottom:auto;left:10px;width:calc(100% - 20px)}
-.fx-bulb{animation:bulb 1.4s ease-in-out infinite;filter:drop-shadow(0 0 4px var(--c))}
-@keyframes bulb{0%,100%{opacity:1;filter:drop-shadow(0 0 6px var(--c)) drop-shadow(0 0 2px #fff)}50%{opacity:.35;filter:none}}
+.fx-bulb{animation:bulb 1.4s steps(1) infinite}
+@keyframes bulb{0%{opacity:1}50%{opacity:.35}}
 /* ===== hero bayram belgisi ===== */
 .bhead .wrap{position:relative}
 .fx-fhero{position:absolute;right:10px;top:50%;transform:translateY(-50%);pointer-events:none;z-index:1}
 .fx-fhero svg{width:110px;height:auto;display:block}
 .fx-neon{display:flex;flex-direction:column;align-items:center;transform:rotate(-6deg);font-family:"Brush Script MT","Segoe Script",cursive,var(--display)}
-.fx-neon .n1{font:italic 700 19px/1 var(--display);color:#fff;text-shadow:0 0 4px #fff,0 0 10px #FF4D9D,0 0 22px #FF4D9D,0 0 40px #FF4D9D;animation:neon 3s infinite}
-.fx-neon .n2{font:800 40px/1 var(--display);color:#fff;letter-spacing:.04em;text-shadow:0 0 4px #fff,0 0 12px #4DD9FF,0 0 26px #4DD9FF,0 0 46px #4DD9FF;animation:neon 3s .4s infinite}
+.fx-neon .n1{font:italic 700 19px/1 var(--display);color:#fff;text-shadow:0 0 4px #fff,0 0 10px #FF4D9D,0 0 22px #FF4D9D;animation:neon 3s steps(1) infinite}
+.fx-neon .n2{font:800 40px/1 var(--display);color:#fff;letter-spacing:.04em;text-shadow:0 0 4px #fff,0 0 12px #4DD9FF,0 0 26px #4DD9FF;animation:neon 3s .4s steps(1) infinite}
 .fx-neon.alt .n1{text-shadow:0 0 4px #fff,0 0 12px #7DFF8A,0 0 24px #1FA34A}
 @keyframes neon{0%,18%,22%,25%,53%,57%,100%{opacity:1}20%,24%,55%{opacity:.35}}
 .fx-steam path{animation:steam 2.4s ease-in-out infinite;opacity:0}
@@ -172,41 +172,41 @@ html[data-zone="kids"]{--kz1:#FF7AA8;--kz2:#FFD04D;--kz3:#4DD9FF;--kz4:#7DDB5A;-
 .fx-cB{perspective:340px}
 .cB-scene{position:absolute;inset:14%;transform-style:preserve-3d}
 .cB-cube{position:absolute;inset:0;transform-style:preserve-3d;animation:cbRot 9s linear infinite}
-.cB-cube i{position:absolute;inset:0;border:1.6px solid var(--s-a);background:linear-gradient(135deg,color-mix(in srgb,var(--s-a) 22%,transparent),transparent 70%);box-shadow:0 0 14px var(--s-glow) inset,0 0 10px var(--s-glow)}
+.cB-cube i{position:absolute;inset:0;border:1.6px solid var(--s-a);background:linear-gradient(135deg,color-mix(in srgb,var(--s-a) 22%,transparent),transparent 70%)}
 .cB-f{transform:translateZ(43px)}.cB-b{transform:rotateY(180deg) translateZ(43px)}.cB-l{transform:rotateY(-90deg) translateZ(43px)}.cB-r{transform:rotateY(90deg) translateZ(43px)}.cB-t{transform:rotateX(90deg) translateZ(43px)}.cB-d{transform:rotateX(-90deg) translateZ(43px)}
 @keyframes cbRot{from{transform:rotateX(-22deg) rotateY(0)}to{transform:rotateX(-22deg) rotateY(360deg)}}
-.cB-floor{position:absolute;left:10%;right:10%;bottom:-4%;height:16%;border-radius:50%;background:radial-gradient(var(--s-glow),transparent 70%);animation:fxBreath 3s ease-in-out infinite}
+.cB-floor{position:absolute;left:10%;right:10%;bottom:-4%;height:16%;border-radius:50%;background:radial-gradient(var(--s-glow),transparent 70%)}
 .fx-cB .fx-orb{width:40%;height:40%;background:radial-gradient(circle,rgba(255,255,255,.25),transparent 70%);box-shadow:none;animation:cbFloat 3s ease-in-out infinite}
 @keyframes cbFloat{50%{transform:translate(-50%,-58%)}}
 /* C suyuq shar */
-.cC-blob{position:absolute;inset:8%;background:conic-gradient(from 0deg,var(--s-a),#fff,var(--s-b),#7DFFB0,var(--s-a));animation:ccMorph 7s ease-in-out infinite,fxSpin 6s linear infinite;filter:blur(1px) saturate(1.3);box-shadow:0 0 40px var(--s-glow)}
-.cC-blob.b2{inset:16%;opacity:.6;mix-blend-mode:screen;animation:ccMorph 5s ease-in-out infinite reverse,fxSpin 4s linear infinite reverse;filter:blur(6px)}
+.cC-blob{position:absolute;inset:8%;background:conic-gradient(from 0deg,var(--s-a),#fff,var(--s-b),#7DFFB0,var(--s-a));animation:ccMorph 7s ease-in-out infinite,fxSpin 6s linear infinite;box-shadow:0 0 40px var(--s-glow)}
+.cC-blob.b2{inset:16%;opacity:.45;animation:ccMorph 5s ease-in-out infinite reverse,fxSpin 4s linear infinite reverse}
 @keyframes ccMorph{0%,100%{border-radius:42% 58% 63% 37%/45% 41% 59% 55%}33%{border-radius:63% 37% 40% 60%/58% 62% 38% 42%}66%{border-radius:38% 62% 55% 45%/37% 55% 45% 63%}}
-.cC-glass{position:absolute;inset:27%;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.16);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45),0 8px 20px rgba(0,0,0,.25)}
+.cC-glass{position:absolute;inset:27%;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45),0 8px 20px rgba(0,0,0,.25)}
 .cC-glass .fx-ic{width:60%;height:60%}.cC-glass .fx-ic g{stroke:#fff}
 /* D radar */
-.cD{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 4px var(--s-glow))}
+.cD{position:absolute;inset:0;width:100%;height:100%}
 .cD-sweep{position:absolute;inset:3%;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 70%,color-mix(in srgb,var(--s-a) 60%,transparent) 97%,#fff 100%);animation:fxSpin 2.6s linear infinite;mask:radial-gradient(circle,#000 69%,transparent 70%)}
 .cD-b{animation:cdB 2.6s ease-out infinite;opacity:0}
 @keyframes cdB{0%,5%{opacity:0;r:1}10%{opacity:1;r:4.2}100%{opacity:0;r:2}}
 .fx-cD .fx-orb{width:38%;height:38%}
 /* E neyron */
-.cE{position:absolute;inset:0;width:100%;height:100%;animation:fxSpin 40s linear infinite;filter:drop-shadow(0 0 5px var(--s-glow))}
-.cE-n{animation:ceN 2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.cE{position:absolute;inset:0;width:100%;height:100%;animation:fxSpin 40s linear infinite}
+.cE-n{animation:ceN 2s steps(4) infinite;transform-box:fill-box;transform-origin:center}
 @keyframes ceN{50%{transform:scale(1.6);opacity:.6}}
 .fx-cE .fx-orb{width:40%;height:40%}
 /* F ekvalayzer */
 .cF{position:absolute;inset:0}
 .cF i{position:absolute;left:50%;top:50%;width:4px;height:50%;margin-left:-2px;transform-origin:50% 0;pointer-events:none}
-.cF i::before{content:"";position:absolute;left:0;right:0;top:62%;height:30%;border-radius:3px;background:linear-gradient(var(--s-a),#fff);transform-origin:50% 0;animation:cfEq .7s var(--d) ease-in-out infinite alternate;box-shadow:0 0 6px var(--s-glow)}
+.cF i::before{content:"";position:absolute;left:0;right:0;top:62%;height:30%;border-radius:3px;background:linear-gradient(var(--s-a),#fff);transform-origin:50% 0;animation:cfEq .7s var(--d) ease-in-out infinite alternate;will-change:transform}
 @keyframes cfEq{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
 .fx-cF{animation:fxSpin 20s linear infinite}.fx-cF .fx-orb{width:52%;height:52%}.fx-cF .fx-orb .fx-ic{animation:fxSpin 20s linear infinite reverse}
 /* G atom */
-.cG{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 5px var(--s-glow));animation:fxSpin 24s linear infinite}
-.cG-e{filter:drop-shadow(0 0 4px #fff)}
+.cG{position:absolute;inset:0;width:100%;height:100%;overflow:visible;animation:fxSpin 24s linear infinite}
+.cG-e{}
 .fx-cG .fx-orb{width:40%;height:40%}
 /* H portal */
-.cH{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 6px var(--s-glow))}
+.cH{position:absolute;inset:0;width:100%;height:100%}
 .cH polygon{transform-origin:60px 60px}
 .cH .h1{animation:fxSpin 12s linear infinite}.cH .h2{animation:fxSpin 8s linear infinite reverse}.cH .h3{animation:fxSpin 5s linear infinite}
 .cH .h4{animation:chRun 2.4s linear infinite}
@@ -247,7 +247,7 @@ html[data-fest="lang"]{--s-a:#7DFF8A;--s-b:#1565C0;--s-glow:rgba(100,220,140,.5)
 .fx-fshine{animation:fshine 3.5s ease-in-out infinite}@keyframes fshine{to{transform:translateX(220px)}}
 .fx-draw8{stroke-dasharray:330;stroke-dashoffset:330;animation:draw8 4s ease-in-out infinite}@keyframes draw8{0%{stroke-dashoffset:330}45%,80%{stroke-dashoffset:0}100%{stroke-dashoffset:-330}}
 .fx-float{animation:fxBobK 3s ease-in-out infinite}
-.fx-nv,.fx-hy,.fx-flag,.fx-w8,.fx-tc{filter:drop-shadow(0 10px 18px rgba(0,0,0,.35))}
+.fx-nv,.fx-hy,.fx-flag,.fx-w8,.fx-tc{}
 .fx-neon .n2{background:linear-gradient(90deg,#fff,#BFF3FF,#fff);-webkit-background-clip:text;background-clip:text}
 @media (max-width:420px){.fx-fhero svg,.fx-ny .fx-balls{width:112px}.fx-fhero{top:12px}}
 /* katta ekranda burchak bezagi menyu yozuvlari ustiga chiqmasin */
@@ -278,7 +278,7 @@ html[data-motion="low"] .fx-core-in *,html[data-motion="low"] .fx-ic *,html[data
 /* ☰ menyudagi Sozlamalar tugmasi */
 .drw-setbtn{position:relative;display:flex;align-items:center;gap:12px;width:100%;margin:14px 0 4px;padding:11px 12px;border:0;border-radius:16px;cursor:pointer;text-align:left;color:#fff;
  background:linear-gradient(135deg,var(--s-a,#5B8CFF),var(--s-b,#2C4FB8));box-shadow:0 10px 22px -12px var(--s-glow,rgba(91,140,255,.6));overflow:hidden;isolation:isolate}
-.drw-setbtn::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);animation:fxShine 3.6s ease-in-out infinite;z-index:-1}
+.drw-setbtn::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:0;transform:translateX(-150%);background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);animation:fxShine 3.6s ease-in-out infinite;z-index:-1}
 .drw-setbtn .gw{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3);flex:none}
 .drw-setbtn .gw svg{width:24px;height:24px}
 .drw-setbtn b{display:block;font:800 15px var(--display)}.drw-setbtn small{display:block;font:600 11.5px var(--body);opacity:.85}
@@ -345,24 +345,29 @@ html[data-motion="low"] .fx-core-in *,html[data-motion="low"] .fx-ic *,html[data
 html[data-season]:not([data-fest]) :is(.btn.pri,.ck-go,.fx-btn,.kgo-b)::after{content:"";position:absolute;inset:-3px;border-radius:inherit;padding:2.5px;pointer-events:none;z-index:1;
  background:conic-gradient(from var(--ang,0deg),transparent 0 55%,var(--s-a) 72%,#fff 78%,var(--s-b) 86%,transparent 96%);
  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
- animation:fxAng 2.8s linear infinite;filter:drop-shadow(0 0 4px var(--s-glow))}
+ animation:fxAng 4s linear infinite}
 /* bayram kunlari: rangli chiroqlar yonib-o'chadi va yugurib turadi */
 html[data-fest] :is(.btn.pri,.ck-go,.fx-btn,.kgo-b)::after{content:"";position:absolute;inset:-6px;border-radius:inherit;padding:6px;pointer-events:none;z-index:1;
  background:radial-gradient(circle,#FF4D6D 0 2.6px,transparent 3.2px) -3px -3px/36px 12px,radial-gradient(circle,#FFD04D 0 2.6px,transparent 3.2px) 9px -3px/36px 12px,radial-gradient(circle,#4DD9FF 0 2.6px,transparent 3.2px) 21px -3px/36px 12px;
  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
- animation:bulbRun 1.2s steps(3) infinite,bulbBlink .8s steps(2) infinite;filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 6px rgba(255,210,80,.9))}
+ animation:bulbRun 1.2s steps(3) infinite,bulbBlink .8s steps(2) infinite}
 html[data-fest="navruz"] :is(.btn.pri,.ck-go,.fx-btn,.kgo-b)::after{background:radial-gradient(circle,#FF4D6D 0 2.6px,transparent 3.2px) -3px -3px/36px 12px,radial-gradient(circle,#7BD389 0 2.6px,transparent 3.2px) 9px -3px/36px 12px,radial-gradient(circle,#FFD04D 0 2.6px,transparent 3.2px) 21px -3px/36px 12px}
 html[data-fest="independence"] :is(.btn.pri,.ck-go,.fx-btn,.kgo-b)::after{background:radial-gradient(circle,#1EB5E8 0 2.6px,transparent 3.2px) -3px -3px/36px 12px,radial-gradient(circle,#fff 0 2.6px,transparent 3.2px) 9px -3px/36px 12px,radial-gradient(circle,#1FA34A 0 2.6px,transparent 3.2px) 21px -3px/36px 12px}
 @keyframes bulbRun{to{background-position:33px -3px,45px -3px,57px -3px}}
 @keyframes bulbBlink{50%{opacity:.55}}
 /* uy tugmasi: bayramda doira bo'ylab chiroqlar */
 html[data-fest] .bnav .home .gi::after{inset:-8px;border:0;opacity:1;border-radius:50%;
- background:repeating-conic-gradient(from var(--ang,0deg),#FF4D6D 0 5deg,transparent 5deg 15deg,#FFD04D 15deg 20deg,transparent 20deg 30deg,#4DD9FF 30deg 35deg,transparent 35deg 45deg,#7DFF8A 45deg 50deg,transparent 50deg 60deg);
+ background:repeating-conic-gradient(#FF4D6D 0 5deg,transparent 5deg 15deg,#FFD04D 15deg 20deg,transparent 20deg 30deg,#4DD9FF 30deg 35deg,transparent 35deg 45deg,#7DFF8A 45deg 50deg,transparent 50deg 60deg);
  -webkit-mask:radial-gradient(circle,transparent 0 calc(50% - 5px),#000 calc(50% - 4px) calc(50% - 1px),transparent 50%);mask:radial-gradient(circle,transparent 0 calc(50% - 5px),#000 calc(50% - 4px) calc(50% - 1px),transparent 50%);
- animation:fxAng 4s linear infinite,bulbBlink .9s steps(2) infinite;filter:drop-shadow(0 0 4px rgba(255,220,120,.9))}
+ animation:fxSpin 6s linear infinite,bulbBlink .9s steps(2) infinite;will-change:transform}
 @media (prefers-reduced-motion:reduce){:is(.btn.pri,.ck-go,.fx-btn,.kgo-b)::after,.hi-rot,.hi-sway,.hi-tw,.hi-wave{animation:none!important}}
 html[data-motion="low"] :is(.btn.pri,.ck-go,.fx-btn,.kgo-b)::after{animation:none!important}
 
 /* hech bir bezak sahifani yon tomonga kengaytirmasin (telefon masshtabni o'zgartirmasin) */
 .uhead,.bhead,section.hero,.fx-rib{overflow-x:clip}
 .bar{overflow-x:clip}.fx-gar{overflow:hidden}.bnav{overflow-x:clip}
+
+/* ===== tezlik: yengil rejim (kuchsiz telefon yoki qiynalganda avtomatik) ===== */
+html[data-lite] .fx-core-in *,html[data-lite] :is(.btn.pri,.ck-go,.fx-btn,.kgo-b)::after,html[data-lite] .fx-bulb,html[data-lite] .fx-btn>.fx-clip::after,html[data-lite] .drw-setbtn::after,html[data-lite] .hi-rot,html[data-lite] .hi-sway{animation:none!important}
+html[data-lite] .bar,html[data-lite] .bnav{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html[data-lite] .bnav{background:color-mix(in srgb,var(--surface,#fff) 96%,transparent)!important}

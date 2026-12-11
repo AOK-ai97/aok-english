@@ -50,11 +50,18 @@ let cur=null,curF='';
 
 /* ---------- zarrachalar + mushaklar ---------- */
 const KIND=()=>({newyear:'snow',navruz:'navruz',women:'petal',independence:'flag',teachers:'conf',lang:'conf',ramazon:'gold',qurbon:'gold'}[curF]||({winter:'snow',spring:'petal',summer:'glow',autumn:'leaf'}[cur]));
+// tayyor rasmchalar (har kadrda gradient/soya hisoblamaslik uchun)
+const SPR={};(()=>{const mk=(f)=>{const c=document.createElement('canvas');c.width=c.height=32;f(c.getContext('2d'));return c};
+ SPR.snow=mk(x=>{const g=x.createRadialGradient(16,16,0,16,16,16);g.addColorStop(0,'#fff');g.addColorStop(.45,'rgba(255,255,255,.95)');g.addColorStop(.6,'rgba(200,225,255,.35)');g.addColorStop(1,'rgba(200,225,255,0)');x.fillStyle=g;x.fillRect(0,0,32,32)});
+ SPR.glow=mk(x=>{const g=x.createRadialGradient(16,16,0,16,16,16);g.addColorStop(0,'rgba(255,236,150,1)');g.addColorStop(1,'rgba(255,190,60,0)');x.fillStyle=g;x.fillRect(0,0,32,32)})})();
+// kuchsiz telefon: kam yadro / kam xotira / «trafikni tejash»
+const WEAK=(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=3||!!(navigator.connection&&navigator.connection.saveData);
+function LITE(){try{sessionStorage.setItem('aok-lite','1')}catch(e){}root.dataset.lite='1';sky.reset()}
 const sky={cv:null,ctx:null,ps:[],fw:[],raf:0,last:0,W:0,H:0,dpr:1,nextFw:0,
  init(){if(this.cv)return;const c=this.cv=document.createElement('canvas');c.className='fx-sky';c.setAttribute('aria-hidden','true');document.body.appendChild(c);this.ctx=c.getContext('2d');
   addEventListener('resize',()=>this.size());document.addEventListener('visibilitychange',()=>document.hidden?this.stop():this.start());this.size()},
- size(){const d=this.dpr=Math.min(2,devicePixelRatio||1);this.W=innerWidth;this.H=innerHeight;this.cv.width=this.W*d;this.cv.height=this.H*d;this.cv.style.width=this.W+'px';this.cv.style.height=this.H+'px'},
- count(){const a=this.W*this.H/(390*800);const base={snow:46,petal:22,glow:20,leaf:20,navruz:24,flag:26,conf:22,gold:18}[KIND()]||0;return Math.round(base*Math.min(2.2,Math.max(.6,a))*(root.dataset.zone==='read'?.45:1))},
+ size(){const d=this.dpr=1;this.W=innerWidth;this.H=innerHeight;this.cv.width=this.W*d;this.cv.height=this.H*d;this.cv.style.width=this.W+'px';this.cv.style.height=this.H+'px'},
+ count(){const a=this.W*this.H/(390*800);const base={snow:30,petal:16,glow:14,leaf:14,navruz:16,flag:18,conf:16,gold:12}[KIND()]||0;return Math.round(base*Math.min(1.8,Math.max(.6,a))*(root.dataset.zone==='read'?.45:1)*(WEAK?.6:1))},
  mk(top){const W=this.W,H=this.H,r=Math.random,k=KIND();const p={k,x:r()*W,y:top?-20-r()*H*.3:r()*H,ph:r()*6.28,rot:r()*6.28};
   if(k==='snow'){p.s=1+r()*2.4;p.vy=18+p.s*14;p.vx=-6+r()*12;p.a=.45+r()*.5}
   else if(k==='petal'||k==='navruz'){p.s=4+r()*3.5;p.vy=22+r()*22;p.vx=10+r()*18;p.vr=(r()-.5)*2;const cs=k==='navruz'?['#FF4D6D','#FFB0CC','#7BD389','#4CAF50','#FFD04D']:['#FFC4DA','#FFB0CC','#FFD9E6','#FF9CC2'];p.c=cs[r()*cs.length|0];if(k==='navruz'&&r()<.4)p.lf=1}
@@ -62,8 +69,10 @@ const sky={cv:null,ctx:null,ps:[],fw:[],raf:0,last:0,W:0,H:0,dpr:1,nextFw:0,
   else if(k==='leaf'){p.s=6+r()*5;p.vy=26+r()*26;p.vx=-8+r()*16;p.vr=(r()-.5)*2.4;p.c=['#E8772E','#D9481C','#F2B134','#B5651D','#C9302C'][r()*5|0]}
   else {p.s=3+r()*3;p.vy=40+r()*40;p.vx=-10+r()*20;p.vr=(r()-.5)*6;const cs=k==='flag'?['#1EB5E8','#FFFFFF','#1FA34A','#E53935']:['#FF7AA8','#FFD04D','#7CC4FF','#7DFFB0','#B98CFF'];p.c=cs[r()*cs.length|0]}
   return p},
- reset(){if(!this.cv)return;this.ps=[];this.fw=[];if(!cur||!on()||low()||BOT){this.stop();this.ctx.clearRect(0,0,this.cv.width,this.cv.height);return}const n=this.count();for(let i=0;i<n;i++)this.ps.push(this.mk(false));this.nextFw=0;this.start()},
- start(){if(this.raf||!this.ps.length||RM.matches||document.hidden)return;this.last=performance.now();const f=t=>{this.raf=requestAnimationFrame(f);const dt=Math.min(.05,(t-this.last)/1000);this.last=t;this.step(dt,t/1000)};this.raf=requestAnimationFrame(f)},
+ reset(){if(!this.cv)return;this.ps=[];this.fw=[];if(!cur||!on()||low()||BOT||root.dataset.lite){this.stop();this.ctx.clearRect(0,0,this.cv.width,this.cv.height);return}const n=this.count();for(let i=0;i<n;i++)this.ps.push(this.mk(false));this.nextFw=0;this.start()},
+ start(){if(this.raf||!this.ps.length||RM.matches||document.hidden)return;this.last=performance.now();this.slow=0;this.n=0;const f=t=>{this.raf=requestAnimationFrame(f);if(t-this.last<31)return;const ms=t-this.last,dt=Math.min(.06,ms/1000);this.last=t;
+  if(++this.n>20&&this.n<140&&ms>60)this.slow++;if(this.slow>25){this.stop();LITE();return} // telefon qiynalyapti — bezakni yengillashtiramiz
+  this.step(dt,t/1000)};this.raf=requestAnimationFrame(f)},
  stop(){cancelAnimationFrame(this.raf);this.raf=0},
  boom(){const r=Math.random,x=this.W*(.15+r()*.7),y=this.H*(.08+r()*.28);const cols=curF==='independence'?['#1EB5E8','#fff','#1FA34A']:['#FFD04D','#FF5E7E','#7CC4FF','#7DFFB0','#C9A2FF'];const c=cols[r()*cols.length|0];
   for(let i=0;i<42;i++){const a=i/42*6.283,v=70+r()*70;this.fw.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:0,c})}},
@@ -76,8 +85,8 @@ const sky={cv:null,ctx:null,ps:[],fw:[],raf:0,last:0,W:0,H:0,dpr:1,nextFw:0,
    this.fw=this.fw.filter(f=>f.t<1.3)}
   c.globalAlpha=1},
  draw(c,p,T){const k=p.k;
-  if(k==='snow'){c.globalAlpha=p.a;c.fillStyle='#fff';c.shadowColor='rgba(170,210,255,.9)';c.shadowBlur=4;c.beginPath();c.arc(p.x,p.y,p.s,0,6.283);c.fill();c.shadowBlur=0;return}
-  if(k==='glow'||k==='gold'){const a=.35+.45*(.5+.5*Math.sin(T*p.tw*2+p.ph));const g=c.createRadialGradient(p.x,p.y,0,p.x,p.y,p.s*4);g.addColorStop(0,p.gold?`rgba(255,226,140,${a})`:`rgba(255,236,150,${a})`);g.addColorStop(1,'rgba(255,190,60,0)');c.globalAlpha=1;c.fillStyle=g;c.beginPath();c.arc(p.x,p.y,p.s*4,0,6.283);c.fill();return}
+  if(k==='snow'){c.globalAlpha=p.a;c.drawImage(SPR.snow,p.x-p.s*2,p.y-p.s*2,p.s*4,p.s*4);return}
+  if(k==='glow'||k==='gold'){c.globalAlpha=.35+.45*(.5+.5*Math.sin(T*p.tw*2+p.ph));c.drawImage(SPR.glow,p.x-p.s*4,p.y-p.s*4,p.s*8,p.s*8);return}
   c.save();c.translate(p.x,p.y);c.rotate(p.rot);c.scale(1,Math.abs(Math.sin(T*2+p.ph))*.7+.3);c.globalAlpha=.9;c.fillStyle=p.c;c.beginPath();const s=p.s;
   if(k==='flag'||k==='conf'){c.fillRect(-s,-s*.6,s*2,s*1.2)}
   else if(p.lf){c.ellipse(0,0,s*.45,s*1.3,0,0,6.283);c.fill()}
@@ -289,7 +298,7 @@ function closeSettings(){document.removeEventListener('keydown',escS);document.q
 function gearBtn(){const w=document.querySelector('.bar>.wrap');if(!w||w.querySelector('.fx-gear'))return;const b=document.createElement('button');b.type='button';b.className='fx-gear';b.setAttribute('aria-label',L('set'));b.title=L('set');b.innerHTML=GEAR;b.onclick=openSettings;w.appendChild(b)}
 
 window.AOK_FX={openSettings,closeSettings,GEAR,L,setCore,nextCore,fixedCore,CORE_NAMES,set,setFest,setOn,on,get:season,season,fest,festAuto,auto,FI,SN,FEST,FEST_Y,confetti,count,icon,core,toast,remind,SEAS};
-function boot(){zone();sky.init();apply();upgradeHero();autoCore();gearBtn();
+function boot(){zone();try{if(sessionStorage.getItem('aok-lite'))root.dataset.lite='1'}catch(e){}sky.init();apply();upgradeHero();autoCore();gearBtn();
  new MutationObserver(()=>{festUI();document.querySelectorAll('.fx-gear').forEach(b=>{b.title=L('set');b.setAttribute('aria-label',L('set'))})}).observe(root,{attributes:true,attributeFilter:['lang']});prep();stag();
  let q=0;new MutationObserver(()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;prep();stag();upgradeHero();homeIcon();const bn=document.querySelector('.bnav');if(curF==='newyear'&&on()&&bn&&!bn.querySelector('.fx-gar'))bn.insertAdjacentHTML('afterbegin',garland(Math.max(innerWidth,400)))})}).observe(document.body,{childList:true,subtree:true});
  setTimeout(()=>{deco();if(!document.querySelector('.fx-rib'))festUI()},300);setTimeout(()=>remind(),1800)}
