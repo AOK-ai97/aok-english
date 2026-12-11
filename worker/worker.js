@@ -2160,6 +2160,25 @@ async function hpBookAsk(env, g, hp){ // kitob nomi yo'q va guruhga asosiy kitob
 function hpRemap(hp, def){ // asosiy kitob tanlangach — Homework'dagi mashqlarni qayta taniydi
   hp.items = (hp.items || []).map(it => { if (it.bk) return it; const ids = bkIdsFrom(it.title, def); return ids.length ? {...it, type: "bk", bk: ids, count: ids.length} : it; });
   hp.bk = [...new Set([...bkIdsFrom(hp.text, def), ...hp.items.flatMap(i => i.bk || [])])]; return hp; }
+// so'z javobi kalitga juda yaqin: imlo xatosi, ortiqcha/kam «s», ortiqcha yoki yetishmagan so'z → {t, k}
+function bkLev(a, b){ if (Math.abs(a.length - b.length) > 2) return 9; const d = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { let p = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1), i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1] ? p : 9); p = t; } } return d[b.length]; }
+// odatdagi imlo xatosi: tushib qolgan/ortiqcha harf, o'rni almashgan qo'shni harflar, unli adashishi, c/k/s/z kabi tovushdosh harflar.
+// Boshqa undoshga almashgan bo'lsa (CAT↔CAR, HORSE↔HOUSE) — bu boshqa so'z, imlo emas.
+function bkTypo(v, k){ if (k.length < 4 || v === k || v[0] !== k[0]) return false; const V = "AEIOUY", SIM = ["CKSZ", "IY", "FV", "GJ"];
+  const subOk = (x, y) => (V.includes(x) && V.includes(y)) || SIM.some(g => g.includes(x) && g.includes(y));
+  if (v.length === k.length) { const d = []; for (let i = 0; i < k.length; i++) if (v[i] !== k[i]) d.push(i);
+    if (d.length === 1) return k.length >= 5 && subOk(v[d[0]], k[d[0]]);
+    if (d.length === 2 && d[1] === d[0] + 1 && v[d[0]] === k[d[1]] && v[d[1]] === k[d[0]]) return true; // ikki harf o'rni almashgan
+    if (d.length === 2 && k.length >= 7) return subOk(v[d[0]], k[d[0]]) && subOk(v[d[1]], k[d[1]]); return false; }
+  const [lo, hi] = v.length < k.length ? [v, k] : [k, v]; if (hi.length - lo.length > (k.length >= 8 ? 2 : 1) || k.length < 5) return false;
+  return bkLev(lo, hi) === hi.length - lo.length; } // faqat harf tushgan yoki qo'shilgan
+function bkNear(v, keys){ if (!/[A-Z]/.test(v)) return null; const W = x => x.split(/[\s-]+/).filter(Boolean); const vw = W(v);
+  for (const k of keys) { if (!/[A-Z]/.test(k) || k.length < 3) continue; const kw = W(k);
+    if (v === k + "S" || v === k + "ES" || k === v + "S" || k === v + "ES") return {t: v.length > k.length ? "s+" : "s-", k};
+    if (vw.length > kw.length && kw.every(x => vw.includes(x))) return {t: "extra", k};
+    if (vw.length < kw.length && vw.length && vw.every(x => kw.includes(x))) return {t: "miss", k};
+    if (vw.length === kw.length && bkTypo(v.replace(/[\s-]/g, ""), k.replace(/[\s-]/g, ""))) return {t: "spell", k}; }
+  return null; }
 const bkNorm = v => String(v == null ? "" : v).toUpperCase().replace(/[’`]/g, "'").replace(/^[\s"'(]+|[\s"'.)!,;]+$/g, "").replace(/\s+/g, " ").replace(/^(\d{1,2})[:.](\d{2})$/, "$1.$2");
 const bkKeys = q => (Array.isArray(q.key) ? q.key : [q.key]).map(bkNorm);
 function bkParse(text){ // "1) D 2.F 3- 10.45 4 tiger" → {1:"D",...}
@@ -2326,13 +2345,15 @@ async function bkCheck(env, g, s, msg, f){
   if (cool) { const mn = Math.ceil((BK_COOL - (now - st.last)) / 60e3);
     return toTopic(env, g.id, th, `⏳ ${H(first(s.name))}, ${H(bkName(it))} — keyingi urinish <b>${mn} daqiqadan</b> keyin.`); }
   if (!isNew || !st.att) st.att++; st.last = now;
-  const okN = [], bad = [], altN = [], miss = []; const wrongMap = {}; const L0 = [];
+  const okN = [], bad = [], altN = [], miss = [], nearN = []; const wrongMap = {}; const L0 = [];
   for (const q of it.q) { const qs = st.q[q.n] = st.q[q.n] || {ok: false, e: 0, g: 0, c: 0};
     if (qs.ok) { okN.push(q.n); continue; } const a = ans[q.n]; if (a == null || a === "") { miss.push(q.n); continue; }
     const v = bkNorm(a); const isOk = bkKeys(q).includes(v), isAlt = !isOk && (q.alt || []).map(bkNorm).includes(v);
     if (qs.f == null) qs.f = (isOk || isAlt) ? 1 : 0; // birinchi javob — natijaga shu kiradi (ketma-ket yoki birdaniga — farqi yo'q)
     if (isOk) { qs.ok = true; okN.push(q.n); continue; }
     if (isAlt) { qs.ok = true; qs.alt = true; okN.push(q.n); altN.push(q.n); continue; }
+    const nr = bkNear(v, bkKeys(q)); if (nr) { qs.ok = true; qs.near = true; nearN.push(q.n); const kk = H(nr.k.toLowerCase()), vv = H(v.toLowerCase()); // to'g'ri topgan — faqat yozilishi
+      L0.push(`✍️ <b>${q.n}</b> — to'g'ri topdingiz! ${nr.t === "spell" ? `Faqat yozilishi: <s>${vv}</s> → <b>${kk}</b>` : nr.t === "s+" ? `Faqat «-s» ortiqcha: <s>${vv}</s> → <b>${kk}</b>` : nr.t === "s-" ? `Faqat «-s» kerak: <s>${vv}</s> → <b>${kk}</b>` : nr.t === "extra" ? `Faqat ortiqcha so'z bor: <s>${vv}</s> → <b>${kk}</b>` : `Bir so'z yetishmadi: <s>${vv}</s> → <b>${kk}</b>`}`); continue; }
     qs.e++; const w = (q.wrong || {})[v] || null; const t = w ? w.t : (q.default_wrong || "g"); if (t === "g") qs.g++; else qs.c++; wrongMap[q.n] = v;
     const lvl = t === "c" ? Math.min(qs.e, 3) : (qs.e <= 1 ? 0 : qs.e === 2 ? 2 : (qs.g >= 2 ? 3 : 2));
     bad.push(q.n); const hint = lvl === 1 ? "🧭 " + q.h1 : lvl === 2 ? "🔍 " + q.h2 : lvl === 3 ? "🧩 " + q.h3 : "";
@@ -2340,11 +2361,12 @@ async function bkCheck(env, g, s, msg, f){
   st.first = bkFirst(it, st);
   const done = it.q.every(q => st.q[q.n] && st.q[q.n].ok);
   const bkShort = `${it.skill === "L" ? "🎧" : "📖"} ${BK_TITLES[String(it.id).split(".")[0]] && !String(it.id).startsWith("MMF") ? BK_TITLES[String(it.id).split(".")[0]] : "Foundation " + (it.skill === "L" ? "Listening" : "Reading")} · P${String(it.part).replace(/B$/, " (2024)")} · Ex ${it.ex}`;
-  const head = `<b>${H(bkShort)}</b> · ${st.att}-urinish\n✅ ${okN.length}/${it.q.length}` + (bad.length ? ` · ❌ ${bad.join(", ")}` : "");
+  const head = `<b>${H(bkShort)}</b> · ${st.att}-urinish\n✅ ${okN.length}/${it.q.length}` + (nearN.length ? ` · ✍️ ${nearN.join(", ")}` : "") + (bad.length ? ` · ❌ ${bad.join(", ")}` : "");
+  if (nearN.length) L0.push("<i>Imtihonda imlo, «-s» va ortiqcha so'z ham xato hisoblanadi — yozilishini eslab qoling 🙂</i>");
   const extra = altN.length ? `\n✅ ${altN.join(", ")} — fikr to'g'ri, kitob boshqa so'zni kutgan.` : "";
   let tail = "";
   if (done) { st.done = true; st.doneAt = now;
-    const pool = it.q.filter(q => !(st.q[q.n] && st.q[q.n].alt)); const pq = pool[Math.floor(Math.random() * pool.length)] || it.q[0];
+    const pool = it.q.filter(q => !(st.q[q.n] && (st.q[q.n].alt || st.q[q.n].near))); const pq = pool[Math.floor(Math.random() * pool.length)] || it.q[0];
     st.proof = {n: pq.n, at: now, ok: null};
     tail = `\n🏁 <b>Hammasi to'g'ri!</b> 1-urinishda ${st.first}%.\n🔐 ${pq.n}-savol javobini ${it.skill === "L" ? "audioda qaysi so'zlardan keyin eshitdingiz" : "matnning qaysi gapi isbotlaydi"}? Reply qilib yozing.`;
     const sk = await skGet(env, s.id); skPush(sk, it.skill === "L" ? "L" : "R", st.first, "bk"); await skPut(env, s.id, sk); }
