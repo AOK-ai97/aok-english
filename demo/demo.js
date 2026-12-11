@@ -15,10 +15,10 @@ const FL=[['auto','🔄','Avto'],['newyear','🎄','Yangi yil'],['navruz','🌷'
 $('#fest').innerHTML=FL.map(([k,e,t])=>`<button type="button" class="fx-press" data-f="${k}"><b>${e}</b>${t}</button>`).join('');
 const festSel=()=>{const v=localStorage.getItem('aok-fest')||'auto';$$('#fest button').forEach(b=>b.classList.toggle('on',b.dataset.f===v))};festSel();
 $$('#fest button').forEach(b=>b.onclick=()=>{FX.setFest(b.dataset.f);festSel();seasUI();scrollTo({top:0,behavior:'smooth'})});
-const DN=['','yanvar','fevral','mart','aprel','may','iyun','iyul','avgust','sentabr','oktabr','noyabr','dekabr'];const dd=s=>{const [m,d]=s.split('-');return +d+'-'+DN[+m]};
+const DN=['','yanvar','fevral','mart','aprel','may','iyun','iyul','avgust','sentabr','oktabr','noyabr','dekabr'];const dd=d=>d.getDate()+'-'+DN[d.getMonth()+1];
 const NM={newyear:'🎄 Yangi yil',women:'💐 8-mart',navruz:'🌷 Navro\'z',independence:'🇺🇿 Mustaqillik kuni',teachers:'🍎 Ustozlar kuni',lang:'📜 Özbek tili bayrami',ramazon:'🌙 Ramazon hayiti',qurbon:'🌙 Qurbon hayiti'};
-const yr=new Date().getMonth()===11?new Date().getFullYear()+1:new Date().getFullYear();const now=FX.festAuto();
-$('#festTb').innerHTML=[...FX.FEST,...(FX.FEST_Y[yr]||[])].sort((a,b)=>a[1]<b[1]?-1:1).map(([k,a,b])=>`<tr${k===now?' class="now"':''}><td>${NM[k]}${k===now?' — hozir':''}</td><td>${dd(a)} – ${dd(b)}</td></tr>`).join('');
+const now=FX.festAuto();const FW=[...FX.festWin(new Date().getFullYear()),...FX.festWin(new Date().getFullYear()+1)].filter(w=>w[3]>=Date.now()-864e5).slice(0,8);
+$('#festTb').innerHTML=FW.map(([k,a,d,b])=>`<tr${k===now?' class="now"':''}><td>${NM[k]} <small>(${dd(d)})</small>${k===now?' — hozir':''}</td><td>${dd(a)} – ${dd(b)}</td></tr>`).join('');
 /* ikonkalar */
 const IC=[['book','AOK kitoblar'],['bolt','Skills'],['shield','Checker'],['pen','Writing'],['mic','Speaking'],['head','Listening'],['read','Reading'],['chart','Natijalar'],['cap','Öqituvçi'],['home','Bosh sahifa'],['brain','AI tahlil'],['kids','Kids']];
 $('#ics').innerHTML=IC.map(([k,t])=>`<figure><span class="fx-tile">${FX.icon(k)}</span>${t}</figure>`).join('');

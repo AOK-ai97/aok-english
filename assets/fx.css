@@ -371,3 +371,14 @@ html[data-motion="low"] :is(.btn.pri,.ck-go,.fx-btn,.kgo-b)::after{animation:non
 html[data-lite] .fx-core-in *,html[data-lite] :is(.btn.pri,.ck-go,.fx-btn,.kgo-b)::after,html[data-lite] .fx-bulb,html[data-lite] .fx-btn>.fx-clip::after,html[data-lite] .drw-setbtn::after,html[data-lite] .hi-rot,html[data-lite] .hi-sway{animation:none!important}
 html[data-lite] .bar,html[data-lite] .bnav{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 html[data-lite] .bnav{background:color-mix(in srgb,var(--surface,#fff) 96%,transparent)!important}
+
+/* ===== sozlamalar: Mavsumiy / Klassik ===== */
+.fxs-mode{display:grid;gap:10px;padding:14px 0 6px}
+.fxs-mode button{position:relative;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto auto;column-gap:12px;align-items:center;text-align:left;border:2px solid var(--line,#dde3ec);border-radius:18px;padding:14px 16px;background:var(--surface,#fff);color:var(--ink,#0E1B33);cursor:pointer;transition:border-color .2s,box-shadow .2s,transform .15s}
+.fxs-mode .mi{grid-row:1/4;font-size:30px;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--tint,#eef2f8);font-family:"Noto Color Emoji","Apple Color Emoji",sans-serif}
+.fxs-mode b{font:800 17px var(--display)}.fxs-mode small{font-size:12.5px;color:var(--muted,#66738a)}.fxs-mode em{font-style:normal;font-size:12px;font-weight:700;color:var(--s-b,#2C4FB8);margin-top:3px}
+.fxs-mode button.on{border-color:var(--s-a,#5B8CFF);box-shadow:0 10px 22px -14px var(--s-glow,rgba(91,140,255,.6))}
+.fxs-mode button.on::after{content:"✓";position:absolute;right:14px;top:14px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--s-a,#5B8CFF),var(--s-b,#2C4FB8));color:#fff;font:800 13px var(--body)}
+.fxs-mode button[data-m="1"].on .mi{background:linear-gradient(135deg,var(--s-a,#5B8CFF),var(--s-b,#2C4FB8))}
+.fxs-mode button:active{transform:scale(.98)}
+:root[data-theme="dark"] .fxs-mode button{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.12);color:#E8EEF8}

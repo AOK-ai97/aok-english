@@ -13,10 +13,17 @@ const auto=(d=new Date())=>{const m=d.getMonth();return m===11||m<2?'winter':m<5
 
 /* ---------- bayramlar ---------- */
 // [kalit, dan (OO-KK), gacha (OO-KK)] — har yili; FEST_Y — hayitlar (har yil rasmiy e'londan keyin aniqlashtiriladi)
-const FEST=[['newyear','12-15','01-03'],['women','03-06','03-08'],['navruz','03-14','03-24'],['independence','08-28','09-02'],['teachers','09-28','10-02'],['lang','10-19','10-21']];
-const FEST_Y={2027:[['ramazon','03-09','03-11'],['qurbon','05-15','05-18']],2028:[['ramazon','02-26','02-28'],['qurbon','05-04','05-07']]};
-const inR=(x,a,b)=>a<=b?(x>=a&&x<=b):(x>=a||x<=b);
-function festAuto(d=new Date()){const x=md(d);for(const [k,a,b] of (FEST_Y[d.getFullYear()]||[]))if(inR(x,a,b))return k;for(const [k,a,b] of FEST)if(inR(x,a,b))return k;return ''}
+// bayram kuni (OO-KK). Bezak bayramdan 7 kun oldin yoqiladi, 3 kun keyin o'chadi.
+const FEST=[['newyear','01-01'],['women','03-08'],['navruz','03-21'],['independence','09-01'],['teachers','10-01'],['lang','10-21']];
+// hayitlar oy kalendariga bog'liq — har yil rasmiy e'londan keyin aniqlashtiriladi
+const FEST_Y={2027:[['ramazon','03-10'],['qurbon','05-16']],2028:[['ramazon','02-27'],['qurbon','05-05']],2029:[['ramazon','02-15'],['qurbon','04-24']]};
+const PRE=7,POST=3,DAY=864e5;
+const dOf=(y,mmdd)=>{const [m,d]=mmdd.split('-').map(Number);return new Date(y,m-1,d)};
+function festAll(y){return [...FEST.map(([k,d])=>[k,dOf(y,d)]),...(FEST_Y[y]||[]).map(([k,d])=>[k,dOf(y,d)])]}
+function festAuto(now=new Date()){const t=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();let best='',bd=1e9;
+ for(const y of [now.getFullYear()-1,now.getFullYear(),now.getFullYear()+1])for(const [k,dt] of festAll(y)){const x=dt.getTime(),dd=(t-x)/DAY;if(dd>=-PRE&&dd<=POST){const dist=Math.abs(dd)+(dd>0?.5:0);if(dist<bd){bd=dist;best=k}}}
+ return best}
+const festWin=y=>festAll(y).map(([k,dt])=>[k,new Date(dt.getTime()-PRE*DAY),dt,new Date(dt.getTime()+POST*DAY)]).sort((a,b)=>a[2]-b[2]);
 const nyYear=()=>{const d=new Date();return d.getMonth()===11?d.getFullYear()+1:d.getFullYear()};
 const FI={
  newyear:{e:'🎄',t:()=>L('newyear')(nyYear())},
@@ -29,23 +36,24 @@ const FI={
  lang:{e:'📜',t:()=>L('lang')}};
 const LANG=()=>{const l=LS.get('aok-lang');return l==='en'||l==='ru'?l:'uz'};
 const D={
- uz:{set:'Sozlamalar',sub:'Bezak · fasl · bayram · belgi',deco:'Bezaklar',auto:'Avto',off:'Öçiq',on:'Yoqiq',season:'Fasl',fest:'Bayram bezagi',core:'Sarlavha belgisi',coreAuto:'Özi almaşadi',motion:'Harakatlar',full:'Töliq',low:'Kamroq',close:'Yopiş',
-  w:'Qiş',sp:'Bahor',su:'Yoz',au:'Kuz',fests:'Bayramlar',fN:{newyear:'Yangi yil',navruz:'Navro\'z',ramazon:'Hayit',independence:'Mustaqillik',women:'8-mart',teachers:'Ustozlar kuni',lang:'Özbek tili'},came:'fasli keldi',upd:'Sayt bezagi avtomatik yangilandi.',offq:'Bezaklar öçiq. Yoqib qöyaymi?',turnOff:'Öçirib qöyiş',cool:'Zör!',no:'Kerak emas',yes:'Yoqiş',offd:'Bezaklar öçirildi. Keyingi bayramda eslataman 🙂',hint:'Fasl va bayramlar sana böyiça özi almaşadi.',
+ uz:{set:'Sozlamalar',sub:'Mavsumiy yoki Klassik',look:'Sayt körinişi',seasonal:'Mavsumiy',classic:'Klassik',seasonalD:'Fasl va bayram bezaklari sana böyiça özi almaşadi',classicD:'Bezaksiz, oddiy köriniş',nowIs:'Hozir',deco:'Bezaklar',auto:'Avto',off:'Öçiq',on:'Yoqiq',season:'Fasl',fest:'Bayram bezagi',core:'Sarlavha belgisi',coreAuto:'Özi almaşadi',motion:'Harakatlar',full:'Töliq',low:'Kamroq',close:'Yopiş',
+  w:'Qiş',sp:'Bahor',su:'Yoz',au:'Kuz',fests:'Bayramlar',fN:{newyear:'Yangi yil',navruz:'Navro\'z',ramazon:'Hayit',independence:'Mustaqillik',women:'8-mart',teachers:'Ustozlar kuni',lang:'Özbek tili'},came:'fasli keldi',upd:'Sayt bezagi avtomatik yangilandi.',offq:'Hozir Klassik köriniş. Bayram bezagini yoqaymi?',turnOff:'Öçirib qöyiş',cool:'Zör!',no:'Kerak emas',yes:'Yoqiş',offd:'Klassik köriniş yoqildi. Mavsumiyga ☰ → Sozlamalar orqali qaytasiz.',hint:'Fasl va bayramlar sana böyiça özi almaşadi.',
   newyear:y=>`Yangi ${y}-yilingiz bilan!`,navruz:'Navro\'z muborak!',ramazon:'Ramazon hayiti muborak!',qurbon:'Qurbon hayiti muborak!',independence:n=>`Mustaqillik kuni muborak! ${n} yil`,women:'8-mart muborak!',teachers:'Ustozlar kuni muborak!',lang:'Özbek tili bayrami muborak!'},
- en:{set:'Settings',sub:'Decor · season · holiday · emblem',deco:'Decorations',auto:'Auto',off:'Off',on:'On',season:'Season',fest:'Holiday decor',core:'Header emblem',coreAuto:'Changes by itself',motion:'Motion',full:'Full',low:'Reduced',close:'Close',
-  w:'Winter',sp:'Spring',su:'Summer',au:'Autumn',fests:'Holidays',fN:{newyear:'New Year',navruz:'Navruz',ramazon:'Eid',independence:'Independence',women:'March 8',teachers:'Teachers\' Day',lang:'Uzbek Language'},came:'is here',upd:'Site decor updated automatically.',offq:'Decorations are off. Turn them on?',turnOff:'Turn off',cool:'Nice!',no:'No thanks',yes:'Turn on',offd:'Decorations off. I\'ll remind you next holiday 🙂',hint:'Seasons and holidays change automatically by date.',
+ en:{set:'Settings',sub:'Seasonal or Classic',look:'Site look',seasonal:'Seasonal',classic:'Classic',seasonalD:'Season and holiday decor change automatically by date',classicD:'Plain look, no decorations',nowIs:'Now',deco:'Decorations',auto:'Auto',off:'Off',on:'On',season:'Season',fest:'Holiday decor',core:'Header emblem',coreAuto:'Changes by itself',motion:'Motion',full:'Full',low:'Reduced',close:'Close',
+  w:'Winter',sp:'Spring',su:'Summer',au:'Autumn',fests:'Holidays',fN:{newyear:'New Year',navruz:'Navruz',ramazon:'Eid',independence:'Independence',women:'March 8',teachers:'Teachers\' Day',lang:'Uzbek Language'},came:'is here',upd:'Site decor updated automatically.',offq:'Classic look is on. Turn on holiday decor?',turnOff:'Turn off',cool:'Nice!',no:'No thanks',yes:'Turn on',offd:'Classic look is on. Switch back in ☰ → Settings.',hint:'Seasons and holidays change automatically by date.',
   newyear:y=>`Happy New Year ${y}!`,navruz:'Happy Navruz!',ramazon:'Happy Eid al-Fitr!',qurbon:'Happy Eid al-Adha!',independence:n=>`Happy Independence Day! ${n} years`,women:'Happy Women\'s Day!',teachers:'Happy Teachers\' Day!',lang:'Happy Uzbek Language Day!'},
- ru:{set:'Настройки',sub:'Декор · сезон · праздник · эмблема',deco:'Украшения',auto:'Авто',off:'Выкл',on:'Вкл',season:'Сезон',fest:'Праздничный декор',core:'Эмблема заголовка',coreAuto:'Меняется сама',motion:'Анимация',full:'Полная',low:'Меньше',close:'Закрыть',
-  w:'Зима',sp:'Весна',su:'Лето',au:'Осень',fests:'Праздники',fN:{newyear:'Новый год',navruz:'Навруз',ramazon:'Хайит',independence:'Независимость',women:'8 Марта',teachers:'День учителя',lang:'Узбекский язык'},came:'пришла',upd:'Оформление сайта обновилось автоматически.',offq:'Украшения выключены. Включить?',turnOff:'Выключить',cool:'Класс!',no:'Не надо',yes:'Включить',offd:'Украшения выключены. Напомню в следующий праздник 🙂',hint:'Сезоны и праздники меняются автоматически по дате.',
+ ru:{set:'Настройки',sub:'Сезонный или Классический',look:'Вид сайта',seasonal:'Сезонный',classic:'Классический',seasonalD:'Сезонный и праздничный декор меняется сам по дате',classicD:'Простой вид без украшений',nowIs:'Сейчас',deco:'Украшения',auto:'Авто',off:'Выкл',on:'Вкл',season:'Сезон',fest:'Праздничный декор',core:'Эмблема заголовка',coreAuto:'Меняется сама',motion:'Анимация',full:'Полная',low:'Меньше',close:'Закрыть',
+  w:'Зима',sp:'Весна',su:'Лето',au:'Осень',fests:'Праздники',fN:{newyear:'Новый год',navruz:'Навруз',ramazon:'Хайит',independence:'Независимость',women:'8 Марта',teachers:'День учителя',lang:'Узбекский язык'},came:'пришла',upd:'Оформление сайта обновилось автоматически.',offq:'Сейчас классический вид. Включить праздничный декор?',turnOff:'Выключить',cool:'Класс!',no:'Не надо',yes:'Включить',offd:'Включён классический вид. Вернуть можно в ☰ → Настройки.',hint:'Сезоны и праздники меняются автоматически по дате.',
   newyear:y=>`С Новым ${y} годом!`,navruz:'С праздником Навруз!',ramazon:'С праздником Рамазан хайит!',qurbon:'С праздником Курбан хайит!',independence:n=>`С Днём независимости! ${n} лет`,women:'С 8 Марта!',teachers:'С Днём учителя!',lang:'С Днём узбекского языка!'}};
 const L=k=>(D[LANG()]||D.uz)[k]??D.uz[k];
 const SN={winter:'❄️ '+'',spring:'🌸 ',summer:'☀️ ',autumn:'🍂 '};const SNk={winter:'w',spring:'sp',summer:'su',autumn:'au'};const snm=s=>SN[s]+L(SNk[s]);
 
 const on=()=>LS.get('aok-fx')!=='off';
-const low=()=>LS.get('aok-motion')==='low'||RM.matches;
+const PREV=()=>root.dataset.preview==='1'; // faqat namuna sahifasida qo'lda sinash
+const low=()=>RM.matches;
 const BOT=!!navigator.webdriver; // render/skrinshot paytida bezak va eslatma yo'q
-const season=()=>{const s=LS.get('aok-season');return SEAS.includes(s)?s:auto()};
-const fest=()=>{const f=LS.get('aok-fest');return f==='none'?'':FI[f]?f:festAuto()};
+const season=()=>{const s=PREV()&&LS.get('aok-season');return SEAS.includes(s)?s:auto()};
+const fest=()=>{const f=PREV()&&LS.get('aok-fest');return f==='none'?'':FI[f]?f:festAuto()};
 let cur=null,curF='';
 
 /* ---------- zarrachalar + mushaklar ---------- */
@@ -164,8 +172,8 @@ function toast(html,btns){document.querySelectorAll('.fx-toast').forEach(e=>e.re
  document.body.appendChild(t);setTimeout(()=>{if(t.isConnected)bye()},9000)}
 function remind(force){if(BOT)return;const key=curF||cur;const seen=LS.get('aok-fx-seen');if(seen===key&&!force)return;LS.set('aok-fx-seen',key);if(!seen&&!curF&&!force)return;
  const nm=curF?`${FI[curF].e} <b>${FI[curF].t()}</b>`:`<b>${snm(cur)}</b> ${L('came')}`;
- if(on())toast(`${nm}<br><small>${L('upd')}</small>`,[[L('turnOff'),()=>{setOn(false);toast(L('offd'),[['OK',null,1]])}],[L('cool'),null,1]]);
- else toast(`${nm}<br><small>${L('offq')}</small>`,[[L('no')],[L('yes'),()=>setOn(true),1]])}
+ if(on())toast(`${nm}<br><small>${L('upd')}</small>`,[[L('classic'),()=>{setOn(false);toast(L('offd'),[['OK',null,1]])}],[L('cool'),null,1]]);
+ else if(curF)toast(`${nm}<br><small>${L('offq')}</small>`,[[L('no')],[L('seasonal'),()=>setOn(true),1]])}
 
 /* ---------- zamonaviy jonli ikonkalar ---------- */
 const P={
@@ -214,7 +222,7 @@ const CORES={
   return `<svg class="cH" viewBox="0 0 120 120" aria-hidden="true">${grad(id)}<polygon class="h1" points="${hx(57)}" fill="none" stroke="url(#${id})" stroke-width="2" stroke-dasharray="14 6"/><polygon class="h2" points="${hx(46)}" fill="none" stroke="${SA}" stroke-width="1.2" stroke-opacity=".7"/><polygon class="h3" points="${hx(36)}" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="3 5"/><polygon class="h4" points="${hx(57)}" fill="none" stroke="#fff" stroke-width="2.4" stroke-dasharray="20 300"/></svg>${orb(ic)}`}};
 const CORE_NAMES={A:'AI yadro',B:'Golografik kub',C:'Suyuq shar',D:'Radar',E:'Neyron tarmoq',F:'Ekvalayzer halqa',G:'Atom',H:'Olti burçak portal'};
 const ORDER=Object.keys(CORES);let ci=0,ctm=0;
-const fixedCore=()=>{const v=LS.get('aok-core')||root.dataset.core;return CORES[v]?v:''};
+const fixedCore=()=>{const v=(PREV()&&LS.get('aok-core'))||root.dataset.core;return CORES[v]?v:''};
 function core(ic,v,txt){v=v||fixedCore()||ORDER[ci];if(!CORES[v])v='A';const id='fxc'+(++gid);TXTC=txt||'';const h=`<span class="fx-core-in fx-c${v}">${CORES[v](ic,id)}</span>`;TXTC='';return h}
 // almashish: avtomatik (har 7 s) va bosganda — keyingisi
 function swapCore(v){document.querySelectorAll('.bhead span.big[data-fxc],.uhead span.big[data-fxc]').forEach(b=>{const ic=b.dataset.ic||heroIc();b.classList.remove('fx-in');b.classList.add('fx-out');
@@ -275,29 +283,22 @@ function homeIcon(){document.querySelectorAll('.bnav .home .gi').forEach(g=>{con
 /* ---------- ⚙️ Sozlamalar oynasi ---------- */
 const GEAR=`<svg class="fx-gearic" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="fxgear" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" stop-color="var(--s-a,#5B8CFF)"/><stop offset="1" stop-color="var(--s-b,#2C4FB8)"/></linearGradient></defs><g fill="none" stroke="url(#fxgear)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path class="g-rot" d="M12 2.8l1.6 2.4 2.8-.6.6 2.8 2.4 1.6-1.2 2.6 1.2 2.6-2.4 1.6-.6 2.8-2.8-.6L12 21.2l-1.6-2.4-2.8.6-.6-2.8-2.4-1.6L5.8 12 4.6 9.4 7 7.8l.6-2.8 2.8.6Z"/><circle cx="12" cy="12" r="3.2"/><path class="g-spark" d="M12 8.8v-.01"/></g></svg>`;
 function openSettings(){closeSettings();const ov=document.createElement('div');ov.className='fxs-ov';const sh=document.createElement('div');sh.className='fxs';sh.setAttribute('role','dialog');sh.setAttribute('aria-modal','true');sh.setAttribute('aria-label',L('set'));
- const seg=(g,opts,val)=>`<div class="fxs-seg" data-g="${g}" style="--n:${opts.length}">${opts.map(([v,t])=>`<button type="button" data-v="${v}"${v===val?' class="on"':''}>${t}</button>`).join('')}</div>`;
- const fv=LS.get('aok-season')||'auto',fsel=FI[LS.get('aok-fest')]||LS.get('aok-fest')==='none'?LS.get('aok-fest'):'auto',cv=fixedCore()||'auto';
- sh.innerHTML=`<div class="fxs-h"><span class="fxs-ic">${GEAR}</span><div><b>${L('set')}</b><small>${L('hint')}</small></div><button type="button" class="fxs-x" aria-label="${L('close')}">✕</button></div>
- <div class="fxs-b">
-  <div class="fxs-lb">✨ ${L('deco')}</div>${seg('on',[['1',L('auto')],['0',L('off')]],on()?'1':'0')}
-  <div class="fxs-lb">🍃 ${L('season')}</div>${seg('season',[['auto','🔄<small>'+L('auto')+'</small>'],['winter','❄️<small>'+L('w')+'</small>'],['spring','🌸<small>'+L('sp')+'</small>'],['summer','☀️<small>'+L('su')+'</small>'],['autumn','🍂<small>'+L('au')+'</small>']],fv)}
-  <div class="fxs-lb">🎉 ${L('fests')}</div><div class="fxs-fest">${[['auto','🔄',L('auto')],...['newyear','navruz','ramazon','independence','women','teachers','lang'].map(k=>[k,FI[k].e,L('fN')[k]]),['none','🚫',L('off')]].map(([k,e,t])=>`<button type="button" data-f="${k}"${k===fsel?' class="on"':''}><b>${e}</b><small>${t}</small></button>`).join('')}</div>
-  <div class="fxs-lb">🌀 ${L('core')}</div><div class="fxs-cores"><button type="button" data-c="auto" class="fxs-ca${cv==='auto'?' on':''}">🔄<small>${L('coreAuto')}</small></button>${ORDER.map((k,i)=>`<button type="button" data-c="${k}"${cv===k?' class="on"':''}><span class="fxs-cv">${core(['brain','book','shield','pen','mic','head','chart','bolt'][i],k)}</span><small>${k} · ${CORE_NAMES[k]}</small></button>`).join('')}</div>
-  <div class="fxs-lb">🎬 ${L('motion')}</div>${seg('motion',[['full',L('full')],['low',L('low')]],LS.get('aok-motion')==='low'?'low':'full')}
- </div>`;
+ const now=curF?`${FI[curF].e} ${FI[curF].t()}`:snm(auto());
+ sh.innerHTML=`<div class="fxs-h"><span class="fxs-ic">${GEAR}</span><div><b>${L('set')}</b><small>${L('look')}</small></div><button type="button" class="fxs-x" aria-label="${L('close')}">✕</button></div>
+ <div class="fxs-b"><div class="fxs-mode">
+  <button type="button" data-m="1"${on()?' class="on"':''}><span class="mi">🌸</span><b>${L('seasonal')}</b><small>${L('seasonalD')}</small><em>${L('nowIs')}: ${now}</em></button>
+  <button type="button" data-m="0"${on()?'':' class="on"'}><span class="mi">◻️</span><b>${L('classic')}</b><small>${L('classicD')}</small></button>
+ </div></div>`;
  document.body.append(ov,sh);requestAnimationFrame(()=>{ov.classList.add('in');sh.classList.add('in')});
  const x=()=>closeSettings();ov.onclick=x;sh.querySelector('.fxs-x').onclick=x;
- sh.querySelectorAll('.fxs-seg button').forEach(b=>b.onclick=()=>{const g=b.parentNode.dataset.g,v=b.dataset.v;b.parentNode.querySelectorAll('button').forEach(z=>z.classList.toggle('on',z===b));
-  if(g==='on')setOn(v==='1');else if(g==='season')set(v);else if(g==='fest')setFest(v);else if(g==='motion'){LS.set('aok-motion',v==='low'?'low':null);apply();autoCore()}});
- sh.querySelectorAll('.fxs-fest button').forEach(b=>b.onclick=()=>{sh.querySelectorAll('.fxs-fest button').forEach(z=>z.classList.toggle('on',z===b));setFest(b.dataset.f)});
- sh.querySelectorAll('.fxs-cores button').forEach(b=>b.onclick=()=>{sh.querySelectorAll('.fxs-cores button').forEach(z=>z.classList.toggle('on',z===b));setCore(b.dataset.c)});
+ sh.querySelectorAll('.fxs-mode button').forEach(b=>b.onclick=()=>{sh.querySelectorAll('.fxs-mode button').forEach(z=>z.classList.toggle('on',z===b));setOn(b.dataset.m==='1')});
  document.addEventListener('keydown',escS)}
 const escS=e=>{if(e.key==='Escape')closeSettings()};
 function closeSettings(){document.removeEventListener('keydown',escS);document.querySelectorAll('.fxs,.fxs-ov').forEach(e=>{e.classList.remove('in');setTimeout(()=>e.remove(),300)})}
 // katta ekranda (☰ menyu yo'q) — tepa panelda ⚙️ tugma
 function gearBtn(){const w=document.querySelector('.bar>.wrap');if(!w||w.querySelector('.fx-gear'))return;const b=document.createElement('button');b.type='button';b.className='fx-gear';b.setAttribute('aria-label',L('set'));b.title=L('set');b.innerHTML=GEAR;b.onclick=openSettings;w.appendChild(b)}
 
-window.AOK_FX={openSettings,closeSettings,GEAR,L,setCore,nextCore,fixedCore,CORE_NAMES,set,setFest,setOn,on,get:season,season,fest,festAuto,auto,FI,SN,FEST,FEST_Y,confetti,count,icon,core,toast,remind,SEAS};
+window.AOK_FX={openSettings,closeSettings,GEAR,L,setCore,nextCore,fixedCore,CORE_NAMES,set,setFest,setOn,on,get:season,season,fest,festAuto,auto,FI,SN,FEST,FEST_Y,festWin,confetti,count,icon,core,toast,remind,SEAS};
 function boot(){zone();try{if(sessionStorage.getItem('aok-lite'))root.dataset.lite='1'}catch(e){}sky.init();apply();upgradeHero();autoCore();gearBtn();
  new MutationObserver(()=>{festUI();document.querySelectorAll('.fx-gear').forEach(b=>{b.title=L('set');b.setAttribute('aria-label',L('set'))})}).observe(root,{attributes:true,attributeFilter:['lang']});prep();stag();
  let q=0;new MutationObserver(()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;prep();stag();upgradeHero();homeIcon();const bn=document.querySelector('.bnav');if(curF==='newyear'&&on()&&bn&&!bn.querySelector('.fx-gar'))bn.insertAdjacentHTML('afterbegin',garland(Math.max(innerWidth,400)))})}).observe(document.body,{childList:true,subtree:true});
