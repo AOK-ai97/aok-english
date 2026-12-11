@@ -10,7 +10,7 @@ html[data-season="autumn"]{--s-a:#F2A03D;--s-b:#B9481E;--s-glow:rgba(230,120,50,
 /* tepa paneldagi fasl bezagi (burchakda) */
 .fx-deco{position:absolute;right:0;top:0;height:100%;width:170px;pointer-events:none;overflow:visible;z-index:0}
 .bar{position:sticky}.bar>.wrap{position:relative;z-index:1}
-.bar .fx-deco svg{position:absolute;right:-4px;top:-2px;width:168px;height:120px;opacity:.95}
+.bar .fx-deco svg{position:absolute;right:0;top:-2px;width:168px;height:120px;opacity:.95}
 .fx-sun{transform-origin:92px 18px;animation:fxSpin 22s linear infinite}
 .fx-sway{transform-origin:120px 0;animation:fxSway 6s ease-in-out infinite}
 @keyframes fxSpin{to{transform:rotate(360deg)}}
@@ -321,8 +321,8 @@ html[data-motion="low"] .fx-core-in *,html[data-motion="low"] .fx-ic *,html[data
 @keyframes kzFly{0%,100%{transform:translateY(0) rotate(6deg)}50%{transform:translateY(-12px) rotate(-4deg)}}
 @keyframes kzHop{0%,100%{transform:translateY(0) scale(1,1)}40%{transform:translateY(-14px) scale(.95,1.05)}60%{transform:translateY(0) scale(1.1,.9)}}
 .kz-fl{transform-box:fill-box;transform-origin:50% 0;animation:icFlame .18s ease-in-out infinite alternate}
-html[data-zone="kids"] .uhead h1{animation:jelly 3s ease-in-out infinite;transform-origin:left center}
-@media (prefers-reduced-motion:reduce){.fx-kid *,html[data-zone="kids"] .uhead h1{animation:none!important}}
+
+@media (prefers-reduced-motion:reduce){.fx-kid *{animation:none!important}}
 
 /* ===== sozlamalar: bayram tugmalari ===== */
 .fxs-fest{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
@@ -362,3 +362,7 @@ html[data-fest] .bnav .home .gi::after{inset:-8px;border:0;opacity:1;border-radi
  animation:fxAng 4s linear infinite,bulbBlink .9s steps(2) infinite;filter:drop-shadow(0 0 4px rgba(255,220,120,.9))}
 @media (prefers-reduced-motion:reduce){:is(.btn.pri,.ck-go,.fx-btn,.kgo-b)::after,.hi-rot,.hi-sway,.hi-tw,.hi-wave{animation:none!important}}
 html[data-motion="low"] :is(.btn.pri,.ck-go,.fx-btn,.kgo-b)::after{animation:none!important}
+
+/* hech bir bezak sahifani yon tomonga kengaytirmasin (telefon masshtabni o'zgartirmasin) */
+.uhead,.bhead,section.hero,.fx-rib{overflow-x:clip}
+.bar{overflow-x:clip}.fx-gar{overflow:hidden}.bnav{overflow-x:clip}
