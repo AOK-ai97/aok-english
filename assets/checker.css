@@ -309,3 +309,22 @@ body.sp-live .cam{width:clamp(96px,14vw,170px);height:auto;aspect-ratio:4/3}
 
 /* tezlik: nuqta filtrsiz */
 .lvm-spark{filter:none!important}
+
+/* talaffuz jadvali telefonda — kartochka: tepada so'z, pastda tugmalar va natija (ekrandan chiqmaydi) */
+@media (max-width:600px){
+ .pron{padding:12px}
+ .pron-t,.pron-t tbody{display:block;width:100%}
+ .pron-t tr:first-child{display:none}
+ .pron-t tr{display:grid;grid-template-columns:1fr auto;gap:8px 10px;align-items:center;padding:10px;margin:0 0 10px;background:#fff;border:1px solid #dde3ec;border-radius:14px}
+ .pron-t td{display:block;border:0;padding:0;background:none;min-width:0}
+ .pron-t td:first-child{grid-column:1/-1;overflow-wrap:anywhere}
+ .pb{white-space:normal;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+ .pb button{width:50px;height:50px;margin:0;font-size:16px}
+ .pb{gap:5px}
+ .pb .pleft{flex-basis:100%}
+ .pct{min-width:58px}
+}
+.pgate,.pron,.ck-msg{max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+/* panel ustunlari ekrandan kengaymasin: keng jadval o'z joyida yonga suriladi */
+.ttp>*,.ck-form>*,.tabp>*{min-width:0}
+#rTable,.tabp .rep-tb-w{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
