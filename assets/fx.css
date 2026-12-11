@@ -214,3 +214,12 @@ html[data-zone="kids"]{--kz1:#FF7AA8;--kz2:#FFD04D;--kz3:#4DD9FF;--kz4:#7DDB5A;-
 .fx-cH .fx-orb{width:44%;height:44%;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);border-radius:0;animation:chGl 4s infinite}
 @keyframes chGl{0%,92%,100%{transform:translate(-50%,-50%)}93%{transform:translate(-46%,-50%);filter:hue-rotate(60deg)}95%{transform:translate(-53%,-49%)}97%{transform:translate(-50%,-51%);filter:none}}
 @media (prefers-reduced-motion:reduce){.fx-core-in *{animation:none!important}}
+/* hero belgisi: bosiladi va almashadi */
+.bhead span.big[data-fxc]{cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent;transition:transform .15s}
+.bhead span.big[data-fxc]:active{transform:scale(.92)}
+.bhead span.big.fx-out .fx-core-in{animation:cOut .3s ease-in forwards}
+.bhead span.big.fx-in .fx-core-in{animation:cIn .55s cubic-bezier(.3,1.5,.5,1)}
+@keyframes cOut{to{transform:scale(.4) rotate(-90deg);opacity:0;filter:blur(6px)}}
+@keyframes cIn{from{transform:scale(.4) rotate(90deg);opacity:0;filter:blur(6px)}}
+.fx-cname{position:absolute;left:50%;bottom:-20px;transform:translateX(-50%);white-space:nowrap;font:800 11px/1 var(--body);letter-spacing:.04em;color:#fff;background:rgba(255,255,255,.14);backdrop-filter:blur(6px);padding:4px 9px;border-radius:999px;animation:cName 2.4s ease forwards;pointer-events:none}
+@keyframes cName{0%{opacity:0;transform:translate(-50%,6px)}15%,70%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}

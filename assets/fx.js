@@ -155,8 +155,16 @@ const CORES={
  H:(ic,id)=>{const hx=r=>[...Array(6)].map((_,i)=>{const a=Math.PI/3*i-Math.PI/2;return (60+r*Math.cos(a)).toFixed(1)+','+(60+r*Math.sin(a)).toFixed(1)}).join(' ');
   return `<svg class="cH" viewBox="0 0 120 120" aria-hidden="true">${grad(id)}<polygon class="h1" points="${hx(57)}" fill="none" stroke="url(#${id})" stroke-width="2" stroke-dasharray="14 6"/><polygon class="h2" points="${hx(46)}" fill="none" stroke="${SA}" stroke-width="1.2" stroke-opacity=".7"/><polygon class="h3" points="${hx(36)}" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="3 5"/><polygon class="h4" points="${hx(57)}" fill="none" stroke="#fff" stroke-width="2.4" stroke-dasharray="20 300"/></svg>${orb(ic)}`}};
 const CORE_NAMES={A:'AI yadro',B:'Golografik kub',C:'Suyuq shar',D:'Radar',E:'Neyron tarmoq',F:'Ekvalayzer halqa',G:'Atom',H:'Olti burçak portal'};
-function core(ic,v){v=v||LS.get('aok-core')||root.dataset.core||'A';if(!CORES[v])v='A';const id='fxc'+(++gid);return `<span class="fx-core-in fx-c${v}">${CORES[v](ic,id)}</span>`}
-function setCore(v){LS.set('aok-core',v);document.querySelectorAll('.bhead span.big[data-fxc]').forEach(b=>{b.innerHTML=core(b.dataset.ic||heroIc())})}
+const ORDER=Object.keys(CORES);let ci=0,ctm=0;
+const fixedCore=()=>{const v=LS.get('aok-core')||root.dataset.core;return CORES[v]?v:''};
+function core(ic,v){v=v||fixedCore()||ORDER[ci];if(!CORES[v])v='A';const id='fxc'+(++gid);return `<span class="fx-core-in fx-c${v}">${CORES[v](ic,id)}</span>`}
+// almashish: avtomatik (har 7 s) va bosganda — keyingisi
+function swapCore(v){document.querySelectorAll('.bhead span.big[data-fxc]').forEach(b=>{const ic=b.dataset.ic||heroIc();b.classList.remove('fx-in');b.classList.add('fx-out');
+ setTimeout(()=>{b.innerHTML=core(ic,v)+`<span class="fx-cname">${v} · ${CORE_NAMES[v]}</span>`;b.classList.remove('fx-out');void b.offsetWidth;b.classList.add('fx-in')},300)})}
+function nextCore(){ci=(ci+1)%ORDER.length;swapCore(ORDER[ci]);autoCore()}
+function autoCore(){clearInterval(ctm);if(fixedCore()||RM.matches)return;ctm=setInterval(()=>{if(!document.hidden)nextCore()},7000)}
+function setCore(v){if(v==='auto'||!CORES[v]){LS.set('aok-core',null);autoCore();return}LS.set('aok-core',v);ci=ORDER.indexOf(v);clearInterval(ctm);swapCore(v)}
+document.addEventListener('click',e=>{const b=e.target.closest('.bhead span.big[data-fxc]');if(!b)return;if(fixedCore()){ci=ORDER.indexOf(fixedCore());LS.set('aok-core',null)}nextCore()});
 function heroIc(){const p=location.pathname;return /\/kids\//.test(p)?'kids':/\/checker\/writing/.test(p)?'pen':/\/checker\/speaking/.test(p)?'mic':/\/checker\/teacher/.test(p)?'cap':/\/checker\//.test(p)?'shield':/\/skills\//.test(p)?(/listen/.test(p)?'head':/read/.test(p)?'read':/speak/.test(p)?'mic':/writ/.test(p)?'pen':'bolt'):/\/aok\d\//.test(p)?'book':'brain'}
 function upgradeHero(){if(root.dataset.zone==='kids')return;document.querySelectorAll('.bhead span.big:not([data-fxc])').forEach(b=>{b.dataset.fxc=1;b.classList.add('fx-core');b.innerHTML=core(b.dataset.ic||heroIc())})}
 
@@ -183,8 +191,8 @@ function confetti(x,y,n=26){if(RM.matches)return;const cs=getComputedStyle(root)
 function count(el,to,dec=0,dur=900){const from=parseFloat(el.dataset.v||el.textContent)||0;el.dataset.v=to;if(RM.matches){el.textContent=(+to).toFixed(dec);return}const t0=performance.now();
  const f=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);el.textContent=(from+(to-from)*e).toFixed(dec);if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
 
-window.AOK_FX={setCore,CORE_NAMES,set,setFest,setOn,on,get:season,season,fest,festAuto,auto,FI,SN,FEST,FEST_Y,confetti,count,icon,core,toast,remind,SEAS};
-function boot(){zone();sky.init();apply();upgradeHero();prep();stag();
+window.AOK_FX={setCore,nextCore,fixedCore,CORE_NAMES,set,setFest,setOn,on,get:season,season,fest,festAuto,auto,FI,SN,FEST,FEST_Y,confetti,count,icon,core,toast,remind,SEAS};
+function boot(){zone();sky.init();apply();upgradeHero();autoCore();prep();stag();
  let q=0;new MutationObserver(()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;prep();stag();upgradeHero();const bn=document.querySelector('.bnav');if(curF==='newyear'&&on()&&bn&&!bn.querySelector('.fx-gar'))bn.insertAdjacentHTML('afterbegin',garland(Math.max(innerWidth,400)))})}).observe(document.body,{childList:true,subtree:true});
  setTimeout(()=>{deco();if(!document.querySelector('.fx-rib'))festUI()},300);setTimeout(()=>remind(),1800)}
 document.readyState==='loading'?document.addEventListener('DOMContentLoaded',boot):boot();

@@ -131,3 +131,6 @@ html[data-season="spring"] .kz-card{background:linear-gradient(180deg,#FFB7D9 0%
 .dm-core b{font:800 18px var(--display)}.dm-core small{font:600 12px var(--body);opacity:.8}
 .dm-core.on{box-shadow:0 0 0 3px var(--s-a),0 12px 24px -10px var(--s-glow);transform:translateY(-2px)}
 .dm-core.on::after{content:"✓";position:absolute;right:10px;top:8px;width:22px;height:22px;border-radius:50%;background:var(--s-a);color:#fff;font:800 13px/22px var(--body)}
+.dm-core.dm-auto{grid-column:1/-1;flex-direction:row;justify-content:flex-start;gap:12px;padding:12px 16px;text-align:left}
+.dm-core.dm-auto .dm-ai{font-size:30px;font-family:"Noto Color Emoji","Apple Color Emoji",sans-serif;animation:fxSpin 4s linear infinite}
+.dm-core.dm-auto small{display:block;flex:1}
