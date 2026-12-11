@@ -323,3 +323,42 @@ html[data-motion="low"] .fx-core-in *,html[data-motion="low"] .fx-ic *,html[data
 .kz-fl{transform-box:fill-box;transform-origin:50% 0;animation:icFlame .18s ease-in-out infinite alternate}
 html[data-zone="kids"] .uhead h1{animation:jelly 3s ease-in-out infinite;transform-origin:left center}
 @media (prefers-reduced-motion:reduce){.fx-kid *,html[data-zone="kids"] .uhead h1{animation:none!important}}
+
+/* ===== sozlamalar: bayram tugmalari ===== */
+.fxs-fest{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.fxs-fest button{border:0;border-radius:14px;padding:8px 4px 7px;background:var(--tint,#eef2f8);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;transition:transform .15s,background .25s,color .25s}
+.fxs-fest button b{font-size:20px;line-height:1.1;font-family:"Noto Color Emoji","Apple Color Emoji",sans-serif}
+.fxs-fest button small{font:700 11px/1.2 var(--body);text-align:center}
+.fxs-fest button.on{background:linear-gradient(135deg,var(--s-a,#5B8CFF),var(--s-b,#2C4FB8));color:#fff;box-shadow:0 8px 16px -10px var(--s-glow);transform:translateY(-1px)}
+:root[data-theme="dark"] .fxs-fest button{background:rgba(255,255,255,.08);color:#d7deea}
+
+/* ===== 🏠 markaziy tugma: fasl/bayram ikonkasi ===== */
+.bnav .home .gi.fx-hi svg{width:62%;height:62%;overflow:visible;filter:drop-shadow(0 2px 3px rgba(0,0,0,.25))}
+.hi-rot{transform-origin:24px 24px;animation:fxSpin 12s linear infinite}
+.hi-sway{transform-origin:24px 44px;animation:sway2 3s ease-in-out infinite}
+.hi-tw{animation:flick 1.6s ease-in-out infinite}
+.hi-wave{transform-origin:11px 20px;animation:hiWave 2.2s ease-in-out infinite}@keyframes hiWave{50%{transform:skewY(-4deg) scaleX(.96)}}
+
+/* ===== tugmalarni o'rab turuvchi harakatli hoshiya ===== */
+:is(.btn.pri,.ck-go,.fx-btn,.kgo-b){position:relative;isolation:isolate}
+/* oddiy kunlar: fasl rangidagi aylanib yuruvchi nur */
+html[data-season]:not([data-fest]) :is(.btn.pri,.ck-go,.fx-btn,.kgo-b)::after{content:"";position:absolute;inset:-3px;border-radius:inherit;padding:2.5px;pointer-events:none;z-index:1;
+ background:conic-gradient(from var(--ang,0deg),transparent 0 55%,var(--s-a) 72%,#fff 78%,var(--s-b) 86%,transparent 96%);
+ -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+ animation:fxAng 2.8s linear infinite;filter:drop-shadow(0 0 4px var(--s-glow))}
+/* bayram kunlari: rangli chiroqlar yonib-o'chadi va yugurib turadi */
+html[data-fest] :is(.btn.pri,.ck-go,.fx-btn,.kgo-b)::after{content:"";position:absolute;inset:-6px;border-radius:inherit;padding:6px;pointer-events:none;z-index:1;
+ background:radial-gradient(circle,#FF4D6D 0 2.6px,transparent 3.2px) -3px -3px/36px 12px,radial-gradient(circle,#FFD04D 0 2.6px,transparent 3.2px) 9px -3px/36px 12px,radial-gradient(circle,#4DD9FF 0 2.6px,transparent 3.2px) 21px -3px/36px 12px;
+ -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+ animation:bulbRun 1.2s steps(3) infinite,bulbBlink .8s steps(2) infinite;filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 6px rgba(255,210,80,.9))}
+html[data-fest="navruz"] :is(.btn.pri,.ck-go,.fx-btn,.kgo-b)::after{background:radial-gradient(circle,#FF4D6D 0 2.6px,transparent 3.2px) -3px -3px/36px 12px,radial-gradient(circle,#7BD389 0 2.6px,transparent 3.2px) 9px -3px/36px 12px,radial-gradient(circle,#FFD04D 0 2.6px,transparent 3.2px) 21px -3px/36px 12px}
+html[data-fest="independence"] :is(.btn.pri,.ck-go,.fx-btn,.kgo-b)::after{background:radial-gradient(circle,#1EB5E8 0 2.6px,transparent 3.2px) -3px -3px/36px 12px,radial-gradient(circle,#fff 0 2.6px,transparent 3.2px) 9px -3px/36px 12px,radial-gradient(circle,#1FA34A 0 2.6px,transparent 3.2px) 21px -3px/36px 12px}
+@keyframes bulbRun{to{background-position:33px -3px,45px -3px,57px -3px}}
+@keyframes bulbBlink{50%{opacity:.55}}
+/* uy tugmasi: bayramda doira bo'ylab chiroqlar */
+html[data-fest] .bnav .home .gi::after{inset:-8px;border:0;opacity:1;border-radius:50%;
+ background:repeating-conic-gradient(from var(--ang,0deg),#FF4D6D 0 5deg,transparent 5deg 15deg,#FFD04D 15deg 20deg,transparent 20deg 30deg,#4DD9FF 30deg 35deg,transparent 35deg 45deg,#7DFF8A 45deg 50deg,transparent 50deg 60deg);
+ -webkit-mask:radial-gradient(circle,transparent 0 calc(50% - 5px),#000 calc(50% - 4px) calc(50% - 1px),transparent 50%);mask:radial-gradient(circle,transparent 0 calc(50% - 5px),#000 calc(50% - 4px) calc(50% - 1px),transparent 50%);
+ animation:fxAng 4s linear infinite,bulbBlink .9s steps(2) infinite;filter:drop-shadow(0 0 4px rgba(255,220,120,.9))}
+@media (prefers-reduced-motion:reduce){:is(.btn.pri,.ck-go,.fx-btn,.kgo-b)::after,.hi-rot,.hi-sway,.hi-tw,.hi-wave{animation:none!important}}
+html[data-motion="low"] :is(.btn.pri,.ck-go,.fx-btn,.kgo-b)::after{animation:none!important}

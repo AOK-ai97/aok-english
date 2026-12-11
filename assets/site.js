@@ -180,7 +180,7 @@ const cur=h=>{try{return new URL(h,location.href).pathname===location.pathname}c
 function render(){
   burger.setAttribute('aria-label',T('menu'));
   const P=panelOn(),pb=P?pbtns():[];let h=`<div class="drw-h"><span class="lg">${gi('home')}AOK English</span><button type="button" class="drw-x" aria-label="${esc(T('close'))}">✕</button></div>`;
-  if(P&&pb.length>5){h+=`<div class="drw-s">${esc(T('panel'))}</div>`;pb.slice(5).forEach((b,i)=>{h+=`<button type="button" class="it${b.classList.contains('on')?' on':''}" data-pi="${i+5}">${gi(b.dataset.t)}${esc(label(b))}</button>`})}
+  if(P&&pb.length>4){h+=`<div class="drw-s">${esc(T('panel'))}</div>`;pb.slice(4).forEach((b,i)=>{h+=`<button type="button" class="it${b.classList.contains('on')?' on':''}" data-pi="${i+4}">${gi(b.dataset.t)}${esc(label(b))}</button>`})}
   h+=`<div class="drw-s">${esc(T('books'))}</div>`+['AOK 1','AOK 2','AOK 3','AOK 4'].map(t=>L(t).h?`<a href="${esc(L(t).h)}"${L(t).cur?' class="on"':''}>${gnum(t)}${esc(t)}</a>`:'').join('');
   h+=`<div class="drw-s">${esc(T('sections'))}</div><a href="${esc(root)}index.html"${cur(root+'index.html')?' class="on"':''}>${gi('home')}${esc(T('home'))}</a>`+[['Skills','skills'],['Kids','kids'],['Checker','checker'],['Mualliflar','authors']].map(([t,k])=>L(t).h?`<a href="${esc(L(t).h)}"${L(t).cur?' class="on"':''}>${gi(k)}${esc(t==='Mualliflar'?T('authors'):t)}</a>`:'').join('');
   const ib=document.getElementById('instBtn');if(ib&&!ib.hidden)h+=`<button type="button" class="it" data-inst="1">${gi('install')}${esc(T('install'))}</button>`;
@@ -200,7 +200,7 @@ let sig='';function sync(){
   const m=MQ.matches,P=m&&panelOn();if(src)src.classList.toggle('nav-src-hide',!!P);
   document.body.classList.toggle('has-bnav',m);if(!m){if(document.body.classList.contains('drw-open'))open(false);return}
   let items;
-  if(P)items=pbtns().slice(0,5).map((b,i)=>({k:b.dataset.t,tx:label(b),on:b.classList.contains('on'),i}));
+  if(P){const pp=pbtns().slice(0,4).map((b,i)=>({k:b.dataset.t,tx:label(b),on:b.classList.contains('on'),i}));items=[pp[0],pp[1],{k:'home',tx:T('home'),h:root+'index.html',home:1},pp[2],pp[3]].filter(Boolean)}
   else{const crs=L('AOK 1').h?root+'index.html#books':null;items=[{k:'checker',tx:'Checker',h:L('Checker').h,on:L('Checker').cur},{k:'skills',tx:'Skills',h:L('Skills').h,on:L('Skills').cur},{k:'home',tx:T('home'),h:root+'index.html',on:cur(root+'index.html'),home:1},{k:'kids',tx:'Kids',h:L('Kids').h,on:L('Kids').cur},{k:'course',tx:T('course'),h:crs,on:['AOK 1','AOK 2','AOK 3','AOK 4'].some(t=>L(t).cur)}].filter(x=>x.h)}
   const ns=JSON.stringify(items)+I.lang;if(ns===sig)return;sig=ns;
   bn.setAttribute('aria-label',T('sections'));
