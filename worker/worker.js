@@ -1347,6 +1347,7 @@ function groupKb(g, r){
     [{text:"🔎 Holat", callback_data:"hol:" + g.id}, {text:"🔑 PIN kodlar", callback_data:"pin:" + g.id}],
     [{text:"❄️ Muzlatish (pauza)", callback_data:"frz:" + g.id}, {text:"🚪 Guruhdan chiqarish", callback_data:"lvm:" + g.id}],
     [{text:"🧭 O'sish nazorati (5 ko'nikma)", callback_data:"gro:" + g.id}],
+    [{text:"➡️ Hammasini boshqa guruhga ko'chirish", callback_data:"mvg:" + g.id}],
     [{text:"📈 Haftalik hisobot", callback_data:"wk:" + g.id}, {text:"⚙️ Sozlamalar", callback_data:"set:" + g.id}]];
   if (r.admin) rows.push([{text:"🗑 Guruhni yopish", callback_data:"del1:" + g.id}]);
   rows.push([{text:"⬅️ Orqaga", callback_data:"menu"}]); return kb(rows);
@@ -1634,6 +1635,20 @@ async function onCallback(env, cq){
   if (a === "fz" || a === "frz") { const g2 = gs.find(x => x.id === b); if (!g2 || !canG(r, g2)) return;
     if (a === "fz") { const studs = await getStudents(env); const st = studs.find(x => x.id === c && x.gid === g2.id); if (st) { if (st.frozen) delete st.frozen; else st.frozen = true; await PUT(env, "students", studs); } }
     return freezeMenu(env, r, g2, mid); }
+  if (["mvg", "mvt", "mvy"].includes(a)) { const g2 = gs.find(x => x.id === b); if (!g2 || !canG(r, g2)) return; // guruhdagi BARCHA o'quvchilarni (faol + muzlatilgan) boshqa guruhga ko'chirish
+    const studs = await getStudents(env), list = studs.filter(x => x.gid === g2.id), nf = list.filter(x => x.frozen).length;
+    const edit = (text, rows) => tg(env, "editMessageText", {chat_id: chat, message_id: mid, parse_mode: "HTML", text, ...kb(rows)});
+    if (a === "mvg") { const gs2 = (await myGroups(env, r)).filter(x => x.id !== g2.id);
+      if (!list.length) return edit(`➡️ <b>${H(g2.title)}</b> — ko'chiradigan o'quvchi yo'q.`, [[{text: "⬅️ Orqaga", callback_data: "g:" + g2.id}]]);
+      if (!gs2.length) return edit(`➡️ Boshqa guruh topilmadi.\n\nAvval yangi Telegram guruhni botga odatdagidek ulang (bot admin, Topics yoqilgan), keyin shu tugmani qayta bosing.`, [[{text: "⬅️ Orqaga", callback_data: "g:" + g2.id}]]);
+      return edit(`➡️ <b>${H(g2.title)}</b> — ${list.length} ta o'quvchi (🟢 ${list.length - nf} faol · ❄️ ${nf} muzlatilgan)\n\nQaysi guruhga ko'chiramiz?`, [...gs2.slice(0, 20).map(x => [{text: "👥 " + x.title, callback_data: `mvt:${g2.id}:${x.id}`}]), [{text: "⬅️ Orqaga", callback_data: "g:" + g2.id}]]); }
+    const dst = gs.find(x => x.id === c); if (!dst || !canG(r, dst) || dst.id === g2.id) return;
+    if (a === "mvt") return edit(`➡️ <b>${H(g2.title)}</b> → <b>${H(dst.title)}</b>\n\n${list.length} ta o'quvchi ko'chiriladi (🟢 ${list.length - nf} faol · ❄️ ${nf} muzlatilgan).\n\n• PIN kodlar, natijalar va tarix <b>saqlanadi</b>\n• Muzlatilganlar muzlatilgan holda qoladi\n• Yangi guruhda har biriga o'z ismi bilan topic avtomatik ochiladi\n• Eski guruhdagi topiclar o'chirilmaydi`, [[{text: "✅ Ha, ko'chirish", callback_data: `mvy:${g2.id}:${dst.id}`}], [{text: "⬅️ Bekor qilish", callback_data: "g:" + g2.id}]]);
+    for (const x of list) { x.from = g2.id; x.gid = dst.id; x.thread = null; }
+    await PUT(env, "students", studs);
+    const tp = await autoTopics(env, dst, list); if (tp.made) await PUT(env, "students", studs);
+    const miss = list.filter(x => !x.thread).length;
+    return edit(`✅ <b>${list.length}</b> ta o'quvchi <b>${H(dst.title)}</b> guruhiga ko'chirildi (❄️ ${nf} muzlatilgan).\n🧵 Topic ochildi: ${tp.made}${miss ? `\n⚠️ ${miss} ta o'quvchiga topic ochilmadi: ${H(topicErr(tp.err || "40 tadan ko'p — 🔎 Holat → topiclarni ulash"))}` : ""}`, [[{text: "👥 " + dst.title, callback_data: "g:" + dst.id}], [{text: "⬅️ Menyu", callback_data: "menu"}]]); }
   // o'qituvchilar (faqat bosh admin)
   if (["tl", "ta", "t", "tg", "tk", "td1", "td2"].includes(a)) {
     if (!r.admin) return;
