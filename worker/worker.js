@@ -308,6 +308,15 @@ const getGroups = env => J(env, "groups", []);
 const getStudents = env => J(env, "students", []);
 const getProfile = (env, sid) => J(env, "p:" + sid, {h: []});
 function stuLeave(st){ st.lgid = st.gid; st.gid = "left:" + st.gid; st.frozen = true; st.left = Date.now(); }
+async function mvCarry(env, from, to, ids){ // ko'chirilgan o'quvchining eski guruhdagi kunlik baholari, challenge va natijalar tarixi yangi guruhga qo'shiladi
+  const D = 864e5, now = Date.now(), pick = o => Object.fromEntries(Object.entries(o || {}).filter(([k]) => ids.has(k)));
+  for (let i = 0; i < 60; i++) { const dk = dayKey(now - i * D), a = await J(env, `gr:${from}:${dk}`, null); if (!a) continue; const p = pick(a); if (!Object.keys(p).length) continue;
+    const t = await J(env, `gr:${to}:${dk}`, {}); for (const [k, v] of Object.entries(p)) if (!t[k]) t[k] = v; await PUT(env, `gr:${to}:${dk}`, t); }
+  for (let i = 0; i < 10; i++) { const dk = chDay(now - i * D), a = await J(env, `chg:${from}:${dk}`, null); if (!a || !a.items) continue; const p = pick(a.items); if (!Object.keys(p).length) continue;
+    const t = await J(env, `chg:${to}:${dk}`, null); if (t && t.items) { for (const [k, v] of Object.entries(p)) if (!t.items[k]) t.items[k] = v; await PUT(env, `chg:${to}:${dk}`, t); } else await PUT(env, `chg:${to}:${dk}`, {...a, items: p}); }
+  const h = await J(env, "rh:" + from, []), add = h.map(e => ({...e, sc: pick(e.sc), v: pick(e.v), mv: from})).filter(e => Object.keys(e.sc).length);
+  if (add.length) { const t = await J(env, "rh:" + to, []); for (const e of add) { const j = t.findIndex(x => x.mid === e.mid && x.mv === from); if (j >= 0) t[j] = e; else t.push(e); } t.sort((a, b) => a.at - b.at); await PUT(env, "rh:" + to, t.slice(-80)); }
+}
 function stuBack(st){ if (st.lgid) st.gid = st.lgid; delete st.lgid; delete st.left; delete st.frozen; }
 // ulanmagan o'quvchilarga guruhda o'z ismi bilan topic ochib ulaydi (botda «Manage topics» huquqi kerak)
 async function autoTopics(env, g, list){
@@ -943,7 +952,7 @@ async function onResultsPost(env, g, msg, pid, text){
   await PUT(env, dk, day, {expirationTtl: 120 * 86400});
   rp.st = "day"; await PUT(env, k, rp, {expirationTtl: 30 * 86400}); await PUT(env, "rpl", (await J(env, "rpl", [])).filter(x => x !== k));
   const hist = await J(env, "rh:" + g.id, []); const sc = {}; rp.rows.forEach(x => sc[x.sid] = x.v.reduce((a, b) => a + b, 0));
-  const hi = hist.findIndex(h => h.mid === rp.mid); const he = {mid: rp.mid, at: rp.at, kind: rp.kind, title: rp.title, max: rp.max, parts: rp.parts, sc, v: Object.fromEntries(rp.rows.map(x => [x.sid, x.v]))}; if (hi >= 0) hist[hi] = he; else hist.push(he); await PUT(env, "rh:" + g.id, hist.slice(-80));
+  const hi = hist.findIndex(h => h.mid === rp.mid && !h.mv); const he = {mid: rp.mid, at: rp.at, kind: rp.kind, title: rp.title, max: rp.max, parts: rp.parts, sc, v: Object.fromEntries(rp.rows.map(x => [x.sid, x.v]))}; if (hi >= 0) hist[hi] = he; else hist.push(he); await PUT(env, "rh:" + g.id, hist.slice(-80));
   const pk = `fbr:${g.id}:${rp.day}:${rp.mid}`; if (!(await env.KV.get(pk))) { await PUT(env, pk, "1", {expirationTtl: 2 * 86400});
     await pm(env, pid, `📊 <b>${H(g.title)} — ${H(rp.title)}</b>: ${facts.filter(x => x.facts).length} ta o'quvchi natijasi yig'ildi.${rp.un.length ? `\n❓ Topilmadi: ${rp.un.map(H).join(", ")}` : ""}${rp.max ? "" : "\n⚠️ Maks ball yozilmagan — sarlavha oxiriga masalan <code>/35</code> qo'shing."}\nDarsdagi boshqa baholar bilan birga «📝 Darsdan keyin feedback» tugmasi bosilganda har o'quvchiga <b>bitta xabarda</b> yuboriladi.`, fbKb(g)); }
 }
@@ -961,7 +970,7 @@ async function rpFacts(env, g, rp){ // har o'quvchi uchun: tur + faktlar
       return {...x, type: "scold", line: "❌ 0 ball (darsda bor edi) — tanbeh", facts: `${rp.title}: darsda bo'la turib testni topshirmadi / 0 ball.`};
     }
     const pct = mx ? sum / mx * 100 : null; const rank = ranked.findIndex(y => y.sid === x.sid) + 1;
-    const pv = prev && prev.sc[x.sid]; const diff = pv != null ? sum - pv : null;
+    const pvh = hist.filter(h => h.kind === rp.kind && h.mid !== rp.mid && h.sc && h.sc[x.sid] != null).sort((a, b) => b.at - a.at)[0]; const pv = pvh ? pvh.sc[x.sid] : null; const diff = pv != null ? sum - pv : null;
     const type = pct == null ? (rank <= 2 ? "praise" : rank > ranked.length - 2 ? "encourage" : "encourage") : pct >= 80 ? "praise" : pct >= 55 ? "encourage" : "scold";
     const facts = `${rp.title}: ${sc}${pct != null ? ` (${Math.round(pct)}%)` : ""}; guruhda ${rank}-o'rin (${ranked.length} kishidan)${diff != null ? `; oldingi shu turdagi testda ${fmtN(pv)} edi → ${diff > 0 ? "+" + fmtN(diff) + " o'sdi" : diff < 0 ? fmtN(diff) + " tushdi" : "o'zgarmadi"}` : ""}.`;
     return {...x, type, line: `${type === "praise" ? "🔥 maqtov" : type === "scold" ? "⚠️ tanbeh" : "💪 rag'bat"} — ${sc}${pct != null ? ` (${Math.round(pct)}%)` : ""} · ${rank}-o'rin${diff != null ? ` · ${diff > 0 ? "+" : ""}${fmtN(diff)}` : ""}`, facts};
@@ -1347,7 +1356,7 @@ function groupKb(g, r){
     [{text:"🔎 Holat", callback_data:"hol:" + g.id}, {text:"🔑 PIN kodlar", callback_data:"pin:" + g.id}],
     [{text:"❄️ Muzlatish (pauza)", callback_data:"frz:" + g.id}, {text:"🚪 Guruhdan chiqarish", callback_data:"lvm:" + g.id}],
     [{text:"🧭 O'sish nazorati (5 ko'nikma)", callback_data:"gro:" + g.id}],
-    [{text:"➡️ Hammasini boshqa guruhga ko'chirish", callback_data:"mvg:" + g.id}],
+    [{text:"➡️ O'quvchilarni boshqa guruhga ko'chirish", callback_data:"mvg:" + g.id}],
     [{text:"📈 Haftalik hisobot", callback_data:"wk:" + g.id}, {text:"⚙️ Sozlamalar", callback_data:"set:" + g.id}]];
   if (r.admin) rows.push([{text:"🗑 Guruhni yopish", callback_data:"del1:" + g.id}]);
   rows.push([{text:"⬅️ Orqaga", callback_data:"menu"}]); return kb(rows);
@@ -1635,20 +1644,33 @@ async function onCallback(env, cq){
   if (a === "fz" || a === "frz") { const g2 = gs.find(x => x.id === b); if (!g2 || !canG(r, g2)) return;
     if (a === "fz") { const studs = await getStudents(env); const st = studs.find(x => x.id === c && x.gid === g2.id); if (st) { if (st.frozen) delete st.frozen; else st.frozen = true; await PUT(env, "students", studs); } }
     return freezeMenu(env, r, g2, mid); }
-  if (["mvg", "mvt", "mvy"].includes(a)) { const g2 = gs.find(x => x.id === b); if (!g2 || !canG(r, g2)) return; // guruhdagi BARCHA o'quvchilarni (faol + muzlatilgan) boshqa guruhga ko'chirish
-    const studs = await getStudents(env), list = studs.filter(x => x.gid === g2.id), nf = list.filter(x => x.frozen).length;
+  if (["mvg", "mvs", "mva", "mvt", "mvy"].includes(a)) { const g2 = gs.find(x => x.id === b); if (!g2 || !canG(r, g2)) return; // tanlangan o'quvchilarni (faol + muzlatilgan) boshqa guruhga ko'chirish — natija/PIN/o'sish saqlanadi
+    const studs = await getStudents(env), list = studs.filter(x => x.gid === g2.id); const sk = "mvsel:" + r.uid + ":" + g2.id; let sel = (await J(env, sk, [])).filter(id => list.some(x => x.id === id));
     const edit = (text, rows) => tg(env, "editMessageText", {chat_id: chat, message_id: mid, parse_mode: "HTML", text, ...kb(rows)});
-    if (a === "mvg") { const gs2 = (await myGroups(env, r)).filter(x => x.id !== g2.id);
-      if (!list.length) return edit(`➡️ <b>${H(g2.title)}</b> — ko'chiradigan o'quvchi yo'q.`, [[{text: "⬅️ Orqaga", callback_data: "g:" + g2.id}]]);
-      if (!gs2.length) return edit(`➡️ Boshqa guruh topilmadi.\n\nAvval yangi Telegram guruhni botga odatdagidek ulang (bot admin, Topics yoqilgan), keyin shu tugmani qayta bosing.`, [[{text: "⬅️ Orqaga", callback_data: "g:" + g2.id}]]);
-      return edit(`➡️ <b>${H(g2.title)}</b> — ${list.length} ta o'quvchi (🟢 ${list.length - nf} faol · ❄️ ${nf} muzlatilgan)\n\nQaysi guruhga ko'chiramiz?`, [...gs2.slice(0, 20).map(x => [{text: "👥 " + x.title, callback_data: `mvt:${g2.id}:${x.id}`}]), [{text: "⬅️ Orqaga", callback_data: "g:" + g2.id}]]); }
+    const back = [{text: "⬅️ Orqaga", callback_data: "g:" + g2.id}];
+    if (a === "mvs" && c !== "-") { sel = sel.includes(c) ? sel.filter(x => x !== c) : [...sel, c]; await PUT(env, sk, sel, {expirationTtl: 3600}); }
+    if (a === "mva") { sel = c === "0" ? [] : c === "f" ? list.filter(x => x.frozen).map(x => x.id) : list.map(x => x.id); await PUT(env, sk, sel, {expirationTtl: 3600}); }
+    if (a === "mvg" || a === "mvs" || a === "mva") {
+      if (a === "mvg") { sel = []; await PUT(env, sk, sel, {expirationTtl: 3600}); }
+      if (!list.length) return edit(`➡️ <b>${H(g2.title)}</b> — guruhda o'quvchi yo'q.`, [back]);
+      const rows = list.slice(0, 60).map(x => [{text: `${sel.includes(x.id) ? "✅" : "⬜️"} ${x.frozen ? "❄️ " : ""}${x.name}`, callback_data: `mvs:${g2.id}:${x.id}`}]);
+      rows.push([{text: "☑️ Hammasi", callback_data: `mva:${g2.id}:all`}, {text: "❄️ Muzlatilganlar", callback_data: `mva:${g2.id}:f`}, {text: "✖️ Tozalash", callback_data: `mva:${g2.id}:0`}]);
+      if (sel.length) rows.push([{text: `➡️ ${sel.length} ta o'quvchini ko'chirish`, callback_data: `mvt:${g2.id}:0`}]);
+      rows.push(back);
+      return edit(`➡️ <b>${H(g2.title)}</b> — kimni ko'chiramiz?\nBosib belgilang (✅). ❄️ = muzlatilgan — ular ham ko'chiriladi.\n\nTanlandi: <b>${sel.length}</b> / ${list.length}`, rows); }
+    const mv = list.filter(x => sel.includes(x.id)); if (!mv.length) return edit("➡️ Hech kim tanlanmagan.", [[{text: "⬅️ Tanlashga qaytish", callback_data: `mvg:${g2.id}`}]]);
+    const nf = mv.filter(x => x.frozen).length;
+    if (a === "mvt" && c === "0") { const gs2 = (await myGroups(env, r)).filter(x => x.id !== g2.id);
+      if (!gs2.length) return edit(`➡️ Boshqa guruh topilmadi.\n\nAvval yangi Telegram guruhni botga odatdagidek ulang (bot admin, Topics yoqilgan), keyin qayta urinib ko'ring.`, [back]);
+      return edit(`➡️ ${mv.length} ta o'quvchi (❄️ ${nf} muzlatilgan) — qaysi guruhga?`, [...gs2.slice(0, 20).map(x => [{text: "👥 " + x.title, callback_data: `mvt:${g2.id}:${x.id}`}]), [{text: "⬅️ Tanlashga qaytish", callback_data: `mvs:${g2.id}:-`}]]); }
     const dst = gs.find(x => x.id === c); if (!dst || !canG(r, dst) || dst.id === g2.id) return;
-    if (a === "mvt") return edit(`➡️ <b>${H(g2.title)}</b> → <b>${H(dst.title)}</b>\n\n${list.length} ta o'quvchi ko'chiriladi (🟢 ${list.length - nf} faol · ❄️ ${nf} muzlatilgan).\n\n• PIN kodlar, natijalar va tarix <b>saqlanadi</b>\n• Muzlatilganlar muzlatilgan holda qoladi\n• Yangi guruhda har biriga o'z ismi bilan topic avtomatik ochiladi\n• Eski guruhdagi topiclar o'chirilmaydi`, [[{text: "✅ Ha, ko'chirish", callback_data: `mvy:${g2.id}:${dst.id}`}], [{text: "⬅️ Bekor qilish", callback_data: "g:" + g2.id}]]);
-    for (const x of list) { x.from = g2.id; x.gid = dst.id; x.thread = null; }
-    await PUT(env, "students", studs);
-    const tp = await autoTopics(env, dst, list); if (tp.made) await PUT(env, "students", studs);
-    const miss = list.filter(x => !x.thread).length;
-    return edit(`✅ <b>${list.length}</b> ta o'quvchi <b>${H(dst.title)}</b> guruhiga ko'chirildi (❄️ ${nf} muzlatilgan).\n🧵 Topic ochildi: ${tp.made}${miss ? `\n⚠️ ${miss} ta o'quvchiga topic ochilmadi: ${H(topicErr(tp.err || "40 tadan ko'p — 🔎 Holat → topiclarni ulash"))}` : ""}`, [[{text: "👥 " + dst.title, callback_data: "g:" + dst.id}], [{text: "⬅️ Menyu", callback_data: "menu"}]]); }
+    if (a === "mvt") return edit(`➡️ <b>${H(g2.title)}</b> → <b>${H(dst.title)}</b>\n\n${mv.map(x => `• ${x.frozen ? "❄️ " : ""}${H(x.name)}`).join("\n")}\n\n✅ PIN kodlar o'zgarmaydi\n✅ Natijalar, tarix va o'sish davom etadi (eski guruhdagi kunlik baholar ham olib o'tiladi)\n✅ Muzlatilganlar muzlatilgan holda qoladi\n🧵 Yangi guruhda o'z ismi bilan topic ochiladi`, [[{text: `✅ Ha, ${mv.length} ta o'quvchini ko'chirish`, callback_data: `mvy:${g2.id}:${dst.id}`}], [{text: "⬅️ Tanlashga qaytish", callback_data: `mvs:${g2.id}:-`}]]);
+    const ids = new Set(mv.map(x => x.id)); await mvCarry(env, g2.id, dst.id, ids);
+    for (const x of mv) { (x.gh = x.gh || []).push({g: g2.id, at: Date.now()}); x.gid = dst.id; x.thread = null; }
+    await PUT(env, "students", studs); await env.KV.delete(sk);
+    const tp = await autoTopics(env, dst, mv); if (tp.made) await PUT(env, "students", studs);
+    const miss = mv.filter(x => !x.thread).length;
+    return edit(`✅ <b>${mv.length}</b> ta o'quvchi <b>${H(dst.title)}</b> guruhiga ko'chirildi (❄️ ${nf} muzlatilgan).\nPIN, natijalar va o'sish saqlandi.\n🧵 Topic ochildi: ${tp.made}${miss ? `\n⚠️ ${miss} ta o'quvchiga topic ochilmadi: ${H(topicErr(tp.err || "noma'lum xato"))}` : ""}`, [[{text: "👥 " + dst.title, callback_data: "g:" + dst.id}], [{text: "↩️ " + g2.title + " (yana ko'chirish)", callback_data: "mvg:" + g2.id}], [{text: "⬅️ Menyu", callback_data: "menu"}]]); }
   // o'qituvchilar (faqat bosh admin)
   if (["tl", "ta", "t", "tg", "tk", "td1", "td2"].includes(a)) {
     if (!r.admin) return;
