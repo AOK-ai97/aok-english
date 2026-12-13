@@ -1648,7 +1648,7 @@ async function onCallback(env, cq){
     if (a === "fz") { const studs = await getStudents(env); const st = studs.find(x => x.id === c && x.gid === g2.id); if (st) { if (st.frozen) delete st.frozen; else st.frozen = true; await PUT(env, "students", studs); } }
     return freezeMenu(env, r, g2, mid); }
   if (["mvg", "mvs", "mva", "mvt", "mvy"].includes(a)) { const g2 = gs.find(x => x.id === b); if (!g2 || !canG(r, g2)) return; // tanlangan o'quvchilarni (faol + muzlatilgan) boshqa guruhga ko'chirish — natija/PIN/o'sish saqlanadi
-    const studs = await getStudents(env), list = studs.filter(x => x.gid === g2.id); const sk = "mvsel:" + r.uid + ":" + g2.id; let sel = (await J(env, sk, [])).filter(id => list.some(x => x.id === id));
+    const studs = await getStudents(env), list = studs.filter(x => x.gid === g2.id || x.gid === "left:" + g2.id); const sk = "mvsel:" + r.uid + ":" + g2.id; let sel = (await J(env, sk, [])).filter(id => list.some(x => x.id === id));
     const edit = (text, rows) => tg(env, "editMessageText", {chat_id: chat, message_id: mid, parse_mode: "HTML", text, ...kb(rows)});
     const back = [{text: "⬅️ Orqaga", callback_data: "g:" + g2.id}];
     if (a === "mvs" && c !== "-") { sel = sel.includes(c) ? sel.filter(x => x !== c) : [...sel, c]; await PUT(env, sk, sel, {expirationTtl: 3600}); }
@@ -1656,11 +1656,11 @@ async function onCallback(env, cq){
     if (a === "mvg" || a === "mvs" || a === "mva") {
       if (a === "mvg") { sel = []; await PUT(env, sk, sel, {expirationTtl: 3600}); }
       if (!list.length) return edit(`➡️ <b>${H(g2.title)}</b> — guruhda o'quvchi yo'q.`, [back]);
-      const rows = list.slice(0, 60).map(x => [{text: `${sel.includes(x.id) ? "✅" : "⬜️"} ${x.frozen ? "❄️ " : ""}${x.name}`, callback_data: `mvs:${g2.id}:${x.id}`}]);
+      const rows = list.slice(0, 60).map(x => [{text: `${sel.includes(x.id) ? "✅" : "⬜️"} ${String(x.gid).startsWith("left:") ? "🚪 " : x.frozen ? "❄️ " : ""}${x.name}`, callback_data: `mvs:${g2.id}:${x.id}`}]);
       rows.push([{text: "☑️ Hammasi", callback_data: `mva:${g2.id}:all`}, {text: "❄️ Muzlatilganlar", callback_data: `mva:${g2.id}:f`}, {text: "✖️ Tozalash", callback_data: `mva:${g2.id}:0`}]);
       if (sel.length) rows.push([{text: `➡️ ${sel.length} ta o'quvchini ko'chirish`, callback_data: `mvt:${g2.id}:0`}]);
       rows.push(back);
-      return edit(`➡️ <b>${H(g2.title)}</b> — kimni ko'chiramiz?\nBosib belgilang (✅). ❄️ = muzlatilgan — ular ham ko'chiriladi.\n\nTanlandi: <b>${sel.length}</b> / ${list.length}`, rows); }
+      return edit(`➡️ <b>${H(g2.title)}</b> — kimni ko'chiramiz?\nBosib belgilang (✅).\n❄️ = muzlatilgan · 🚪 = guruhdan chiqarilgan — ular ham ko'chiriladi.\n\nTanlandi: <b>${sel.length}</b> / ${list.length}`, rows); }
     const mv = list.filter(x => sel.includes(x.id)); if (!mv.length) return edit("➡️ Hech kim tanlanmagan.", [[{text: "⬅️ Tanlashga qaytish", callback_data: `mvg:${g2.id}`}]]);
     const nf = mv.filter(x => x.frozen).length;
     if (a === "mvt" && c === "0") { const gs2 = (await myGroups(env, r)).filter(x => x.id !== g2.id);
@@ -1669,7 +1669,7 @@ async function onCallback(env, cq){
     const dst = gs.find(x => x.id === c); if (!dst || !canG(r, dst) || dst.id === g2.id) return;
     if (a === "mvt") return edit(`➡️ <b>${H(g2.title)}</b> → <b>${H(dst.title)}</b>\n\n${mv.map(x => `• ${x.frozen ? "❄️ " : ""}${H(x.name)}`).join("\n")}\n\n✅ PIN kodlar o'zgarmaydi\n✅ Natijalar, tarix va o'sish davom etadi (eski guruhdagi kunlik baholar ham olib o'tiladi)\n✅ Muzlatilganlar muzlatilgan holda qoladi\n🧵 Yangi guruhda o'z ismi bilan topic ochiladi`, [[{text: `✅ Ha, ${mv.length} ta o'quvchini ko'chirish`, callback_data: `mvy:${g2.id}:${dst.id}`}], [{text: "⬅️ Tanlashga qaytish", callback_data: `mvs:${g2.id}:-`}]]);
     const ids = new Set(mv.map(x => x.id)); await mvCarry(env, g2.id, dst.id, ids);
-    for (const x of mv) { (x.gh = x.gh || []).push({g: g2.id, at: Date.now()}); x.gid = dst.id; x.thread = null; }
+    for (const x of mv) { (x.gh = x.gh || []).push({g: g2.id, at: Date.now()}); if (String(x.gid).startsWith("left:")) { x.frozen = true; delete x.lgid; delete x.left; } x.gid = dst.id; x.thread = null; }
     await PUT(env, "students", studs); await env.KV.delete(sk);
     const tp = await autoTopics(env, dst, mv); if (tp.made) await PUT(env, "students", studs);
     const miss = mv.filter(x => !x.thread).length;
