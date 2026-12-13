@@ -1382,7 +1382,7 @@ const ASK = {
   res: "📊 <b>Results</b> topic linkini yuboring.",
   dav: "📋 <b>Davomat</b> topic linkini yuboring.",
   hwt: "📝 <b>Homework</b> topic linkini yuboring. (Ixtiyoriy: #Homework yozilgan postni bot o'zi ham topadi.)",
-  list: "👥 <b>O'quvchilar ro'yxatini</b> yuboring — har qatorda bitta ism. Xohlasangiz yoniga topic linki:\n\n<code>Aziza Karimova\nBexruz Islomjonov - https://t.me/c/4306427312/41</code>",
+  list: "👥 <b>YANGI o'quvchilar ro'yxatini</b> yuboring — har qatorda bitta ism. Xohlasangiz yoniga topic linki:\n\n<code>Aziza Karimova\nBexruz Islomjonov - https://t.me/c/4306427312/41</code>\n\n↪️ Boshqa guruhdan o'tadiganlarni bu yerga YOZMANG — ular «➡️ O'quvchilarni ko'chirish» bilan o'tkaziladi (PIN va natijalari saqlanadi).\nYangi o'quvchi yo'q bo'lsa: <code>0</code>",
   tname: "👩‍🏫 Yangi o'qituvchining <b>ism familiyasini</b> yozing:",
   hpfix: "✏️ Nimani tuzatay? Oddiy so'z bilan yozing, masalan:\n<code>2-vazifa rasm emas, ovozli bo'ladi</code>\n<code>4-vazifa muddati juma 18:00</code>"
 };
@@ -1551,12 +1551,15 @@ async function onPrivate(env, msg){
     return wizardNext(env, w);
   }
   if (w.step === "list") {
-    const studs = await getStudents(env); const topics = await J(env, "topics:" + g.id, {}); let add = 0, linked = 0; const batch = [];
+    if (/^\s*(0|-|yo'?q|yöq|skip|o'?tkaz|ötkaz)/i.test(text)) { w.listed = true; await pm(env, me, "👌 Ro'yxat o'tkazib yuborildi. Boshqa guruhdagi o'quvchilarni eski guruh menyusidagi <b>➡️ O'quvchilarni boshqa guruhga ko'chirish</b> tugmasi bilan o'tkazasiz.");
+      if (w.flow !== "setup") return finishWizard(env, w); await PUT(env, wizK(w.uid), w); return wizardNext(env, w); }
+    const studs = await getStudents(env); const topics = await J(env, "topics:" + g.id, {}); let add = 0, linked = 0; const batch = []; const other = [];
     for (const raw of text.split(/\n/)) {
       const l = parseLink(raw); const name = raw.replace(/https?:\/\/\S+/g, "").replace(/^\s*\d+[.)]?\s*/, "").replace(/[✅❌🟦🔵🟢🟡🟠🔴⚫⚪🟣🟤️]/gu, "").replace(/[-–—:|]+\s*$/, "").replace(/\s+/g, " ").trim();
       if (name.length < 3 || !/[a-zа-я]/i.test(name)) continue;
       let s = studs.find(x => x.gid === g.id && nn(x.name) === nn(name));
       if (!s) { s = studs.find(x => x.gid === "left:" + g.id && nn(x.name) === nn(name)); if (s) stuBack(s); }
+      if (!s) { const o = studs.find(x => x.gid !== g.id && !String(x.gid).startsWith("left:") && nn(x.name) === nn(name)); if (o) { other.push(o); continue; } } // boshqa guruhda bor — dublikat ochilmaydi
       if (!s) { s = {id: uid(), gid: g.id, name: name.slice(0, 60), pin: newPin(studs), thread: null, at: Date.now()}; studs.push(s); add++; }
       if (l && l.chat === g.id) { s.thread = l.thread; linked++; }
       else if (!s.thread) { const th = Object.keys(topics).find(k => nn(topics[k]) === nn(s.name)); if (th) { s.thread = +th; linked++; } }
@@ -1564,7 +1567,7 @@ async function onPrivate(env, msg){
     }
     await PUT(env, "students", studs); w.listed = true;
     const at = await autoTopics(env, g, batch); if (at.made) await PUT(env, "students", studs);
-    await pm(env, me, `✅ ${add} ta o'quvchi qo'shildi${linked ? `, ${linked} ta topic ulandi` : ""}${at.made ? `\n🆕 ${at.made} ta yangi topic ochildi va ulandi` : ""}.${at.err ? `\n⚠️ Topic ochib bo'lmadi: ${H(topicErr(at.err))}` : ""}`);
+    await pm(env, me, `✅ ${add} ta o'quvchi qo'shildi${linked ? `, ${linked} ta topic ulandi` : ""}${at.made ? `\n🆕 ${at.made} ta yangi topic ochildi va ulandi` : ""}.${at.err ? `\n⚠️ Topic ochib bo'lmadi: ${H(topicErr(at.err))}` : ""}${other.length ? `\n\n↪️ Bular boshqa guruhda bor, yangidan ochilmadi (PIN va natijalari saqlanishi uchun):\n${other.map(o => "• " + H(o.name)).join("\n")}\nUlarni eski guruh menyusidagi <b>➡️ O'quvchilarni boshqa guruhga ko'chirish</b> bilan o'tkazing.` : ""}`);
     if (w.flow !== "setup") return w.type === "new" ? finishWizard(env, w) : askNextLink(env, w);
     return wizardNext(env, w);
   }
