@@ -184,6 +184,21 @@ function aiUsageView(u){ // {feature: n, "#k1|model|ok": n}
   const keys = {}; for (const [k, v] of Object.entries(u)) if (k.startsWith("#")) { const [ki, model, st] = k.slice(2).split("|"); const o = keys[ki] = keys[ki] || {ok: 0, limit: 0, err: 0, m: {}}; o[st] += v; if (st === "ok") o.m[model] = (o.m[model] || 0) + v; }
   return {total: feat.reduce((a, b) => a + b[1], 0), feat, keys};
 }
+/* 🧸 Kids rejimi (guruh sozlamasi): bolajon ohang — AI promptlariga qo'shimcha; Classic guruhlarda hech narsa o'zgarmaydi */
+const isKids = g => !!(g && g.kind === "kids");
+const KIDS_TONE = `
+
+KIDS MODE — VERY IMPORTANT: the student is a CHILD (about 6–12 years old) in a kids English group (books like Round-Up, Family and Friends, Smart Junior; grammar, words, reading aloud, poems, songs). Every Uzbek (and English) text you write for the student must sound like a kind, playful primary-school teacher talking to a little child:
+- very short, simple sentences (max 8–10 words); simple everyday Uzbek words a child knows;
+- no exam talk (no CEFR, bands, Task/Part, "ball tushadi"); no difficult grammar terms — if a rule is needed, explain it in a child's words with a tiny example about toys, animals, family, school or food (e.g. "bitta olma — an apple, ko'p olma — apples");
+- lots of warm, specific praise and 1–3 fun emoji (⭐🌟🎉🐣🚀🦁); never scold, shame or compare with other children; a mistake is a "keling, birga qaraymiz" moment;
+- one small tip at a time; exercises must be tiny and easy (1 short sentence each).
+All other instructions above (never give away answers, JSON format, fields, limits) still apply.`;
+const KIDS_HW = `
+
+KIDS GROUP: this is a children's group. Teachers write tasks in many free styles, e.g. "Workbook 23-bet 2-mashq", "Round-Up unit 5 ex 3", "Family and Friends AB p.40", "so'zlarni daftarga 3 martadan yozing", "she'rni yodlang", "kitobdan ovoz chiqarib o'qing va audio tashlang", "rasm chizib bo'yang", "qo'shiqni o'rganing", "so'zlarni yodlang". Map them: written work in a notebook/workbook/worksheet, copying words, drawing/colouring → photo; reading aloud / poem / song / dialogue that must be SENT → voice; learn by heart / will be asked in class (no sending) → in_class; a video they must send → video. Kids books (Round-Up, Family and Friends, Smart Junior, etc.) are NOT "foundation": leave "book" empty for them. Keep the teacher's own words (page/unit/exercise numbers) in "title".`;
+const kSys = (sys, g) => isKids(g) ? sys + KIDS_TONE : sys;
+const kStars = p => { const n = Math.max(0, Math.min(5, Math.round((+p || 0) * 5))); return "⭐".repeat(n) + "☆".repeat(5 - n); }; // Kids: ball + yulduzcha
 async function gemini(env, sys, parts, schema, temp=0.2, lite=false){
   const TAG = aiTag(sys);
   const main = [env.MODEL, "gemini-2.5-flash", "gemini-3.5-flash", "gemini-2.5-flash-lite", "gemini-3.5-flash-lite"], light = [env.LITE_MODEL, "gemini-3.5-flash-lite", "gemini-2.5-flash-lite", env.MODEL, "gemini-2.5-flash", "gemini-3.5-flash"];
@@ -456,10 +471,10 @@ const TPL = {
   praise: ["🔥 {n}, zo'r!", "🏆 {n}, a'lo!", "👏 {n}, barakalla!", "🚀 {n}, ajoyib ish!", "💯 {n}, kuchli natija! 💪", "🌟 {n}, juda yaxshi!", "✅ {n}, hammasi joyida!"]
 };
 const cap1 = t => String(t || "").replace(/^\s*\S/, c => c.toUpperCase());
-async function radarText(env, type, name, facts, ai){
+async function radarText(env, type, name, facts, ai, g){
   if (!ai && TPL[type]) { const a = TPL[type]; return a[Math.floor(Math.random() * a.length)].replace("{n}", first(name)) + (facts ? "\n📋 " + cap1(facts) : ""); } // AI ishlatilmaydi — limitni tejash
   try {
-    const r = await gemini(env, RADAR_SYS, [{text: `Type: ${type}\nStudent: ${first(name)}\nFacts: ${facts}`}], {type:"OBJECT",properties:{text:STR},required:["text"]}, 1.0, true);
+    const r = await gemini(env, kSys(RADAR_SYS, g), [{text: `Type: ${type}\nStudent: ${first(name)}\nFacts: ${facts}`}], {type:"OBJECT",properties:{text:STR},required:["text"]}, 1.0, true);
     if (r.text && r.text.length > 10) return r.text.slice(0, 600);
   } catch (e) {}
   const a = FALLBACK[type] || FALLBACK.encourage; return a[Math.floor(Math.random() * a.length)].replace("{n}", first(name)).replace("{x}", facts).replace("{t}", "");
@@ -549,7 +564,7 @@ async function shadowQueue(env){ if (env.__kvfull) return; // har daqiqa: tugall
     const q0 = await J(env, "shq", []); const qs = new Set(q0); let added = 0; const hpc = {};
     for (const j of await shjList(env, "shj:")) { if (qs.has(j.name)) continue;
         if (j.st === "done" || j.n > 60 || Date.now() - (j.c || 0) > (j.am ? 50 : 20) * 3600e3) continue; // asosiy navbat tashlab yuboradiganlarini qaytarmaymiz (aks holda har daqiqa 2 ta bekor yozuv)
-        if (hpc[j.g] === undefined) hpc[j.g] = await J(env, "hp:" + j.g, null); const hpj = hpc[j.g]; // faqat JORIY vazifaga tegishli audio (eski vazifa audiolari yangi vazifaga qo'shilmasin)
+        const hck = j.g + ":" + j.s; if (hpc[hck] === undefined) hpc[hck] = await hpFor(env, j.g, j.s); const hpj = hpc[hck]; // faqat JORIY vazifaga tegishli audio (eski vazifa audiolari yangi vazifaga qo'shilmasin)
         if (hpj && j.d && j.d * 1000 < hpj.at - 6 * 3600e3) continue;
         q0.push(j.name); qs.add(j.name); added++; }
     if (added) await PUT(env, "shq", q0.slice(-250)); }
@@ -559,7 +574,7 @@ async function shadowQueue(env){ if (env.__kvfull) return; // har daqiqa: tugall
     if (job.st === "night" && L(Date.now()).getUTCHours() >= 8) continue; // kunduzi qabul qilinganlar — faqat kechasi (00:00–08:00)
     if (Date.now() - job.t < (job.n <= 3 ? 45e3 : job.n <= 10 ? 5 * 60e3 : 20 * 60e3)) continue;
     if (job.st !== "night" && job.am === undefined && isQuiet(Date.now()) && (job.t === 0 || Date.now() - (job.c || job.t) > 30 * 60e3)) continue; // tungi 00–06: eski audiolar ertalab tekshiriladi (o'quvchini uyg'otmaslik) // AI band bo'lsa — tobora siyrakroq qayta urinish
-    const g = gs.find(x => x.id === job.gid), s = studs.find(x => x.id === job.sid), hp = g && await J(env, "hp:" + g.id, null);
+    const g = gs.find(x => x.id === job.gid), s = studs.find(x => x.id === job.sid), hp = g && s && await hpFor(env, g, s.id);
     if (!g || !s || !hp) { await PUT(env, "shq", (await J(env, "shq", [])).filter(x => x !== jk)); continue; }
     job.n++; job.t = Date.now(); await PUT(env, jk, job, {expirationTtl: 3 * 86400});
     try { await runShadow(env, jk, job, g, hp, s); } catch (e) { console.log("shq", e.message); }
@@ -825,7 +840,7 @@ async function spkTurn(env, g, s, ses, msg){
   const a = await tgFileB64(env, media.file_id, 8e6); if (!a) { ses.st = "wait"; await PUT(env, spsK(s.id), ses, {expirationTtl: 2 * 86400}); return toTopic(env, g.id, ses.th, "⚠️ Audio juda uzun — 2 daqiqagacha javob yuboring."); }
   const hold = ses.lvl > ses.best ? ses.best : Math.max(0, ses.lvl - (ses.fails >= 1 ? 1 : 0));
   const hist = ses.hist.map((h, i) => `Q${i + 1} [${LVL[h.l]}]: ${h.q}\nStudent: ${h.tr}`).join("\n");
-  let r; try { r = await gemini(env, SPK_SYS, [{text: `TARGET level: ${LVL[ses.lvl]}\nHOLD_LEVEL: ${LVL[hold]}\nConversation so far:\n${hist || "(none)"}\nLAST question [${LVL[ses.lvl]}]: ${ses.q}\nStudent's voice answer:`}, {inline_data: {mime_type: audioMime(media, a.path), data: a.data}}], SPK_SCHEMA, 0.7, true); }
+  let r; try { r = await gemini(env, kSys(SPK_SYS, g), [{text: `TARGET level: ${LVL[ses.lvl]}\nHOLD_LEVEL: ${LVL[hold]}\nConversation so far:\n${hist || "(none)"}\nLAST question [${LVL[ses.lvl]}]: ${ses.q}\nStudent's voice answer:`}, {inline_data: {mime_type: audioMime(media, a.path), data: a.data}}], SPK_SCHEMA, 0.7, true); }
   catch (e) { ses.st = "wait"; await PUT(env, spsK(s.id), ses, {expirationTtl: 2 * 86400}); return toTopic(env, g.id, ses.th, "⏳ AI hozir band — 1 daqiqadan keyin javobingizni qayta yuboring."); }
   const q = Math.round(+r.quality || 0), pass = r.answered && q >= 65 && !r.struggle;
   ses.hist.push({q: ses.q, l: ses.lvl, tr: clean(r.transcript, 600), qu: q, ls: r.level_shown, ok: pass, m: (r.mistakes || []).slice(0, 3)});
@@ -839,7 +854,7 @@ async function spkEnd(env, g, s, ses, why){
   ses.st = "done"; await PUT(env, spsK(s.id), ses, {expirationTtl: 2 * 86400});
   await PUT(env, "spl", (await J(env, "spl", [])).filter(x => x !== s.id));
   if (ses.hist.length < 2) return toTopic(env, g.id, ses.th, `⏹ Suhbat to'xtatildi${why ? " (" + why + ")" : ""}. Qayta boshlash uchun o'qituvchingizdan so'rang 🙂`);
-  let e; try { e = await gemini(env, SPK_END_SYS, [{text: ses.hist.map((h, i) => `Q${i + 1} [target ${LVL[h.l]}]: ${h.q}\nStudent: ${h.tr}\nquality ${h.qu}, showed ${h.ls}${h.m.length ? ", mistakes: " + h.m.map(m => m.wrong + " → " + m.correct).join("; ") : ""}`).join("\n\n")}], SPK_END_SCHEMA, 0.3, true); }
+  let e; try { e = await gemini(env, kSys(SPK_END_SYS, g), [{text: ses.hist.map((h, i) => `Q${i + 1} [target ${LVL[h.l]}]: ${h.q}\nStudent: ${h.tr}\nquality ${h.qu}, showed ${h.ls}${h.m.length ? ", mistakes: " + h.m.map(m => m.wrong + " → " + m.correct).join("; ") : ""}`).join("\n\n")}], SPK_END_SCHEMA, 0.3, true); }
   catch (x) { e = {level: LVL[ses.best], strong_uz: "", weak_uz: [], tips_uz: []}; }
   const lv = LVL.includes(e.level) ? e.level : LVL[ses.best];
   const mis = ses.hist.flatMap(h => h.m).filter((m, i, a) => m.wrong && a.findIndex(y => nn(y.wrong) === nn(m.wrong)) === i).slice(0, 3);
@@ -881,10 +896,10 @@ async function spkSweep(env){ if (env.__kvfull) return; // har daqiqa: javob kut
 }
 
 /* ---------------- Dars oxirida bitta umumiy feedback (tugma) ---------------- */
-async function fbText(env, type, name, facts){
-  try { const r = await gemini(env, FB_SYS, [{text: `Type: ${type}\nStudent: ${first(name)}\nFacts: ${facts}`}], {type:"OBJECT",properties:{text:STR},required:["text"]}, 1.0, true);
+async function fbText(env, type, name, facts, g){
+  try { const r = await gemini(env, kSys(FB_SYS, g), [{text: `Type: ${type}\nStudent: ${first(name)}\nFacts: ${facts}`}], {type:"OBJECT",properties:{text:STR},required:["text"]}, 1.0, true);
     if (r.text && r.text.length > 20) return r.text.slice(0, 700); } catch (e) {}
-  return radarText(env, type, name, facts, true);
+  return radarText(env, type, name, facts, true, g);
 }
 async function dayFeedback(env, g, d, dl = Infinity){
   d = d || dayKey(); const day = await J(env, `gr:${g.id}:${d}`, {}); const studs = await getStudents(env);
@@ -902,7 +917,7 @@ async function dayFeedback(env, g, d, dl = Infinity){
     const R = Object.values(rec.res || {}); const facts2 = [facts, ...R.map(x => x.f)].filter(Boolean).join("; "); // Results topic'idagi testlar ham shu bitta xabarga
     const hw = await hwOf(s); const facts3 = [facts2, hw && hw.fact].filter(Boolean).join("; ");
     const rs = R.map(x => x.ty === "praise" ? 5 : x.ty === "scold" ? 1.5 : 3); const a = avg([...ls, ...rs, ...(hw ? hw.sc : [])]); const type = a === null ? "praise" : a >= 4 ? "praise" : a <= 2 ? "scold" : "encourage";
-    const ft = await fbText(env, type, s.name, facts3); const rr = await toTopic(env, g.id, s.thread, H(ft).replace(/&lt;(\/?)b&gt;/g, "<$1b>") + (hw ? "\n\n" + hw.line : ""));
+    const ft = await fbText(env, type, s.name, facts3, g); const rr = await toTopic(env, g.id, s.thread, H(ft).replace(/&lt;(\/?)b&gt;/g, "<$1b>") + (hw ? "\n\n" + hw.line : ""));
     if (!rr || !rr.ok) { left.push(s.name); continue; } // yuborilmadi — keyinroq qayta urinadi
     sent[sid] = rec.v; done.push(s.name);
     await PUT(env, sk, sent, {expirationTtl: 7 * 86400});
@@ -989,7 +1004,7 @@ async function rpSend(env, g, rp, dl = Infinity){ // qayta boshlansa — yuboril
   const studs = await getStudents(env); let left = 0;
   for (const x of await rpFacts(env, g, rp)) { if (!x.type) continue; const s = studs.find(y => y.id === x.sid); if (!s || !s.thread || rp.sentTo.includes(s.id)) continue;
     if (Date.now() > dl) { left++; continue; }
-    await toTopic(env, g.id, s.thread, await radarText(env, x.type, s.name, x.facts, true)); rp.sentTo.push(s.id); await PUT(env, rpKey(g.id, rp.mid), rp, {expirationTtl: 30 * 86400}); }
+    await toTopic(env, g.id, s.thread, await radarText(env, x.type, s.name, x.facts, true, g)); rp.sentTo.push(s.id); await PUT(env, rpKey(g.id, rp.mid), rp, {expirationTtl: 30 * 86400}); }
   if (left) return {n: rp.sentTo.length, left};
   const n = rp.sentTo.length; rp.st = "sent"; await PUT(env, rpKey(g.id, rp.mid), rp, {expirationTtl: 30 * 86400});
   const hist = await J(env, "rh:" + g.id, []); const sc = {}; rp.rows.forEach(x => sc[x.sid] = x.v.reduce((a, b) => a + b, 0));
@@ -1029,6 +1044,7 @@ async function pendShadow(env, gid, sid){ // qabul qilingan, lekin hali tekshiri
   try { for (const j of await shjList(env, "shj:" + gid + ":")) if (j.s === sid && j.st !== "done") out.push((j.d || 0) * 1000); } catch (_) {}
   return out; }
 async function hwStatus(env, g, s, hpC, hwsC, now){ // shu darsgacha muddati tugagan uyga vazifalar holati
+  hpC = await hpFor(env, g, s.id, hpC === undefined ? null : hpC); // shaxsiy vazifasi bo'lsa — o'shani
   let T = []; try { const pend = hpC && hpC.items && hpC.items.some(i => i.type === "shadowing") ? await pendShadow(env, g.id, s.id) : []; // topshirilgan, ammo tekshirilmagan audio "bajarilmagan" deb ko'rsatilmasin
     T = (await digestTasks(env, g, s, hpC, hwsC, now, pend)).filter(x => x.due && x.due <= now + 30 * 60e3); } catch (_) {}
   if (!T.length) { const p = await getProfile(env, s.id); const h = (p.hwc || []).slice(-1)[0]; if (h && now - h.at < 5 * 864e5 && h.total) return {line: `📋 Uyga vazifa: ${h.done}/${h.total} bajarilgan`, fact: `Uyga vazifa: ${h.total} tadan ${h.done} tasi bajarilgan`, sc: [5 * h.done / h.total]}; return null; }
@@ -1053,7 +1069,7 @@ async function roleOf(env, uid){
   const t = (await getTeachers(env)).find(x => String(x.tg) === uid); return t ? {admin: false, uid, t, name: t.name} : null;
 }
 const canG = (r, g) => !!(r && g && (r.admin || (r.t.groups || []).includes(g.id)));
-async function staffIds(env, g){ const ts = (await getTeachers(env)).filter(t => t.tg && (t.groups || []).includes(g.id)).map(t => String(t.tg)); return [...new Set([String(env.OWNER_ID), ...ts])]; }
+async function staffIds(env, g){ const ts = (await getTeachers(env)).filter(t => t.tg && (t.groups || []).includes(g.id)).map(t => String(t.tg)); return g.solo && ts.length ? [...new Set(ts)] : [...new Set([String(env.OWNER_ID), ...ts])]; } // solo: faqat biriktirilgan o'qituvchi
 const pm = (env, uid, text, extra) => say(env, uid, text, extra);
 function newCode(ts, env){ let c; do { c = String(100000 + Math.floor(Math.random() * 900000)); } while (ts.some(t => t.code === c) || c === env.TEACHER_CODE); return c; }
 
@@ -1107,7 +1123,7 @@ function hpDue(g, postAt, it){
 async function hpParse(env, g, text, postAt, fix){
   const today = dayKey(postAt);
   const ctx = `Post date: ${today} (${DAY_EN[wdOf(today)]}). Lesson days: ${(g.days || []).map(d => DAY_EN[d]).join(", ") || "unknown"}.\n\nPOST:\n${clean(text, 3000)}` + (fix ? `\n\nTEACHER'S CORRECTION (apply it, it overrides the post):\n${clean(fix, 800)}` : "");
-  const r = await gemini(env, HP_SYS, [{text: ctx}], HP_SCHEMA, 0.1, true);
+  const r = await gemini(env, isKids(g) ? HP_SYS + KIDS_HW : HP_SYS, [{text: ctx}], HP_SCHEMA, 0.1, true);
   const askIn = it => /dialog|suhbat|yodla|retell|role.?play|so'raladi/i.test(it.title || "") && !/yubor|tashla|ovozli|audio|record|yozib/i.test(it.title || ""); // darsda so'raladigan — yuboriladigan emas
   return (r.items || []).slice(0, 15).map((it, i) => ({id: "i" + (i + 1), title: clean(it.title, 90), type: askIn(it) && (it.type === "voice" || it.type === "video") ? "in_class" : HP_TYPES.includes(it.type) ? it.type : "in_class", count: Math.max(1, Math.min(10, +it.count || 1)),
     due: SUBMIT(it.type) ? hpDue(g, postAt, it) : null, _ai: it})).map(({_ai, ...it}) => { let ids = bkIdsFrom(it.title, g.book); const abk = /found|fund|fond|mmf|master|red|yellow|qizil|sariq/i.test(_ai.book || "") ? _ai.book : g.book === "M" ? "master" : g.book === "F" ? "foundation" : "";
@@ -1121,11 +1137,23 @@ const hpLessonStart = (g, hp) => atLocal(dayKey(nextLesson(g, dayKey(hp.at))), l
 const HP_RES_AFTER = 30 * 60e3;
 const hpEnd = (g, hp) => Math.max(...hp.items.filter(i => i.due).map(i => i.due), nextLesson(g, dayKey(hp.at)));
 async function hpConfirm(env, g, hp){
-  if (hp.items.some(i => i.type === "shadowing")) { const rf = await hpRefs(env, g.id, hp); if (rf.length > (hp.refs || []).length) { hp.refs = rf; await PUT(env, "hp:" + g.id, hp, {expirationTtl: 30 * 86400}); } } // forward qilingan asl audiolarni to'liq ko'rsatish
-  return pm(env, hp.by, `📋 <b>${H(g.title)} — Homework</b> (${ddmm(hp.at)})\n\n${hpTable(hp)}\n\n🗓 Topshirish ${DAY_UZ[wdOf(dayKey(hpEnd(g, hp)))]} ${ddmm(hpEnd(g, hp))} ${hhmm(hpEnd(g, hp))} gacha qabul qilinadi.\n<i>15 daqiqada tasdiqlamasangiz, o'zi ishga tushadi.</i>`,
-    kb([[{text: "✅ To'g'ri", callback_data: "hpok:" + g.id}, {text: "✏️ Tuzatish", callback_data: "hped:" + g.id}], [{text: "🗑 Bekor qilish (nazorat qilinmasin)", callback_data: "hpdel:" + g.id}]]));
+  if (hp.items.some(i => i.type === "shadowing")) { const rf = await hpRefs(env, g.id, hp); if (rf.length > (hp.refs || []).length) { hp.refs = rf; await PUT(env, hpKeyOf(g.id, hp), hp, {expirationTtl: 30 * 86400}); } } // forward qilingan asl audiolarni to'liq ko'rsatish
+  return pm(env, hp.by, `📋 <b>${H(g.title)} — Homework</b> (${ddmm(hp.at)})${hp.sid ? `\n👤 <b>Shaxsiy: ${H(hp.sname || "o'quvchi")}</b> — faqat shu o'quvchi uchun (qolganlar umumiy vazifani bajaradi)` : ""}\n\n${hpTable(hp)}\n\n🗓 Topshirish ${DAY_UZ[wdOf(dayKey(hpEnd(g, hp)))]} ${ddmm(hpEnd(g, hp))} ${hhmm(hpEnd(g, hp))} gacha qabul qilinadi.\n<i>15 daqiqada tasdiqlamasangiz, o'zi ishga tushadi.</i>`,
+    kb([[{text: "✅ To'g'ri", callback_data: hpCb("hpok", g, hp)}, {text: "✏️ Tuzatish", callback_data: hpCb("hped", g, hp)}], [{text: "🗑 Bekor qilish (nazorat qilinmasin)", callback_data: hpCb("hpdel", g, hp)}]]));
 }
 const hsubKey = (hp, sid) => `hs:${hp.id}:${sid}`;
+/* Shaxsiy Homework: o'qituvchi #Homework'ni o'quvchining O'Z topic'iga yozsa — faqat shu o'quvchiniki (hps:<gid>:<sid>).
+   Shaxsiysi bor o'quvchi o'shani bajaradi (tugamaguncha yoki undan keyin yangi umumiy vazifa kelmaguncha); qolganlar — umumiy Homework topic'idagi vazifani. */
+const hpsK = (gid, sid) => `hps:${gid}:${sid}`;
+const hpKeyOf = (gid, hp) => hp && hp.sid ? hpsK(gid, hp.sid) : "hp:" + gid;
+const hpCb = (a, g, hp) => hp && hp.sid ? `${a}:${hp.sid}:${g.id}` : `${a}:${g.id}`; // callback: shaxsiy bo'lsa "a:<sid>:<gid>"
+async function hpsIdx(env, gid){ const c = env.__hpsiC || (env.__hpsiC = {}); const e = c[gid]; if (e && Date.now() - e.t < 15e3) return e.L; const L = await J(env, "hpsi:" + gid, []); c[gid] = {t: Date.now(), L}; return L; }
+async function hpsIdxSet(env, gid, L){ await PUT(env, "hpsi:" + gid, L); (env.__hpsiC || (env.__hpsiC = {}))[gid] = {t: Date.now(), L}; }
+async function hpFor(env, g, sid, grp){ // o'quvchining amaldagi Homework'i (shaxsiy yoki umumiy)
+  const gid = g && g.id ? g.id : g; if (grp === undefined) grp = await J(env, "hp:" + gid, null); if (!sid || !(await hpsIdx(env, gid)).includes(sid)) return grp;
+  const p = await J(env, hpsK(gid, sid), null); return p && (p.st !== "done" || !grp || grp.at < p.at) ? p : grp; }
+async function hpStuds(env, g, hp){ const all = (await getStudents(env)).filter(s => s.gid === g.id); if (hp && hp.sid) return all.filter(s => s.id === hp.sid);
+  const out = []; for (const s of all) { const x = await hpFor(env, g, s.id, hp); if (!x || !hp || x.id === hp.id) out.push(s); } return out; } // shaxsiy vazifasi bor o'quvchilar umumiy hisobga kirmaydi
 async function hpProgress(env, g, hp, s, prof){
   const sub = await J(env, hsubKey(hp, s.id), {it: {}}); prof = prof || await getProfile(env, s.id);
   const res = {};
@@ -1147,14 +1175,16 @@ async function hpProgress(env, g, hp, s, prof){
   return res;
 }
 async function hpSummary(env, g, hp, final){
-  const studs = (await getStudents(env)).filter(s => s.gid === g.id); const items = hp.items.filter(i => SUBMIT(i.type));
-  let t = `📊 <b>${final ? "YAKUNIY NATIJA" : "HOLAT"} — ${H(g.title)}</b>\n📋 Homework ${ddmm(hp.at)}\n` + items.map((it, i) => `${i + 1}. ${HP_ICON[it.type]} ${H(it.title)}`).join("\n") + "\n\n";
+  const studs = await hpStuds(env, g, hp); const items = hp.items.filter(i => SUBMIT(i.type));
+  const own = hp.sid ? [] : (await getStudents(env)).filter(s => s.gid === g.id && !studs.some(x => x.id === s.id)); // shaxsiy vazifadagilar
+  let t = `📊 <b>${final ? "YAKUNIY NATIJA" : "HOLAT"} — ${H(g.title)}</b>\n📋 Homework ${ddmm(hp.at)}${hp.sid ? ` · 👤 shaxsiy: ${H(hp.sname || "")}` : ""}\n` + items.map((it, i) => `${i + 1}. ${HP_ICON[it.type]} ${H(it.title)}`).join("\n") + "\n\n";
   let full = 0;
   for (const [i, s] of studs.entries()) {
     const pr = await hpProgress(env, g, hp, s); const done = items.filter(it => pr[it.id].ok).length; if (done === items.length) full++;
     const cell = it => { const x = pr[it.id]; return `${HP_ICON[it.type]}${x.ok ? (x.late ? "⏰" : "✅") : x.n ? `🟡${x.n}/${x.need}` : "❌"}${(x.ok || it.type === "bk") && x.info ? ` ${x.info}` : ""}`; };
     t += `${i + 1}. ${H(s.name)} — ${items.map(cell).join(" · ")} · <b>${done}/${items.length}</b>\n`;
   }
+  if (own.length) t += `\n👤 Shaxsiy vazifada: ${own.map(s => H(first(s.name))).join(", ")}\n`;
   return t + `\n📌 To'liq bajardi: <b>${full}/${studs.length}</b>\n✅ vaqtida · ⏰ kech, ammo topshirdi · 🟡 chala · ❌ topshirmadi`;
 }
 
@@ -1197,7 +1227,7 @@ async function checkShadowing(env, g, hp, s, msg, studs){
   if (!parts.length) parts.push({text: "(No original audio is available — judge only pronunciation and fluency; ref=0, coverage = estimate of how complete and natural the passage sounds.)"});
   if (s.vf && s.vf !== media.file_id) { const old = await tgFileB64(env, s.vf, 4e6); if (old) { parts.push({text: "EARLIER recording of the same student (voice comparison only):"}); parts.push({inline_data: {mime_type: "audio/ogg", data: old.data}}); } }
   parts.push({text: `STUDENT recording${msg.caption ? ` (caption: "${clean(msg.caption, 80)}")` : ""}:`}); parts.push({inline_data: {mime_type: audioMime(media, mine.path), data: mine.data}});
-  let r; try { r = await gemini(env, SH_SYS, parts, SH_SCHEMA, 0.1); } catch (e) { if (!msg._notified) await reply("⏳ AI hozir band — shadowing'ingiz navbatga qo'yildi. AI bo'shashi bilan o'zim tekshirib, javobini shu yerga yozaman 📡"); const x = new Error("busy"); x.busy = true; throw x; }
+  let r; try { r = await gemini(env, kSys(SH_SYS, g), parts, SH_SCHEMA, 0.1); } catch (e) { if (!msg._notified) await reply("⏳ AI hozir band — shadowing'ingiz navbatga qo'yildi. AI bo'shashi bilan o'zim tekshirib, javobini shu yerga yozaman 📡"); const x = new Error("busy"); x.busy = true; throw x; }
   const cov = Math.round(Math.max(0, Math.min(100, +r.coverage || 0))), pron = Math.round(Math.max(0, Math.min(100, +r.pron || 0))), flu = Math.round(Math.max(0, Math.min(100, +r.fluency || 0)));
   let refName = r.ref > 0 && refs[r.ref - 1] ? refs[r.ref - 1].name : (msg.caption || "");
   const sus = !!(r.other_person || fromChannel);
@@ -1370,12 +1400,14 @@ async function groupMenu(env, r, g, edit){
     `📚 Asosiy kitob: ${g.book ? BK_GB[g.book] : "tanlanmagan"}\n` + `Results: ${g.res ? "✅" : "❌"} · Davomat: ${g.dav ? "✅" : "❌"} · Kun e'tirozi: ${g.kun ? "✅" : "❌"} · Homework: ${g.hwt ? "✅" : "—"}`;
   return edit ? tg(env, "editMessageText", {chat_id: r.uid, message_id: edit, text, parse_mode: "HTML", ...groupKb(g, r)}) : pm(env, r.uid, text, groupKb(g, r));
 }
-const settingsText = g => `⚙️ <b>${H(g.title)}</b> — sozlamalar\n\n📚 Asosiy kitob: <b>${g.book ? BK_GB[g.book] : "tanlanmagan"}</b>\n<i>#Homework'da kitob nomi yozilmasa, bot shu kitobni oladi. Nomi yozilsa — yozilgani.</i>`;
+const settingsText = g => `⚙️ <b>${H(g.title)}</b> — sozlamalar\n\n📚 Asosiy kitob: <b>${g.book ? BK_GB[g.book] : "tanlanmagan"}</b>\n<i>#Homework'da kitob nomi yozilmasa, bot shu kitobni oladi. Nomi yozilsa — yozilgani.</i>\n\n${isKids(g) ? "🧸 Guruh turi: <b>Kids</b> — bot bolajon ohangda gapiradi, natija ball + ⭐ bilan." : "🎓 Guruh turi: <b>Classic</b> — hozirgidek."}\n📨 Hisobot va eslatmalar: <b>${g.solo ? "faqat biriktirilgan o'qituvchiga" : "biriktirilgan o'qituvchi + bosh admin"}</b>`;
 function settingsKb(g){
   const bb = (k, t) => ({text: (g.book === k || (!g.book && k === "0") ? "✅ " : "") + t, callback_data: "gbk:" + k + ":" + g.id});
   return kb([[bb("M", "📕 Master"), bb("F", "📗 Foundation"), bb("0", "✖️ Yo'q")], [{text:"🔗 Kun e'tirozi topic", callback_data:"w:kun:" + g.id}], [{text:"🔗 Results topic", callback_data:"w:res:" + g.id}], [{text:"🔗 Davomat topic", callback_data:"w:dav:" + g.id}], [{text:"🔗 Homework topic", callback_data:"w:hwt:" + g.id}],
     [{text:"👥 O'quvchilar qo'shish", callback_data:"w:list:" + g.id}], [{text:"🔗 Ulanmagan topiclarni ulash", callback_data:"w:links:" + g.id}], [{text:"🆕 Topicsiz o'quvchilarga topic ochish", callback_data:"mkt:" + g.id}],
-    [{text: g.quiet ? "🔔 Eslatmalarni yoqish" : "🔕 Eslatmalarni o'chirish", callback_data:"quiet:" + g.id}], [{text:"⬅️ Orqaga", callback_data:"g:" + g.id}]]);
+    [{text: g.quiet ? "🔔 Eslatmalarni yoqish" : "🔕 Eslatmalarni o'chirish", callback_data:"quiet:" + g.id}],
+    [{text: (isKids(g) ? "" : "✅ ") + "🎓 Classic", callback_data:"gkind:c:" + g.id}, {text: (isKids(g) ? "✅ " : "") + "🧸 Kids", callback_data:"gkind:k:" + g.id}],
+    [{text: g.solo ? "📨 Hisobotlar: faqat biriktirilgan o'qituvchiga ✅" : "📨 Hisobotlar: bosh admin ham oladi", callback_data:"gsolo:" + g.id}], [{text:"⬅️ Orqaga", callback_data:"g:" + g.id}]]);
 }
 const ASK = {
   kun: "📌 <b>Kun e'tirozi</b> topic linkini yuboring.\n\n<i>Topic nomini bosib turing (telefonda) yoki o'ng tugma (kompyuterda) → «Copy link».</i>",
@@ -1490,7 +1522,7 @@ async function onPrivate(env, msg){
   if (/^\/debug/.test(text) && r.admin) { // diagnostika: holat + cron'ni hozir ishga tushirish
     let t = "🛠 <b>Diagnostika</b>\n";
     for (const g of await getGroups(env)) { const hp = await J(env, "hp:" + g.id, null);
-      t += `\n<b>${H(g.title)}</b> (${g.id}) hwt=${g.hwt || "-"} dav=${g.dav || "-"} days=${(g.days || []).join(",") || "-"}\n hp: ${hp ? `st=${hp.st} items=${hp.items.length} retry=${hp.retry || 0} refs=${(hp.refs || []).length} at=${ddmm(hp.at)} ${hhmm(hp.at)}${hp.err ? "\n err: " + H(hp.err) : ""}` : "yo'q"}\n`; }
+      t += `\n<b>${H(g.title)}</b> (${g.id}) hwt=${g.hwt || "-"} dav=${g.dav || "-"} days=${(g.days || []).join(",") || "-"} 👤shaxsiy=${(await hpsIdx(env, g.id)).length}\n hp: ${hp ? `st=${hp.st} items=${hp.items.length} retry=${hp.retry || 0} refs=${(hp.refs || []).length} at=${ddmm(hp.at)} ${hhmm(hp.at)}${hp.err ? "\n err: " + H(hp.err) : ""}` : "yo'q"}\n`; }
     { const gs0 = await J(env, "ghst", null); t += `\n🖼 Feedback render chaqiruvi: ${gs0 ? (gs0.ok ? "✅ ishlayapti (" + ddmm(gs0.t) + " " + hhmm(gs0.t) + ")" : "❌ " + H(gs0.why)) : "hali chaqirilmagan"} · navbatda ${(await J(env, "rnd", [])).length} ta natija`; }
     { const ae = await J(env, "aierr", null); t += `\n\n🤖 AI kalitlari: ${gKeys(env).length} ta${ae ? `\n ⚠️ oxirgi AI muammo (${hhmm(ae.t)}, bugun ${ae.n} marta): ${H(ae.m.slice(0, 200))}` : " · muammo yo'q"}`; }
     { const le = await J(env, "lasterr", null); t += le ? `\n\n🧯 Oxirgi ichki xato (${ddmm(le.t)} ${hhmm(le.t)}):\n<code>${H(le.m.slice(0, 300))}</code>` : "\n\n🧯 Ichki xato yo'q"; }
@@ -1538,10 +1570,10 @@ async function onPrivate(env, msg){
   }
   const gs = await getGroups(env); const g = gs.find(x => x.id === w.gid); if (!g || !canG(r, g)) { await wizDel(env, me); return; }
   if (w.step === "hpfix") {
-    const hp = await J(env, "hp:" + g.id, null); if (!hp) { await wizDel(env, me); return; }
+    const hk = w.sid ? hpsK(g.id, w.sid) : "hp:" + g.id; const hp = await J(env, hk, null); if (!hp) { await wizDel(env, me); return; }
     try { hp.items = await hpParse(env, g, hp.text, hp.at, [hp.fix, text].filter(Boolean).join("\n")); hp.fix = [hp.fix, text].filter(Boolean).join("\n"); }
-    catch (e) { if (!text) return; hp.fixq = text; await PUT(env, "hp:" + g.id, hp); await wizDel(env, me); return pm(env, me, "⏳ AI hozir band — tuzatishingizni saqladim, 5 daqiqa ichida o'zim qayta o'qib, yangi ro'yxatni yuboraman."); }
-    hp.st = "draft"; hp.at2 = Date.now(); await PUT(env, "hp:" + g.id, hp); await wizDel(env, me); return hpConfirm(env, g, hp);
+    catch (e) { if (!text) return; hp.fixq = text; await PUT(env, hk, hp); await wizDel(env, me); return pm(env, me, "⏳ AI hozir band — tuzatishingizni saqladim, 5 daqiqa ichida o'zim qayta o'qib, yangi ro'yxatni yuboraman."); }
+    hp.st = "draft"; hp.at2 = Date.now(); await PUT(env, hk, hp); await wizDel(env, me); return hpConfirm(env, g, hp);
   }
   if (["kun", "res", "dav", "hwt"].includes(w.step)) {
     const l = parseLink(text); if (!l) return pm(env, me, "❗ Link topilmadi. <code>https://t.me/c/…/…</code> ko'rinishidagi linkni yuboring.");
@@ -1698,16 +1730,20 @@ async function onCallback(env, cq){
   if (a === "gbk" && g) { if (b === "0") delete g.book; else if (BK_GB[b]) g.book = b; await PUT(env, "groups", gs); return tg(env, "editMessageText", {chat_id: chat, message_id: mid, text: settingsText(g), parse_mode: "HTML", ...settingsKb(g)}); }
   if (a === "hpbk" && g && BK_GB[b]) { g.book = b; await PUT(env, "groups", gs); const hp = await J(env, "hp:" + g.id, null); let got = [];
     if (hp && hp.st !== "done") { hpRemap(hp, b); await PUT(env, "hp:" + g.id, hp, {expirationTtl: 30 * 86400}); got = hp.bk || []; }
+    for (const sid of await hpsIdx(env, g.id)) { const p = await J(env, hpsK(g.id, sid), null); if (p && p.st !== "done") { hpRemap(p, b); await PUT(env, hpsK(g.id, sid), p, {expirationTtl: 30 * 86400}); got = [...new Set([...got, ...(p.bk || [])])]; } } // shaxsiy vazifalar ham
     const nm = []; for (const id of got.slice(0, 12)) { const it = await bkGet(env, id); if (it) nm.push("• " + H(bkName(it))); }
     return tg(env, "editMessageText", {chat_id: chat, message_id: mid, parse_mode: "HTML", text: `✅ <b>${H(g.title)}</b> — asosiy kitob: <b>${BK_GB[b]}</b>.\n${nm.length ? `\nBot endi bu mashqlarni taniydi:\n${nm.join("\n")}` : "\nHozirgi Homework'da tanilgan mashq topilmadi."}\n\n<i>O'zgartirish: ⚙️ Sozlamalar yoki /kitob.</i>`}); }
+  if (a === "gkind" && g) { if (c === g.id || b === "k" || b === "c") { if (b === "k") g.kind = "kids"; else delete g.kind; await PUT(env, "groups", gs); } return tg(env, "editMessageText", {chat_id: chat, message_id: mid, text: settingsText(g), parse_mode: "HTML", ...settingsKb(g)}); }
+  if (a === "gsolo" && g) { if (!g.solo && !(await getTeachers(env)).some(t => t.tg && (t.groups || []).includes(g.id))) return tg(env, "answerCallbackQuery", {callback_query_id: cq.id, text: "Avval bu guruhga o'qituvchi biriktiring (👩‍🏫 O'qituvchilar) — aks holda hisobotlar hech kimga bormaydi.", show_alert: true});
+    g.solo = !g.solo; await PUT(env, "groups", gs); return tg(env, "editMessageText", {chat_id: chat, message_id: mid, text: settingsText(g), parse_mode: "HTML", ...settingsKb(g)}); }
   if (a === "quiet" && g) { g.quiet = !g.quiet; await PUT(env, "groups", gs); return tg(env, "editMessageReplyMarkup", {chat_id: chat, message_id: mid, ...settingsKb(g)}); }
   if (a === "typ" && g) { const w = {uid: r.uid, gid: g.id, flow: "setup", type: b}; await PUT(env, wizK(r.uid), w); return wizardNext(env, w); }
   if (a === "w" && g) { const w = {uid: r.uid, gid: g.id, flow: "edit", step: b, type: b === "list" ? "old" : undefined}; await PUT(env, wizK(r.uid), w);
     if (b === "links") return askNextLink(env, w); return pm(env, r.uid, ASK[b]); }
-  if (a === "hpok" && g) { const hp = await J(env, "hp:" + g.id, null); if (!hp) return; hp.st = "active";
+  if (a === "hpok" && g) { const hk = c ? hpsK(g.id, b) : "hp:" + g.id; const hp = await J(env, hk, null); if (!hp) return; hp.st = "active";
     if (hp.items.some(i => i.type === "shadowing")) hp.refs = await hpRefs(env, g.id, hp); // barcha forward qilingan asl audiolarni qayta yig'ish (xulosa to'liq ko'rsatsin)
-    await PUT(env, "hp:" + g.id, hp, {expirationTtl: 30 * 86400});
-    return tg(env, "editMessageText", {chat_id: chat, message_id: mid, parse_mode: "HTML", text: `✅ <b>${H(g.title)}</b> — Homework nazoratga olindi.\n\n${hpTable(hp)}`}); }
+    await PUT(env, hk, hp, {expirationTtl: 30 * 86400});
+    return tg(env, "editMessageText", {chat_id: chat, message_id: mid, parse_mode: "HTML", text: `✅ <b>${H(g.title)}</b> — Homework nazoratga olindi.${hp.sid ? `\n👤 Shaxsiy: <b>${H(hp.sname || "")}</b>` : ""}\n\n${hpTable(hp)}`}); }
   if (a === "fb") { const g = gs.find(x => x.id === b); if (!g || !canG(r, g)) return;
     await tg(env, "editMessageText", {chat_id: chat, message_id: mid, parse_mode: "HTML", text: `⏳ <b>${H(g.title)}</b> — feedbacklar yozilmoqda…`});
     const x = await dayFeedback(env, g, null, Date.now() + 18e3);
@@ -1750,8 +1786,8 @@ Natijalar Results topic'idagi jadvalda yangilanib boradi.`}); }
     if (a === "rpno") { rp.st = "cancel"; await PUT(env, rpKey(g.id, c), rp, {expirationTtl: 30 * 86400}); await PUT(env, "rpl", (await J(env, "rpl", [])).filter(k => k !== rpKey(g.id, c)));
       return tg(env, "editMessageText", {chat_id: chat, message_id: mid, parse_mode: "HTML", text: `🗑 <b>${H(rp.title)}</b> — o'quvchilarga yuborilmaydi.`}); }
     const x = await rpSend(env, g, rp, Date.now() + 18e3); return tg(env, "editMessageText", {chat_id: chat, message_id: mid, parse_mode: "HTML", text: x.left ? `⏳ <b>${H(rp.title)}</b> — ${x.n} tasi yuborildi, qolgan ${x.left} tasi 5 daqiqa ichida yuboriladi (o'zim xabar beraman).` : `✅ <b>${H(rp.title)}</b> — ${x.n} ta o'quvchi topic'iga maqtov/tanbeh yuborildi.`}); }
-  if (a === "hpdel" && g) { await env.KV.delete("hp:" + g.id); return tg(env, "editMessageText", {chat_id: chat, message_id: mid, parse_mode: "HTML", text: `🗑 <b>${H(g.title)}</b> — bu Homework nazorat qilinmaydi. Keyingi #Homework postini bot yana o'qiydi.`}); }
-  if (a === "hped" && g) { await PUT(env, wizK(r.uid), {uid: r.uid, gid: g.id, step: "hpfix"}); return pm(env, r.uid, ASK.hpfix); }
+  if (a === "hpdel" && g) { if (c) { await env.KV.delete(hpsK(g.id, b)); await hpsIdxSet(env, g.id, (await hpsIdx(env, g.id)).filter(x => x !== b)); } else await env.KV.delete("hp:" + g.id); return tg(env, "editMessageText", {chat_id: chat, message_id: mid, parse_mode: "HTML", text: `🗑 <b>${H(g.title)}</b> — bu Homework nazorat qilinmaydi. Keyingi #Homework postini bot yana o'qiydi.`}); }
+  if (a === "hped" && g) { await PUT(env, wizK(r.uid), {uid: r.uid, gid: g.id, step: "hpfix", sid: c ? b : undefined}); return pm(env, r.uid, ASK.hpfix); }
   if (a === "skip") { const w = await wizGet(env, r.uid); if (!w) return; const studs = await getStudents(env); const s = studs.find(x => x.id === w.sid); if (s) { s.thread = 0; await PUT(env, "students", studs); } return askNextLink(env, w); }
   if (a === "wdone") { const w = await wizGet(env, r.uid); if (!w) return; return finishWizard(env, w); }
   if (!r.admin) return;
@@ -1761,7 +1797,7 @@ Natijalar Results topic'idagi jadvalda yangilanib boradi.`}); }
     ...kb([[{text:"🗑 Ha, butunlay o'chir", callback_data:"del3:" + g.id}], [{text:"Bekor qilish", callback_data:"g:" + g.id}]])});
   if (a === "del3" && g) {
     const studs = await getStudents(env); for (const s of studs.filter(x => x.gid === g.id)) await env.KV.delete("p:" + s.id);
-    await PUT(env, "students", studs.filter(x => x.gid !== g.id)); await PUT(env, "groups", gs.filter(x => x.id !== g.id)); await env.KV.delete("topics:" + g.id); await env.KV.delete("hp:" + g.id);
+    await PUT(env, "students", studs.filter(x => x.gid !== g.id)); await PUT(env, "groups", gs.filter(x => x.id !== g.id)); await env.KV.delete("topics:" + g.id); await env.KV.delete("hp:" + g.id); await env.KV.delete("hpsi:" + g.id);
     const ts = await getTeachers(env); ts.forEach(t => t.groups = (t.groups || []).filter(x => x !== g.id)); await PUT(env, "teachers", ts);
     await tg(env, "leaveChat", {chat_id: g.id});
     await tg(env, "editMessageText", {chat_id: chat, message_id: mid, text: `🗑 ${H(g.title)} yopildi, bot guruhdan chiqdi.`, parse_mode: "HTML"});
@@ -1856,7 +1892,7 @@ async function spSteps(env, gid){ const hw = await hwOf(env, "speaking", gid); i
 async function tsReview(env, gid, sid, why){ // hamma yig'ilgan ishni bitta tekshiruvda ko'rib chiqadi
   const studs = await getStudents(env); const s = studs.find(x => x.id === sid); const g = (await getGroups(env)).find(x => x.id === gid); if (!s || !g) return;
   const keys = await J(env, tscL(gid, sid), []); const items = (await Promise.all(keys.map(k => J(env, k, null)))).filter(Boolean); if (!items.length) return;
-  const th = s.thread || items[0].th; const hp = await recentHp(env, g); const whw = await hwOf(env, "writing", gid); const sp = await spSteps(env, gid);
+  const th = s.thread || items[0].th; const hp = await (async () => { const x = await hpFor(env, g, sid); return x && Date.now() - x.at < 10 * 864e5 ? x : null; })(); const whw = await hwOf(env, "writing", gid); const sp = await spSteps(env, gid);
   const wits = whw ? await findItems(env, "writing", whw.ids || []) : []; const sk0 = await skGet(env, sid);
   const ctx = `HOMEWORK POST:\n${hp ? clean(hp.text, 2500) : "(no homework post)"}\n\nASSIGNED WRITING: ${wits.map(it => it.wtype === "T1" ? `Task 1.1: ${it.t11 || "-"} | Task 1.2: ${it.t12 || "-"} (email: ${clean(it.email, 300)})` : `Task 2: ${it.essay}`).join(" || ") || "none"}\nASSIGNED SPEAKING QUESTIONS: ${sp ? sp.steps.map((x, i) => `${i + 1}) [Part ${x.part}] ${x.q}`).join(" ") : "none"}\n\nSTUDENT: ${s.name}.\nTEACHER'S EARLIER NOTES ABOUT THIS STUDENT:\n${skMemText(sk0)}\n\nItems follow.`;
   const parts = [{text: ctx}]; const used = []; let total = 0;
@@ -1866,7 +1902,7 @@ async function tsReview(env, gid, sid, why){ // hamma yig'ilgan ishni bitta teks
     const f = await tgFileB64(env, it.id, 10e6); if (!f) continue; total += f.data.length * 0.75;
     const mime = it.kd === "photo" ? (it.mime || "image/jpeg") : it.kd === "voice" ? "audio/ogg" : /video/.test(it.kd) ? "video/mp4" : (it.mime || "audio/mpeg");
     parts.push({text: `Item ${n} (${it.kd}${it.dur ? ", " + it.dur + " s" : ""})${it.text ? " — caption: " + it.text : ""}:`}); parts.push({inline_data: {mime_type: mime, data: f.data}}); used.push({...it, b64: f.data, m: mime}); }
-  const save = env.__aiTO; env.__aiTO = 55e3; let r; try { r = await gemini(env, SR_SYS, parts, SR_SCHEMA, 0.2); } finally { env.__aiTO = save; }
+  const save = env.__aiTO; env.__aiTO = 55e3; let r; try { r = await gemini(env, kSys(SR_SYS, g), parts, SR_SCHEMA, 0.2); } finally { env.__aiTO = save; }
   const nPh = used.filter(i => i.kd === "photo").length, nAv = used.filter(i => /voice|audio|video/.test(i.kd)).length;
   const L0 = [`👩‍🏫 <b>${H(first(s.name))}, vazifalaringizni ko'rib chiqdim!</b>${why === "auto" ? " <i>(21:00 — avtomatik)</i>" : ""}`, `<i>${nPh ? nPh + " ta rasm" : ""}${nPh && nAv ? " · " : ""}${nAv ? nAv + " ta ovoz/video" : ""}${used.some(i => i.kd === "text") ? " · matn" : ""}</i>`];
   if (r.summary_uz) L0.push("", H(r.summary_uz));
@@ -1875,7 +1911,7 @@ async function tsReview(env, gid, sid, why){ // hamma yig'ilgan ishni bitta teks
   if (C.length) { L0.push("", "✏️ <b>Xatolar — daftaringizga to'g'risini yozib qo'ying:</b>"); C.forEach((m, i) => { const src = used[(m.item || 0) - 1]; const ic = src ? (src.kd === "photo" ? "📷" : src.kd === "text" ? "💬" : "🎙") : "•";
     L0.push(`${i + 1}. ${ic} ❌ <s>${H(m.wrong)}</s> → ✅ <b>${H(m.right)}</b>${m.why_uz ? "\n     <i>" + H(m.why_uz) + "</i>" : ""}`); }); }
   else L0.push("", "✏️ Xato topmadim — juda yaxshi! 👏");
-  if (r.score != null) L0.push("", `⭐ Baho: <b>${Math.max(0, Math.min(10, r.score))}/10</b>${r.praise_uz ? " · " + H(r.praise_uz) : ""}`);
+  if (r.score != null) L0.push("", `⭐ Baho: <b>${Math.max(0, Math.min(10, r.score))}/10</b>${isKids(g) ? " " + kStars(Math.max(0, Math.min(10, r.score)) / 10) : ""}${r.praise_uz ? " · " + H(r.praise_uz) : ""}`);
   await toTopic(env, gid, th, L0.join("\n").slice(0, 4000));
   const T = (r.topics || []).filter(t => (t.exercises || []).length).slice(0, 3); const ex = [];
   if (T.length) { const M = [`📚 <b>Eng ko'p xato qilgan mavzularingiz (${T.length} ta)</b>`];
@@ -1915,7 +1951,7 @@ async function tsTalk(env, g, s, msg, st){ // mashq javobini tekshirish, keyin o
       if (!fl) return say(env, g.id, "⚠️ Faylni ocholmadim — qayta yuboring yoki yozib yuboring.", rp);
       parts.push({inline_data: {mime_type: kd === "image" ? (md.mime_type && /^image\//.test(md.mime_type) ? md.mime_type : "image/jpeg") : msg.voice ? "audio/ogg" : msg.audio ? (md.mime_type || "audio/mpeg") : "video/mp4", data: fl.data}}); }
     if (msg.text || msg.caption) parts.push({text: clean(msg.text || msg.caption, 2000)});
-    let r; try { r = await gemini(env, SX_SYS, parts, SX_SCHEMA, 0.2, !md); } catch (e) { if (md) { await tcAdd(env, g, s, msg).catch(() => {}); return; } return say(env, g.id, "⏳ Hozir javob bera olmadim — bir daqiqadan keyin qayta yozing 🙂", rp); }
+    let r; try { r = await gemini(env, kSys(SX_SYS, g), parts, SX_SCHEMA, 0.2, !md); } catch (e) { if (md) { await tcAdd(env, g, s, msg).catch(() => {}); return; } return say(env, g.id, "⏳ Hozir javob bera olmadim — bir daqiqadan keyin qayta yozing 🙂", rp); }
     const got = (r.res || []).filter(x => x.n >= 1 && x.n <= st.ex.length);
     if (!got.length && md) { await tcAdd(env, g, s, msg); return; } // mashqqa aloqasi yo'q rasm/ovoz — uy vazifa sifatida yig'iladi
     if (got.length) {
@@ -1936,7 +1972,7 @@ async function tsTalk(env, g, s, msg, st){ // mashq javobini tekshirish, keyin o
   const utext = msg.text ? clean(msg.text, 1500) : "[voice message — listen to it]";
   const hist = (st.hist || []).slice(-10).map(h => h.u ? "Student: " + h.u : "Teacher: " + h.b).join("\n");
   const skm = await skGet(env, s.id);
-  let r; try { r = await gemini(env, SC_SYS, [{text: `Student: ${s.name}. Their weak topics: ${[...new Set((st.ex || []).map(e => e.t))].join(", ") || "-"}${st.stage === "ex" ? `\nThe student still has unanswered exercises (${st.ex.map((e, i) => i + 1).filter(n => !(st.res || {})[n]).join(", ")}) — after replying, kindly remind them in Uzbek they can send answers as text, voice or a notebook photo.` : ""}\nWhat you remember about them:\n${skMemText(skm)}\n\nCONVERSATION:\n${hist}\nStudent: ${utext}${media ? "\n(The student's voice message is attached: LISTEN to it and reply to what they actually said. If they answered an English question, react to the content and gently correct 1–2 mistakes with ✏️.)" : ""}`}, ...(media ? [media] : [])], SC_SCHEMA, 0.6, !media); } catch (e) { return say(env, g.id, "⏳ Biroz bandman — bir ozdan keyin yana yozing 🙂", rp); }
+  let r; try { r = await gemini(env, kSys(SC_SYS, g), [{text: `Student: ${s.name}. Their weak topics: ${[...new Set((st.ex || []).map(e => e.t))].join(", ") || "-"}${st.stage === "ex" ? `\nThe student still has unanswered exercises (${st.ex.map((e, i) => i + 1).filter(n => !(st.res || {})[n]).join(", ")}) — after replying, kindly remind them in Uzbek they can send answers as text, voice or a notebook photo.` : ""}\nWhat you remember about them:\n${skMemText(skm)}\n\nCONVERSATION:\n${hist}\nStudent: ${utext}${media ? "\n(The student's voice message is attached: LISTEN to it and reply to what they actually said. If they answered an English question, react to the content and gently correct 1–2 mistakes with ✏️.)" : ""}`}, ...(media ? [media] : [])], SC_SCHEMA, 0.6, !media); } catch (e) { return say(env, g.id, "⏳ Biroz bandman — bir ozdan keyin yana yozing 🙂", rp); }
   st.lt = Date.now(); st.hist = [...(st.hist || []), {u: (msg.text || "[ovozli xabar]").slice(0, 400)}, {b: r.reply.slice(0, 400)}].slice(-12); await PUT(env, "tsx:" + s.id, st, {expirationTtl: 3 * 86400});
   return say(env, g.id, H(r.reply).slice(0, 3500), rp);
 }
@@ -2053,7 +2089,7 @@ async function chMake(env, g){ // guruhga kunlik challenge: har o'quvchiga eng z
     const vals = SKL.map(k => x.st[k].cur).filter(v => v != null); return {x, k: best, lvl: lvlOf(vals.length ? avg(vals) : null)}; });
   const items = {};
   for (let i = 0; i < plan.length; i += 6) { const ch = plan.slice(i, i + 6);
-    const r = await gemini(env, CH_SYS, [{text: ch.map(p => `id: ${p.x.s.id}\nname: ${first(p.x.s.name)}\nlevel: ${p.lvl}\nTARGET: ${p.k} (${SKN[p.k]})\nteacher notes:\n${skMemText(p.x.sk)}`).join("\n\n")}], CH_SCHEMA, 0.9, true);
+    const r = await gemini(env, kSys(CH_SYS, g), [{text: ch.map(p => `id: ${p.x.s.id}\nname: ${first(p.x.s.name)}\nlevel: ${p.lvl}\nTARGET: ${p.k} (${SKN[p.k]})\nteacher notes:\n${skMemText(p.x.sk)}`).join("\n\n")}], CH_SCHEMA, 0.9, true);
     for (const it of (r.items || [])) { const p = ch.find(z => z.x.s.id === it.sid); if (p) items[p.x.s.id] = {k: p.k, title: clean(it.title_uz, 80), intro: clean(it.intro_uz, 300), passage: clean(it.passage, 900), task: clean(it.task, 500), q: (it.questions || []).slice(0, 5).map(q => ({q: clean(q.q, 200), a: clean(q.a, 120)}))}; } }
   for (const s of studs) { const c = items[s.id]; if (!c) continue; const x = data.find(y => y.s.id === s.id);
     const head = `🎯 <b>Kunlik challenge · ${SKI[c.k]} ${SKN[c.k]}</b>\n<b>${H(c.title)}</b>\n${H(c.intro)}`;
@@ -2089,7 +2125,7 @@ async function chCheck(env, g, s, msg, f){
   const parts = [{text: ctx}]; const md = msg.voice || msg.audio || msg.video_note || msg.video;
   if (md) { const fl = await tgFileB64(env, md.file_id, 10e6); if (!fl) return say(env, g.id, "⚠️ Faylni ocholmadim — qisqaroq qilib qayta yuboring.", rp); parts.push({inline_data: {mime_type: msg.voice ? "audio/ogg" : msg.audio ? (md.mime_type || "audio/mpeg") : "video/mp4", data: fl.data}}); }
   if (msg.text || msg.caption) parts.push({text: clean(msg.text || msg.caption, 2500)});
-  let r; try { r = await gemini(env, CK_SYS, parts, CK_SCHEMA, 0.2, !md); } catch (e) { return say(env, g.id, "⏳ Biroz bandman — bir ozdan keyin javobni yana yuboring 🙂", rp); }
+  let r; try { r = await gemini(env, kSys(CK_SYS, g), parts, CK_SCHEMA, 0.2, !md); } catch (e) { return say(env, g.id, "⏳ Biroz bandman — bir ozdan keyin javobni yana yuboring 🙂", rp); }
   const sc = Math.max(0, Math.min(10, r.score | 0)); sk.dn = {...sk.dn, [dk]: sc}; const keys = Object.keys(sk.dn).sort().slice(-40); sk.dn = Object.fromEntries(keys.map(k => [k, sk.dn[k]]));
   skPush(sk, it.k, sc * 10, "ch"); if ((r.corrections || []).length && it.k !== "G") skPush(sk, "G", Math.max(30, 100 - r.corrections.length * 12), "ch"); skMem(sk, r.memory_uz); await skPut(env, s.id, sk);
   let streak = 0; for (let i = 0; i < 60; i++) { if (sk.dn[chDay(Date.now() - i * 864e5)] != null) streak++; else break; }
@@ -2227,7 +2263,7 @@ function bkParse(text){ // "1) D 2.F 3- 10.45 4 tiger" → {1:"D",...}
   const out = {}; for (let i = 0; i < marks.length; i++) { const v = t.slice(marks[i].e, i + 1 < marks.length ? marks[i + 1].s : t.length).trim().replace(/[,;]+$/, ""); if (v && marks[i].n >= 1 && marks[i].n <= 40 && !(marks[i].n in out)) out[marks[i].n] = v.slice(0, 40); }
   return out; }
 async function bkGet(env, id){ return J(env, "bk:" + id, null); }
-async function bkActive(env, gid, sid){ const hp = await J(env, "hp:" + gid, null); const free = sid ? await J(env, "bkfr:" + sid, []) : [];
+async function bkActive(env, gid, sid){ const hp = await hpFor(env, gid, sid); const free = sid ? await J(env, "bkfr:" + sid, []) : [];
   const ids = [...new Set([...(hp ? [...(hp.bk || []), ...(hp.items || []).flatMap(i => i.bk || [])] : []), ...free])]; const its = [];
   for (const id of ids) { const it = await bkGet(env, id); if (it) its.push(it); } return its.map(it => ({it, hp, free: free.includes(it.id)})); }
 // ---- erkin mashq: #Homework'da bo'lmasa ham — o'quvchi kitob nomi/mashq raqamini yozib, daftar rasmini yuboradi ----
@@ -2435,7 +2471,7 @@ async function bkCheck(env, g, s, msg, f){
   st.first = bkFirst(it, st);
   const done = it.q.every(q => st.q[q.n] && st.q[q.n].ok);
   const bkShort = `${it.skill === "L" ? "🎧" : "📖"} ${BK_TITLES[String(it.id).split(".")[0]] && !String(it.id).startsWith("MMF") ? BK_TITLES[String(it.id).split(".")[0]] : "Foundation " + (it.skill === "L" ? "Listening" : "Reading")} · P${String(it.part).replace(/B$/, " (2024)")} · Ex ${it.ex}`;
-  const head = `<b>${H(bkShort)}</b> · ${st.att}-urinish\n✅ ${okN.length}/${it.q.length}` + (nearN.length ? ` · ✍️ ${nearN.join(", ")}` : "") + (bad.length ? ` · ❌ ${bad.join(", ")}` : "");
+  const head = `<b>${H(bkShort)}</b> · ${st.att}-urinish\n✅ ${okN.length}/${it.q.length}${isKids(g) ? " " + kStars(okN.length / it.q.length) : ""}` + (nearN.length ? ` · ✍️ ${nearN.join(", ")}` : "") + (bad.length ? ` · ❌ ${bad.join(", ")}` : "");
   if (nearN.length) L0.push("<i>Imtihonda imlo, «-s» va ortiqcha so'z ham xato hisoblanadi — yozilishini eslab qoling 🙂</i>");
   const extra = altN.length ? `\n✅ ${altN.join(", ")} — fikr to'g'ri, kitob boshqa so'zni kutgan.` : "";
   let tail = "";
@@ -2512,29 +2548,34 @@ async function onGroupMessage(env, msg){
     }
     // #Homework posti
     if (/#\s*home\s*work/i.test(text)) {
-      if (th && !g.hwt) { g.hwt = th; await PUT(env, "groups", gs); }
+      const ps = th && th !== g.hwt ? (await getStudents(env)).find(x => x.gid === gid && x.thread === th) : null; // o'quvchining o'z topic'i → shaxsiy vazifa
+      if (th && !g.hwt && !ps) { g.hwt = th; await PUT(env, "groups", gs); }
+      const hk = ps ? hpsK(gid, ps.id) : "hp:" + gid;
       // Tartib muhim (vaqt chegarasi 30s): avval 👀 + postni saqlash, keyin AI; eski postni yakunlash — oxirida yoki cron'da
       await react(env, gid, msg.message_id, "👀");
-      const old = await J(env, "hp:" + gid, null); if (old && old.st !== "done" && old.mid !== msg.message_id) await PUT(env, "hpf:" + gid, old, {expirationTtl: 7 * 86400});
-      const hp = {id: old && old.mid === msg.message_id ? old.id : uid(), at: old && old.mid === msg.message_id ? old.at : Date.now(), by: pid, text: clean(text, 3000), items: [], refs: old && old.mid === msg.message_id ? old.refs || [] : [], st: "draft", mid: msg.message_id, retry: 1};
-      await PUT(env, "hp:" + gid, hp, {expirationTtl: 30 * 86400}); // AI to'xtab qolsa ham cron 5 daqiqada o'qiydi
+      const old = await J(env, hk, null); if (old && old.st !== "done" && old.mid !== msg.message_id) await PUT(env, ps ? `hpfs:${gid}:${ps.id}` : "hpf:" + gid, old, {expirationTtl: 7 * 86400});
+      const hp = {id: old && old.mid === msg.message_id ? old.id : uid(), at: old && old.mid === msg.message_id ? old.at : Date.now(), by: pid, text: clean(text, 3000), items: [], refs: old && old.mid === msg.message_id ? old.refs || [] : [], st: "draft", mid: msg.message_id, retry: 1}; if (ps) { hp.sid = ps.id; hp.sname = ps.name; }
+      await PUT(env, hk, hp, {expirationTtl: 30 * 86400}); // AI to'xtab qolsa ham cron 5 daqiqada o'qiydi
+      if (ps) { const L = await hpsIdx(env, gid); if (!L.includes(ps.id)) await hpsIdxSet(env, gid, [...L, ps.id]); }
       hp.bk = bkIdsFrom(text, g.book);
       try { hp.items = await hpParse(env, g, text, hp.at); hp.retry = 0; delete hp.err; } catch (e) { hp.items = []; hp.err = String(e.message || e).slice(0, 200);
         await pm(env, pid, `⏳ Homework hali o'qilmadi — 5 daqiqada qayta urinaman.\n<i>Sabab: ${H(hp.err)}</i>`); }
       hp.bk = [...new Set([...(hp.bk || []), ...hp.items.flatMap(i => i.bk || [])])];
-      await PUT(env, "hp:" + gid, hp, {expirationTtl: 30 * 86400}); if (hp.items.length) { await hpConfirm(env, g, hp); await react(env, gid, msg.message_id, "✍"); }
+      await PUT(env, hk, hp, {expirationTtl: 30 * 86400}); if (hp.items.length) { await hpConfirm(env, g, hp); await react(env, gid, msg.message_id, "✍"); }
       await hpBookAsk(env, g, hp).catch(() => {}); return;
     }
     // Results topic: darsdagi test natijalari → har o'quvchiga maqtov / tanbeh
     if (th && th === g.res && text) { await onResultsPost(env, g, msg, pid, text); return; }
     // Homework ostidan tashlangan shadowing audiolari
     const au = msg.audio || msg.voice || (msg.document && /^audio\//.test(msg.document.mime_type || "") && msg.document);
-    if (au && th && (th === g.hwt)) {
-      const hp = await J(env, "hp:" + gid, null);
+    const psa = au && th && th !== g.hwt ? (await getStudents(env)).find(x => x.gid === gid && x.thread === th) : null; // shaxsiy vazifa ostidan tashlangan asl audio
+    const psaHp = psa && (await hpsIdx(env, gid)).includes(psa.id) ? await J(env, hpsK(gid, psa.id), null) : null;
+    if (au && th && (th === g.hwt || (psaHp && psaHp.st !== "done" && Date.now() - psaHp.at < 6 * 3600e3))) {
+      const hp = th === g.hwt ? await J(env, "hp:" + gid, null) : psaHp;
       if (hp && hp.st !== "done" && Date.now() - hp.at < 6 * 3600e3) {
         const ref = {file_id: au.file_id, name: (msg.caption || au.title || au.file_name || "").replace(/\.(mp3|m4a|ogg|wav)$/i, "").slice(0, 60), mime: au.mime_type || "", fu: au.file_unique_id || "", dur: au.duration || 0};
         await PUT(env, `hpr:${gid}:${hp.id}:${String(msg.message_id).padStart(9, "0")}`, ref, {expirationTtl: 30 * 86400}); // manba — har audio alohida kalit, yo'qolmaydi
-        hp.refs = await hpRefs(env, gid, hp); await PUT(env, "hp:" + gid, hp, {expirationTtl: 30 * 86400}); // barcha asl audiolardan qayta yig'iladi (parallel yozuvda bir-birini buzmaydi)
+        hp.refs = await hpRefs(env, gid, hp); await PUT(env, hpKeyOf(gid, hp), hp, {expirationTtl: 30 * 86400}); // barcha asl audiolardan qayta yig'iladi (parallel yozuvda bir-birini buzmaydi)
         await react(env, gid, msg.message_id, "👌"); }
       return;
     }
@@ -2561,7 +2602,7 @@ async function onGroupMessage(env, msg){
   else s = studs.find(x => x.gid === gid && (x.tg === fid || (x.tgs || []).includes(fid))); // Results yoki boshqa topic'da — Telegram ID orqali
   if (!s) return;
   if (th === s.thread) { // Support Teacher: kuzatish, «topshirib bo'ldim», mashq va suhbat
-    const st = await J(env, "tsx:" + s.id, null); const hpN = await J(env, "hp:" + gid, null);
+    const st = await J(env, "tsx:" + s.id, null); const hpN = await hpFor(env, g, s.id);
     if (msg.text && isDone(msg.text)) { await react(env, gid, msg.message_id, "👀"); if ((await J(env, tscL(gid, s.id), [])).length) { await listAdd(env, "tsrq", `${gid}|${s.id}|done`); return toTopic(env, gid, th, `👌 ${H(first(s.name))}, qabul qildim — hammasini ko'rib chiqib, bir necha daqiqada shu yerga yozaman.`); } return toTopic(env, gid, th, `🤔 ${H(first(s.name))}, bugun hali hech narsa yubormagansiz-ku. Vazifalarni shu yerga tashlab, keyin «topshirib bo'ldim» deb yozing.`); }
     const fresh = st && st.gid === gid && (!hpN || hpN.at < st.at);
     if (msg.text) { const pq = await J(env, "bkq:" + s.id, null); if (pq && Date.now() - pq.at < 60 * 60e3) { const c = msg.text.length <= 40 && !Object.keys(bkParse(msg.text)).length ? bkqText(msg.text, pq) : ""; if (c) return bkqRun(env, g, s, pq, c, msg.from); } } // bot «qaysi part?» deb so'ragan — o'quvchi yozib javob berdi
@@ -2581,7 +2622,7 @@ async function onGroupMessage(env, msg){
     if (ses && ses.st !== "done" && ses.gid === gid && (!th || th === ses.th)) { const md = msg.voice || msg.audio || (msg.document && /^audio\//.test(msg.document.mime_type || "") && msg.document) || msg.video_note;
       if (md) { if (msg.video_note) msg = {...msg, document: {...msg.video_note, mime_type: "video/mp4"}}; return spkTurn(env, g, s, ses, msg); }
       if (msg.text) return toTopic(env, gid, ses.th, `🎤 ${H(first(s.name))}, suhbatda <b>ovozli xabar</b> bilan javob bering 🙂`); } }
-  const hp = await J(env, "hp:" + gid, null);
+  const hp = await hpFor(env, g, s.id);
   const shadowAudio = (msg.voice || msg.audio || (msg.document && /^audio\//.test(msg.document.mime_type || ""))) && hp && hp.st !== "done" && hp.items.some(i => i.type === "shadowing");
   if (th === s.thread && !shadowAudio) await tcAdd(env, g, s, msg); // kuzatib boradi (javob yozmaydi)
   if (!hp || hp.st === "done" || !hp.items.length) return;
@@ -2634,17 +2675,17 @@ async function onUpdate(env, u){
 /* ---------------- Homework yakuni ---------------- */
 async function hpFinalize(env, g, hp){
   if (hp.st === "done") return;
-  const studs = (await getStudents(env)).filter(s => s.gid === g.id); const items = hp.items.filter(i => SUBMIT(i.type));
+  const studs = await hpStuds(env, g, hp); const items = hp.items.filter(i => SUBMIT(i.type));
   if (items.length) {
     const L0 = []; for (const s of studs) { const pr = await hpProgress(env, g, hp, s); const val = it => it.type === "bk" ? (pr[it.id].fp || 0) / 100 : (pr[it.id].ok ? 1 : Math.min(1, pr[it.id].n / (pr[it.id].need || 1)));
       L0.push({name: s.name, p: Math.round(items.reduce((a, it) => a + val(it), 0) / items.length * 100), late: items.some(it => pr[it.id].late)}); }
     const hasBk = items.some(it => it.type === "bk");
-    if (g.res) await toTopic(env, g.id, g.res, `📊 <b>UYGA VAZIFA — ${ddmmyyyy(hp.at)}</b>\n` + pctLines(L0) + (hasBk ? `\n<i>📚 Kitob mashqlari — 1-urinish natijasi (keyingi tuzatishlar hisobga olinmaydi)</i>` : "")); // sodda: % va rangli kvadrat
+    if (g.res && !hp.sid) await toTopic(env, g.id, g.res, `📊 <b>UYGA VAZIFA — ${ddmmyyyy(hp.at)}</b>\n` + pctLines(L0) + (hasBk ? `\n<i>📚 Kitob mashqlari — 1-urinish natijasi (keyingi tuzatishlar hisobga olinmaydi)</i>` : "")); // sodda: % va rangli kvadrat
     for (const id of await staffIds(env, g)) { try { await pm(env, id, await hpSummary(env, g, {...hp, st: "done"}, true)); } catch (e) {} } // o'qituvchiga batafsil jadval
     for (const s of studs) { const pr = await hpProgress(env, g, hp, s); const p = await getProfile(env, s.id);
       p.hwc = [...(p.hwc || []).filter(e => e.id !== hp.id), {id: hp.id, at: hp.at, done: items.filter(it => pr[it.id].ok).length, total: items.length}].slice(-60); await PUT(env, "p:" + s.id, p); }
   }
-  hp.st = "done"; const cur = await J(env, "hp:" + g.id, null); if (!cur || cur.id === hp.id) await PUT(env, "hp:" + g.id, hp, {expirationTtl: 30 * 86400}); // yangi post ustiga yozilmaydi
+  hp.st = "done"; const cur = await J(env, hpKeyOf(g.id, hp), null); if (!cur || cur.id === hp.id) await PUT(env, hpKeyOf(g.id, hp), hp, {expirationTtl: 30 * 86400}); // yangi post ustiga yozilmaydi
 }
 
 /* ---------------- CRON: har 5 daqiqada ---------------- */
@@ -2662,7 +2703,7 @@ async function cron(env){
       const items = Object.entries(rec.it || {}); const ls = items.filter(([, v]) => v.l != null).map(([, v]) => Math.min(v.l, 5));
       const facts = items.map(([k, v]) => `${ITEM_UZ[k] || k}: ${v.l != null ? LV_NAME(v.l) : "topshirildi"}${rec.prev && rec.prev[k] != null ? ` (avval ${LV_NAME(rec.prev[k])} edi — qayta ishlab yaxshiladi)` : ""}${v.n ? ` [izoh: ${v.n}]` : ""}`).join("; ");
       const a = avg(ls); const type = a === null ? "praise" : a >= 4 ? "praise" : a <= 2 ? "scold" : "encourage";
-      await toTopic(env, g.id, s.thread, await radarText(env, type, s.name, facts, true));
+      await toTopic(env, g.id, s.thread, await radarText(env, type, s.name, facts, true, g));
     }
     if (ch) await PUT(env, sk, sent, {expirationTtl: 7 * 86400});
   }
@@ -2678,19 +2719,25 @@ async function cron(env){
   const hpAct = {};
   for (const g of gs) {
     if (!quiet) { const of = await J(env, "hpf:" + g.id, null); if (of) { await env.KV.delete("hpf:" + g.id); try { await hpFinalize(env, g, of); } catch (e) { console.log("hpf", e.message); } } } // oldingi Homework posti yakuni
-    const hp = await J(env, "hp:" + g.id, null); if (!hp || hp.st === "done") continue;
-    if (hp.fixq) { try { const fx = [hp.fix, hp.fixq].filter(Boolean).join("\n"); hp.items = await hpParse(env, g, hp.text, hp.at, fx); hp.fix = fx; delete hp.fixq; hp.st = "draft"; hp.at2 = now; await PUT(env, "hp:" + g.id, hp); await hpConfirm(env, g, hp); } catch (e) { console.log("hpfix", e.message); } continue; }
-    if (hp.retry && !hp.items.length) {
-      if (now - hp.at < 60e3) continue; // hozirgina tashlangan — webhook o'zi o'qiyapti
-      if (hp.retry > 6) continue;
-      try { hp.items = await hpParse(env, g, hp.text, hp.at); hp.retry = 0; await PUT(env, "hp:" + g.id, hp); if (hp.items.length) await hpConfirm(env, g, hp); await hpBookAsk(env, g, hp).catch(() => {}); }
-      catch (e) { const er = String(e.message || e).slice(0, 300); const first = hp.err !== er; hp.retry++; hp.err = er; await PUT(env, "hp:" + g.id, hp);
-        if (first || hp.retry > 6) await pm(env, hp.by, `❌ Homework postini o'qib bo'lmadi (urinish ${hp.retry - 1}).\n<i>Sabab: ${H(er)}</i>`, kb([[{text: "🗑 Bekor qilish", callback_data: "hpdel:" + g.id}]])); }
-      continue; }
-    if (!hp.items.length) continue;
-    if (hp.st === "draft" && now - (hp.at2 || hp.at) > 15 * 60e3) { hp.st = "active"; await PUT(env, "hp:" + g.id, hp); await pm(env, hp.by, `✅ <b>${H(g.title)}</b> — Homework avtomatik nazoratga olindi.`); }
-    if (now >= hpEnd(g, hp) + HP_RES_AFTER) { if (!quiet) await hpFinalize(env, g, hp); continue; } // natija: dars boshlangandan 30 daqiqa keyin
-    hpAct[g.id] = hp;
+    const sids = await hpsIdx(env, g.id); const keep = [];
+    for (const sid of [null, ...sids]) { // umumiy + har o'quvchining shaxsiy vazifasi
+      const key = sid ? hpsK(g.id, sid) : "hp:" + g.id;
+      if (sid && !quiet) { const of = await J(env, `hpfs:${g.id}:${sid}`, null); if (of) { await env.KV.delete(`hpfs:${g.id}:${sid}`); try { await hpFinalize(env, g, of); } catch (e) { console.log("hpfs", e.message); } } }
+      const hp = await J(env, key, null); if (sid && hp) keep.push(sid); if (!hp || hp.st === "done") continue;
+      if (hp.fixq) { try { const fx = [hp.fix, hp.fixq].filter(Boolean).join("\n"); hp.items = await hpParse(env, g, hp.text, hp.at, fx); hp.fix = fx; delete hp.fixq; hp.st = "draft"; hp.at2 = now; await PUT(env, key, hp); await hpConfirm(env, g, hp); } catch (e) { console.log("hpfix", e.message); } continue; }
+      if (hp.retry && !hp.items.length) {
+        if (now - hp.at < 60e3) continue; // hozirgina tashlangan — webhook o'zi o'qiyapti
+        if (hp.retry > 6) continue;
+        try { hp.items = await hpParse(env, g, hp.text, hp.at); hp.retry = 0; await PUT(env, key, hp); if (hp.items.length) await hpConfirm(env, g, hp); await hpBookAsk(env, g, hp).catch(() => {}); }
+        catch (e) { const er = String(e.message || e).slice(0, 300); const first = hp.err !== er; hp.retry++; hp.err = er; await PUT(env, key, hp);
+          if (first || hp.retry > 6) await pm(env, hp.by, `❌ Homework postini o'qib bo'lmadi (urinish ${hp.retry - 1}).${hp.sid ? ` 👤 ${H(hp.sname || "")}` : ""}\n<i>Sabab: ${H(er)}</i>`, kb([[{text: "🗑 Bekor qilish", callback_data: hpCb("hpdel", g, hp)}]])); }
+        continue; }
+      if (!hp.items.length) continue;
+      if (hp.st === "draft" && now - (hp.at2 || hp.at) > 15 * 60e3) { hp.st = "active"; await PUT(env, key, hp); await pm(env, hp.by, `✅ <b>${H(g.title)}</b> — Homework avtomatik nazoratga olindi.${hp.sid ? ` 👤 Shaxsiy: ${H(hp.sname || "")}` : ""}`); }
+      if (now >= hpEnd(g, hp) + HP_RES_AFTER) { if (!quiet) await hpFinalize(env, g, hp); continue; } // natija: dars boshlangandan 30 daqiqa keyin
+      hpAct[sid ? g.id + ":" + sid : g.id] = hp;
+    }
+    if (keep.length !== sids.length) await hpsIdxSet(env, g.id, keep); // muddati o'tib o'chgan shaxsiy vazifalar ro'yxatdan chiqadi
   }
   // 3) eslatmalar va talaffuz: har o'quvchiga bitta xabar
   try { await digestAll(env, gs, studs, hpAct, now, quiet); } catch (e) { console.log("digest", e.message); }
@@ -2771,16 +2818,20 @@ async function digestAll(env, gs, studs, hpAct, now, quiet){
     (pq[q.sid] = pq[q.sid] || []).push({k: k.name, at, words: q.words || []}); }
   const usedPq = new Set();
   for (const g of gs) {
-    const hp = hpAct[g.id] || null; const hws = await latestHw(env, g.id);
+    const hpG = hpAct[g.id] || null; const hws = await latestHw(env, g.id); const sids = await hpsIdx(env, g.id); const grpRaw = sids.length ? await J(env, "hp:" + g.id, null) : null;
+    const hpOfS = async s => { if (!sids.includes(s.id)) return hpG; const x = await hpFor(env, g, s.id, grpRaw); return x && x.sid ? hpAct[g.id + ":" + s.id] || null : hpG; }; // shaxsiy vazifa bo'lsa — o'shani
+    const hpAll = [hpG, ...sids.map(x => hpAct[g.id + ":" + x])].filter(Boolean); const hp = hpG;
     const sk = "rst:" + g.id; const st0 = await J(env, sk, null); const fresh = !st0; const st = st0 || {s: {}, posted: {}}; let ch = false; // fresh: birinchi ishga tushish — eski tizim yuborganlarini jim belgilab qo'yamiz
     const kun = [], lateK = [];
-    const ic = hp ? hp.items.filter(i => i.type === "in_class") : []; // darsda so'raladigan (yodlash) vazifalar
-    const pendSh = {}; if (hp && hp.items.some(i => i.type === "shadowing")) for (const j of await shjList(env, "shj:" + g.id + ":")) // shq'dan tushib qolgan audiolar ham hisobga olinsin (metadata'dan — har daqiqa o'qimasdan)
-      if (j.st !== "done" && j.d && j.d * 1000 >= hp.at - 6 * 3600e3) (pendSh[j.s] = pendSh[j.s] || []).push(j.d * 1000);
+    const icOf = h => h ? h.items.filter(i => i.type === "in_class") : []; // darsda so'raladigan (yodlash) vazifalar
+    const shH = hpAll.filter(h => h.items.some(i => i.type === "shadowing"));
+    const pendSh = {}; if (shH.length) for (const j of await shjList(env, "shj:" + g.id + ":")) // shq'dan tushib qolgan audiolar ham hisobga olinsin (metadata'dan — har daqiqa o'qimasdan)
+      if (j.st !== "done" && j.d && j.d * 1000 >= Math.min(...shH.map(h => h.at)) - 6 * 3600e3) (pendSh[j.s] = pendSh[j.s] || []).push(j.d * 1000);
     { const dk0 = dayKey(now); if ((g.days || []).includes(wdOf(dk0)) && now >= atLocal(dk0, lessonStart(g)) - 10 * 60e3 && now <= atLocal(dk0, lessonEnd(g))) continue; } // dars paytida eslatma yo'q
     st.kun = st.kun || {}; const rows = []; // KUN E'TIROZI uchun: har o'quvchining bajarilganlik %
     for (const s of studs.filter(x => x.gid === g.id)) {
-      const T = await digestTasks(env, g, s, hp, hws, now, pendSh[s.id]);
+      const hpS = await hpOfS(s); const ic = icOf(hpS);
+      const T = await digestTasks(env, g, s, hpS, hws, now, pendSh[s.id]);
       if (!T.length) continue;
       rows.push({s, T});
       const start = Math.min(...T.map(x => remStart(g, x.created))), endAt = Math.max(...T.map(x => x.ls || x.due + 6 * 3600e3));
