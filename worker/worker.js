@@ -1049,7 +1049,7 @@ async function hwStatus(env, g, s, hpC, hwsC, now){ // shu darsgacha muddati tug
     T = (await digestTasks(env, g, s, hpC, hwsC, now, pend)).filter(x => x.due && x.due <= now + 30 * 60e3); } catch (_) {}
   if (!T.length) { const p = await getProfile(env, s.id); const h = (p.hwc || []).slice(-1)[0]; if (h && now - h.at < 5 * 864e5 && h.total) return {line: `📋 Uyga vazifa: ${h.done}/${h.total} bajarilgan`, fact: `Uyga vazifa: ${h.total} tadan ${h.done} tasi bajarilgan`, sc: [5 * h.done / h.total]}; return null; }
   const st = x => x.ok ? (x.late ? "kech topshirildi" : "o'z vaqtida bajarildi") : x.n ? `qisman (${x.n}/${x.need})` : "bajarilmagan";
-  return {line: "📋 <b>Uyga vazifa:</b>\n" + T.map(x => `${x.ok ? (x.late ? "⏰" : "✅") : x.n ? "🟡" : "❌"} ${x.icon} ${H(x.title)}${x.need > 1 ? ` — ${x.n}/${x.need}` : ""}`).join("\n"),
+  return {line: "📋 <b>Uyga vazifa:</b>\n" + T.map(x => `${x.ok ? (x.late ? "⏰" : "✅") : x.n ? "🟡" : "❌"} ${x.icon} ${H(x.title)}${x.need > 1 ? ` — ${x.n}/${x.need}${x.unit ? (x.unit === "word" ? " so'z" : " gap") : ""}` : ""}`).join("\n"),
     fact: "Uyga vazifa: " + T.map(x => `${x.title} — ${st(x)}`).join("; "), sc: T.map(x => x.ok ? (x.late ? 3 : 5) : x.n ? 2 : 0)}; } // 5 o'z vaqtida · 3 kech · 2 qisman · 0 qilinmagan
 function dayMark(rec, hwSc){
   if (!rec) return "✅";
@@ -1100,7 +1100,8 @@ const HP_SYS = `You read a homework post written by an English teacher in Uzbek 
 For each line/task return:
 "title": short Uzbek title exactly in the teacher's words (max 70 chars);
 "type": one of shadowing (listen to the attached audio and repeat it, send a voice message), site_writing (Writing Task 1.1 / 1.2 / 2 checked on the AOK website — "AOK check"), site_speaking (Speaking Part 1.1/1.2/2/3 checked on the AOK website), voice (send a voice message/audio, not shadowing), photo (written work to send as a photo), text (send as a text message), video (send a video), in_class (memorise / learn / read / do exercises / dialogues, role-plays or retelling that will be ASKED in class — checked in the next lesson, nothing to send; use voice only if the teacher explicitly says to send/record it, e.g. "ovozli yuboring", "tashlang"), none (bring money/books/things, announcements, not a task);
-"count": how many submissions (e.g. "2 ta audio shadowing" → 2; default 1);
+"count": how many submissions (e.g. "2 ta audio shadowing" → 2; default 1) — BUT for tasks counted in sentences or words ("20 ta gap tuzib tarjima qiling", "10 ta savol gap yozing", "50 ta so'z yozing") "count" is that number (20, 10, 50) and "unit" is "sentence" or "word"; such tasks are written work → type "photo";
+"unit": "sentence" | "word" for the tasks above, else "";
 "due_kind": today | tomorrow | next_lesson | weekday | date | none — from words like "bugun", "ertaga", "keyingi darsga qadar", "juma kuni", "15-noyabr";
 "time": "HH:MM" if a time is written (e.g. "23:59", "21:00"), else "";
 "weekday": 0–6 (0 = Sunday) if a weekday is named, else -1;
@@ -1109,7 +1110,7 @@ For each line/task return:
 "skill": "reading" or "listening" if the book task says so (misspellings too: reding, lisening, listning…), else "";
 "part": the Part number of that book task (0 if none); "exercises": the exercise numbers as an array (e.g. "ex 2-4" → [2,3,4]; [] if none).
 Answer ONLY with JSON.`;
-const HP_SCHEMA = {type:"OBJECT",properties:{items:{type:"ARRAY",items:{type:"OBJECT",properties:{title:STR,type:STR,count:{type:"INTEGER"},due_kind:STR,time:STR,weekday:{type:"INTEGER"},date:STR,book:STR,skill:STR,part:{type:"INTEGER"},exercises:{type:"ARRAY",items:{type:"INTEGER"}}},required:["title","type","count","due_kind","time","weekday","date"]}}},required:["items"]};
+const HP_SCHEMA = {type:"OBJECT",properties:{items:{type:"ARRAY",items:{type:"OBJECT",properties:{title:STR,type:STR,count:{type:"INTEGER"},unit:STR,due_kind:STR,time:STR,weekday:{type:"INTEGER"},date:STR,book:STR,skill:STR,part:{type:"INTEGER"},exercises:{type:"ARRAY",items:{type:"INTEGER"}}},required:["title","type","count","due_kind","time","weekday","date"]}}},required:["items"]};
 function hpDue(g, postAt, it){
   const dk = dayKey(postAt); const tm = String(it.time || "").match(/^(\d{1,2}):(\d{2})$/); const mins = tm ? (+tm[1]) * 60 + (+tm[2]) : null;
   switch (it.due_kind) {
@@ -1125,12 +1126,12 @@ async function hpParse(env, g, text, postAt, fix){
   const ctx = `Post date: ${today} (${DAY_EN[wdOf(today)]}). Lesson days: ${(g.days || []).map(d => DAY_EN[d]).join(", ") || "unknown"}.\n\nPOST:\n${clean(text, 3000)}` + (fix ? `\n\nTEACHER'S CORRECTION (apply it, it overrides the post):\n${clean(fix, 800)}` : "");
   const r = await gemini(env, isKids(g) ? HP_SYS + KIDS_HW : HP_SYS, [{text: ctx}], HP_SCHEMA, 0.1, true);
   const askIn = it => /dialog|suhbat|yodla|retell|role.?play|so'raladi/i.test(it.title || "") && !/yubor|tashla|ovozli|audio|record|yozib/i.test(it.title || ""); // darsda so'raladigan — yuboriladigan emas
-  return (r.items || []).slice(0, 15).map((it, i) => ({id: "i" + (i + 1), title: clean(it.title, 90), type: askIn(it) && (it.type === "voice" || it.type === "video") ? "in_class" : HP_TYPES.includes(it.type) ? it.type : "in_class", count: Math.max(1, Math.min(10, +it.count || 1)),
+  return (r.items || []).slice(0, 15).map((it, i) => ({id: "i" + (i + 1), title: clean(it.title, 90), type: askIn(it) && (it.type === "voice" || it.type === "video") ? "in_class" : HP_TYPES.includes(it.type) ? it.type : "in_class", count: ["sentence", "word"].includes(it.unit) ? Math.max(1, Math.min(300, +it.count || 1)) : Math.max(1, Math.min(10, +it.count || 1)), unit: ["sentence", "word"].includes(it.unit) ? it.unit : undefined,
     due: SUBMIT(it.type) ? hpDue(g, postAt, it) : null, _ai: it})).map(({_ai, ...it}) => { let ids = bkIdsFrom(it.title, g.book); const abk = /found|fund|fond|mmf|master|red|yellow|qizil|sariq/i.test(_ai.book || "") ? _ai.book : g.book === "M" ? "master" : g.book === "F" ? "foundation" : "";
       if (!ids.length && abk && /^(r|l)/i.test(_ai.skill || "") && _ai.part > 0 && (_ai.exercises || []).length) { const sk = /^l/i.test(_ai.skill) ? "L" : "R"; const pre = bkPrefix(abk, sk); ids = _ai.exercises.filter(n => n >= 1 && n <= 60).map(n => `${pre}.${sk}.P${_ai.part}.E${n}`); } return ids.length ? {...it, type: "bk", bk: ids, count: ids.length, due: it.due || hpDue(g, postAt, {due_kind: "next_lesson"})} : it; });
 }
 function hpTable(hp){
-  return hp.items.map((it, i) => `${i + 1}. ${HP_ICON[it.type]} <b>${H(it.title)}</b>\n     ${H(HP_HOW[it.type])}${it.count > 1 && SUBMIT(it.type) ? ` ×${it.count}` : ""}${it.due ? ` · ⏰ ${DAY_UZ[wdOf(dayKey(it.due))]} ${ddmm(it.due)} ${hhmm(it.due)}` : ""}`).join("\n") +
+  return hp.items.map((it, i) => `${i + 1}. ${HP_ICON[it.type]} <b>${H(it.title)}</b>\n     ${H(HP_HOW[it.type])}${it.count > 1 && SUBMIT(it.type) ? (it.unit ? ` · ${it.count} ta ${it.unit === "word" ? "so'z" : "gap"} (tekshiriladi)` : ` ×${it.count}`) : ""}${it.due ? ` · ⏰ ${DAY_UZ[wdOf(dayKey(it.due))]} ${ddmm(it.due)} ${hhmm(it.due)}` : ""}`).join("\n") +
     (hp.refs && hp.refs.length ? `\n\n🎧 Shadowing audiolari: ${hp.refs.map(r => H(r.name)).join(", ")}` : "");
 }
 const hpLessonStart = (g, hp) => atLocal(dayKey(nextLesson(g, dayKey(hp.at))), lessonStart(g)); // keyingi dars boshlanishi
@@ -1170,7 +1171,7 @@ async function hpProgress(env, g, hp, s, prof){
         if (b && b.done) { n++; doneAt = Math.max(doneAt || 0, b.doneAt || 0); } }
       fp = fs.length ? Math.round(fs.reduce((a, v) => a + v, 0) / fs.length) : 0; if (any) info = fp + "% (1-urinish)"; if (n < it.count) doneAt = null; }
     else { const x = sub.it[it.id]; n = x ? x.n : 0; if (x && x.best != null) info = x.best + "%"; doneAt = x && x.doneAt || (x && n >= it.count ? x.at : null); }
-    const ok = n >= it.count; res[it.id] = {n, need: it.count, ok, info, doneAt, fp, late: !!(ok && it.due && doneAt && doneAt > it.due)};
+    const ok = n >= it.count; res[it.id] = {n, need: it.count, unit: it.unit, ok, info, doneAt, fp, late: !!(ok && it.due && doneAt && doneAt > it.due)};
   }
   return res;
 }
@@ -2280,9 +2281,10 @@ Return every answer block (one block = one exercise):
 - "skill": "L" or "R" if a heading/label says Listening/L or Reading/R (also look at the caption), else "".
 - "ex": the exercise number written next to the block ("ex 6", "6-mashq"). If blocks have NO numbers but the caption lists exercise numbers (e.g. "6,7,8"), assign them to the blocks in order: columns left to right, then top to bottom. 0 if unknown.
 - "part": part number if written, else 0.
+- "free": true if this block is NOT answers to a book exercise but the student's OWN writing — full English sentences they made up, translations (English ↔ Uzbek), word lists, a composition. Short answer keys (letters, numbers, T/F/NG, one or two words for a gap) → false.
 - "answers": question number + the student's FINAL answer exactly as written (if an answer is crossed out and another written next to it, take the new one; letters as capital letters; words as written — never correct spelling; empty lines are skipped).
 Ignore blocks cut off at the photo edge that show fewer than 3 answers. Never invent anything. JSON only.`;
-const BKF_SCHEMA = {type: "OBJECT", properties: {blocks: {type: "ARRAY", items: {type: "OBJECT", properties: {skill: {type: "STRING"}, ex: {type: "INTEGER"}, part: {type: "INTEGER"}, answers: {type: "ARRAY", items: {type: "OBJECT", properties: {n: {type: "INTEGER"}, a: {type: "STRING"}}, required: ["n", "a"]}}}, required: ["ex", "answers"]}}}, required: ["blocks"]};
+const BKF_SCHEMA = {type: "OBJECT", properties: {blocks: {type: "ARRAY", items: {type: "OBJECT", properties: {skill: {type: "STRING"}, ex: {type: "INTEGER"}, part: {type: "INTEGER"}, answers: {type: "ARRAY", items: {type: "OBJECT", properties: {n: {type: "INTEGER"}, a: {type: "STRING"}}, required: ["n", "a"]}}, free: {type: "BOOLEAN"}}, required: ["ex", "answers"]}}}, required: ["blocks"]};
 // Part shakli (kitoblardagi kalitlar bo'yicha): javob harflarining eng kattasi va imtihondagi savol raqamlari
 const BK_MAXL = {L1: "C", L3: "H", L4: "I", L5: "C", R2: "J", R3: "J", R4: "D", R5: "D"};
 const BK_EXAM = {L: {1: [1, 8], 2: [9, 14], 3: [15, 18], 4: [19, 23], 5: [24, 29], 6: [30, 35]}, R: {1: [1, 6], 2: [7, 14], 3: [15, 20], 4: [21, 29], 5: [30, 35]}};
@@ -2345,7 +2347,8 @@ async function bkFreePhoto(env, g, s, msg, cap, blocks, opt = {}){ // daftar / k
   const mids = opt.mids || (album.length ? opt.photos.map(p => p.mid) : [msg.message_id]);
   if (!blocks) { const imgs = []; for (const f of (album.length ? album.map(p => p.fid) : [ph.file_id])) { const fl = await tgFileB64(env, f, 10e6); if (fl) imgs.push({inline_data: {mime_type: "image/jpeg", data: fl.data}}); } if (!imgs.length) return [];
     let r; try { r = await gemini(env, BKF_SYS, [{text: (imgs.length > 1 ? `${imgs.length} photos of ONE submission (album).\n` : "") + "Caption / student's note: " + (clean(cap, 300) || "(none)")}, ...imgs], BKF_SCHEMA, 0.1); } catch (e) { if (imgs.length > 1) { await toTopic(env, g.id, msg.message_thread_id || s.thread, `⏳ ${H(first(s.name))}, ${imgs.length} ta rasmni birdaniga o'qiy olmadim. 2–3 tadan qilib qayta yuboring, iltimos 🙏`); return Object.assign([], {asked: true}); } return []; }
-    blocks = (r.blocks || []).filter(b => (b.answers || []).filter(a => String(a.a || "").trim()).length >= 2).slice(0, 6);
+    const all = r.blocks || []; blocks = all.filter(b => !b.free && (b.answers || []).filter(a => String(a.a || "").trim()).length >= 2 && !b.answers.every(a => String(a.a || "").trim().split(/\s+/).length >= 4)).slice(0, 6); // to'liq gaplar — kitob javobi emas
+    if (!blocks.length && all.some(b => b.free || (b.answers || []).some(a => String(a.a || "").trim().split(/\s+/).length >= 4))) return Object.assign([], {none: true, nb: true}); // o'quvchining o'z gaplari / tarjimasi → daftar tekshiruvi
     if (!blocks.length) { if (BK_REQ.test(cap || "")) await PUT(env, "bkmiss:" + s.id, String(Date.now()), {expirationTtl: 3600}); return Object.assign([], {none: true}); } }
   if (!blocks.length) return [];
   if (!opt.noSave) await bkLastAdd(env, s, {fid: ph.file_id, mid: msg.message_id, mids, th: msg.message_thread_id || s.thread, blocks, cap: String(cap || "").slice(0, 200)}); // keyin «master kitobdan, 9 va 10» deb tuzatsa — qayta o'qimasdan tekshiramiz
@@ -2359,6 +2362,50 @@ async function bkFreePhoto(env, g, s, msg, cap, blocks, opt = {}){ // daftar / k
     await toTopic(env, g.id, pend.th, noEx ? `🤔 ${H(first(s.name))}, javoblaringizni ko'rdim, lekin <b>mashq raqamini</b> topa olmadim. Raqamini yozing, masalan: <code>9, 10</code>` : `🙁 ${H(first(s.name))}, bu javoblar <b>${bn}</b> kitobidagi Ex ${[...new Set(blocks.map(b => b.ex))].join(", ")} kalitlariga mos kelmadi. Kitob yoki mashq raqami boshqachami? Yozing, masalan: <code>Master Reading part 2 ex 9</code>`);
     return Object.assign([], {asked: true}); }
   return out; }
+/* 📝 Daftar tekshiruvi: o'quvchining O'Z gaplari, tarjimalari, so'z ro'yxati (rasm yoki matn) — har gap tekshiriladi, xato tushuntiriladi, mashq beriladi */
+const NB_SYS = `You are "Support Teacher", an English teacher's assistant in a Telegram study group. A student sent NOTEBOOK homework (photo of handwriting, or typed text): their OWN English sentences and/or translations (e.g. "20 ta Present Simple gap tuzib tarjima qilish", "There is / There are gaplar"), word lists or a short composition. The teacher's homework items are listed with ids.
+Do this:
+- "kind": "free" if it is the student's own sentences / translations / words / composition; "answers" if it is ONLY short answer keys for a book exercise (letters, numbers, T/F, one word per gap) — then leave the other lists empty; "none" if there is no English work.
+- "item": id of the homework item this work belongs to (match the grammar topic or task), else "".
+- "topic": the grammar point practised, short English (e.g. "Present Simple questions", "There is / There are").
+- "lines": EVERY numbered sentence or word, in order. "en": the English exactly as written (do NOT fix it; unreadable word → [?]); "uz": the student's Uzbek (or Russian) translation as written, "" if none; "ok_en": true if the English is grammatically correct and natural for the student's level (ignore missing capital letters and full stops); "fix_en": the corrected sentence with the MINIMUM change, "" if ok; "ok_uz": true if the translation means the same, true if there is no translation; "fix_uz": a correct translation if wrong, else ""; "on_task": false if the sentence does not use the required structure (e.g. no Present Simple in a Present Simple task); "why_uz": ONE short, simple Uzbek explanation of the main mistake (e.g. "does'dan keyin fe'l -s olmaydi: Does he love…"), "" if everything is right.
+- "rule_uz": 2–4 short lines in Uzbek: the rule behind the most common mistake, with the formula and one example. "" if there were no mistakes.
+- "practice": 4 short new exercises that train exactly the student's mistakes (gap fill, choose the right form, or translate an Uzbek sentence into English). "q" — the task in English (Uzbek instruction allowed), "a" — the correct answer. Never repeat the student's own sentences.
+- "summary_uz": one warm sentence about the work; "praise_uz": short specific praise; "score": 0–10 for accuracy.
+Write all Uzbek in the Latin alphabet, simple words. JSON only.`;
+const NB_SCHEMA = {type: "OBJECT", properties: {kind: STR, item: STR, topic: STR, lines: {type: "ARRAY", items: {type: "OBJECT", properties: {en: STR, uz: STR, ok_en: {type: "BOOLEAN"}, fix_en: STR, ok_uz: {type: "BOOLEAN"}, fix_uz: STR, on_task: {type: "BOOLEAN"}, why_uz: STR}, required: ["en", "ok_en", "ok_uz"]}}, rule_uz: STR, practice: {type: "ARRAY", items: {type: "OBJECT", properties: {q: STR, a: STR}, required: ["q", "a"]}}, summary_uz: STR, praise_uz: STR, score: {type: "INTEGER"}}, required: ["kind", "lines"]};
+async function nbCheck(env, g, s, o){ // o: {th, mid, fids, fus, text, cap, mg, other}
+  const th = o.th || s.thread; const hp = await hpFor(env, g, s.id); const act = hp && hp.st !== "done" ? hp.items.filter(i => SUBMIT(i.type)) : [];
+  const parts = [{text: `Homework items:\n${act.length ? act.map(i => `- id ${i.id}: ${i.title} (${i.type}${i.unit ? `, ${i.count} ${i.unit}s` : ""})`).join("\n") : "(none)"}\nStudent's caption: ${clean(o.cap || "", 300) || "(none)"}`}];
+  if (o.text) parts.push({text: "Student's typed work:\n" + clean(o.text, 4000)});
+  for (const f of (o.fids || []).slice(0, 6)) { const fl = await tgFileB64(env, f, 10e6); if (fl) parts.push({inline_data: {mime_type: "image/jpeg", data: fl.data}}); }
+  if (parts.length < 2) return null;
+  const r = await gemini(env, kSys(NB_SYS, g), parts, NB_SCHEMA, 0.2);
+  if (r.kind !== "free" || !(r.lines || []).length) return null;
+  const L = (r.lines || []).slice(0, 60), bad = L.filter(l => !l.ok_en || !l.ok_uz || l.on_task === false), good = L.length - bad.length;
+  const it = act.find(i => i.id === r.item) || act.find(i => i.unit) || act.find(i => i.type === (o.text ? "text" : "photo")) || act.find(i => i.type === "photo" || i.type === "text");
+  let prog = "";
+  if (it) { const k = hsubKey(hp, s.id); const sub = await J(env, k, {it: {}}); const x = sub.it[it.id] = sub.it[it.id] || {n: 0}; x.fus = x.fus || [];
+    const dup = (o.fus || []).filter(Boolean).some(f => x.fus.includes(f)) || (o.mg && x.mg === o.mg);
+    if (!dup) { x.fus = [...x.fus, ...(o.fus || []).filter(Boolean)].slice(-40); x.mg = o.mg || null; x.n = it.unit ? Math.min(it.count, (x.n || 0) + L.length) : x.n + 1; x.at = Date.now(); if (x.n >= it.count && !x.doneAt) x.doneAt = x.at; await PUT(env, k, sub, {expirationTtl: 30 * 86400}); }
+    prog = `📋 <b>${H(it.title)}</b>: ${x.n}/${it.count}${it.unit ? (it.unit === "word" ? " so'z" : " gap") : ""}${x.n >= it.count ? " — bajarildi! 🎉" : it.unit ? ` · yana <b>${it.count - x.n}</b> ta` : ""}${dup ? " <i>(bu rasm avval hisoblangan)</i>" : ""}`; }
+  const M = [`📝 <b>${H(first(s.name))}, daftaringizni tekshirdim!</b>${r.topic ? ` <i>(${H(r.topic)})</i>` : ""}`, `<i>${L.length} ta ${/word/i.test(r.topic || "") ? "so'z" : "gap"} · to'g'ri: ${good} · xato: ${bad.length}</i>`];
+  if (r.summary_uz) M.push("", H(r.summary_uz));
+  if (good) M.push("", `✅ <b>To'g'ri:</b> ${L.map((l, i) => bad.includes(l) ? null : i + 1).filter(Boolean).join(", ")}`);
+  if (bad.length) { M.push("", "✏️ <b>Xatolar — to'g'risini daftaringizga yozib qo'ying:</b>");
+    L.forEach((l, i) => { if (!bad.includes(l)) return; const en = !l.ok_en && l.fix_en ? `❌ <s>${H(l.en)}</s>\n     ✅ <b>${H(l.fix_en)}</b>` : `${l.on_task === false ? "⚠️" : "✅"} ${H(l.en)}`;
+      const uz = !l.ok_uz && l.fix_uz ? `\n     🔤 ${l.uz ? `<s>${H(l.uz)}</s> → ` : ""}<b>${H(l.fix_uz)}</b>` : "";
+      M.push(`${i + 1}. ${en}${uz}${l.why_uz ? `\n     💡 <i>${H(l.why_uz)}</i>` : l.on_task === false ? `\n     💡 <i>Bu gapda kerakli grammatika ishlatilmagan.</i>` : ""}`); }); }
+  const sc = Math.max(0, Math.min(10, r.score == null ? Math.round(good / Math.max(1, L.length) * 10) : r.score));
+  M.push("", `⭐ Baho: <b>${sc}/10</b>${isKids(g) ? " " + kStars(sc / 10) : ""}${r.praise_uz ? " · " + H(r.praise_uz) : ""}`); if (prog) M.push(prog);
+  await toTopic(env, g.id, th, M.join("\n").slice(0, 4000));
+  const ex = (r.practice || []).filter(e => e.q && e.a).slice(0, 4).map(e => ({q: e.q, a: e.a, t: r.topic || "Grammar"}));
+  if (bad.length && (r.rule_uz || ex.length)) { const Q = []; if (r.rule_uz) Q.push(`📖 <b>Qoida:</b>\n${H(r.rule_uz)}`, "");
+    if (ex.length) Q.push(`🏋️ <b>Mashq</b> — xatolaringiz bo'yicha (javobni shu yerga yozing, tekshiraman):`, "", ...ex.map((e, i) => `${i + 1}. ${H(e.q)}`), "", `Masalan: <code>1) … 2) …</code>`);
+    await toTopic(env, g.id, th, Q.join("\n").slice(0, 4000)); if (ex.length) await PUT(env, "tsx:" + s.id, {gid: g.id, th, ex, at: Date.now(), stage: "ex", hist: []}, {expirationTtl: 3 * 86400}); }
+  if (o.mid) await react(env, g.id, o.mid, bad.length ? "✍" : "🔥").catch(() => {});
+  { const sk = await skGet(env, s.id); skPush(sk, "G", sc * 10, "nb"); await PUT(env, "sk:" + s.id, sk).catch(() => {}); }
+  return true; }
 async function bkqCb(env, cq, r){ // o'quvchi tugmani bosdi (kitob / skill / part)
   const [, code, sid] = (cq.data || "").split(":"); const studs = await getStudents(env); const s = studs.find(x => x.id === sid); const fid = String(cq.from.id);
   const ans = (text, alert) => tg(env, "answerCallbackQuery", {callback_query_id: cq.id, text, show_alert: !!alert});
@@ -2371,7 +2418,7 @@ async function bkqCb(env, cq, r){ // o'quvchi tugmani bosdi (kitob / skill / par
   return bkqRun(env, g, s, pend, code, cq.from); }
 async function bkqRun(env, g, s, pend, code, from){ const sid = s.id;
   if (/^[MF][RL]$/.test(code)) await PUT(env, "bkbk:" + sid, code[0], {expirationTtl: 120 * 86400}); // o'quvchi kitobini eslab qolamiz
-  if (code === "X") { await env.KV.delete("bkq:" + sid); return toTopic(env, g.id, pend.th, `📚 ${H(first(s.name))}, botda hozircha <b>Foundation</b> va <b>Multilevel Master</b> (Listening, Reading) kalitlari bor. Boshqa kitob javoblarini o'qituvchingiz ko'rib chiqadi 🙂`); }
+  if (code === "X") { await env.KV.delete("bkq:" + sid); const nr = await nbCheck(env, g, s, {th: pend.th, mid: pend.mid, fids: [pend.fid], fus: [], cap: pend.cap, other: true}).catch(e => (console.log("nb", e.message), null)); if (nr) return nr; return toTopic(env, g.id, pend.th, `📚 ${H(first(s.name))}, botda hozircha <b>Foundation</b> va <b>Multilevel Master</b> (Listening, Reading) kalitlari bor. Boshqa kitob javoblarini o'qituvchingiz ko'rib chiqadi 🙂`); }
   if (!BKQ[code]) return; await env.KV.delete("bkq:" + sid);
   const cap = (pend.cap + " " + BKQ[code][0]).trim(); const msg0 = {chat: {id: g.id}, message_thread_id: pend.th, message_id: pend.mid, photo: [{file_id: pend.fid}], from};
   const fs = await bkFreePhoto(env, g, s, msg0, cap, pend.blocks, {noSave: true, mids: pend.mids}); if (fs.asked && !fs.length) return;
@@ -2420,7 +2467,7 @@ async function bkFind(env, g, s, msg, exPending){ // bu xabar kitob mashqi javob
     if (!txt) txt2 = (await env.KV.get(mk)) || ""; } // albom: izoh faqat bitta rasmda bo'ladi
   const wantFree = true; const hasBk = bkHasBook(txt2); // izohsiz rasm ham o'qiladi — javoblar topilsa tekshiramiz, yo'q bo'lsa oddiy vazifa sifatida qoladi
   const askLater = !hasBk && open.length; // kitob nomi yo'q: avval #Homework mashqlari bilan solishtiramiz, topilmasa — kitobni aniqlaymiz
-  if (!askLater || !open.length || album) { const fs = await bkFreePhoto(env, g, s, msg, txt2, null, {photos: album || undefined}); if (fs.asked && !fs.length) return {asked: true}; if (fs.length) return fs; if (album) return null;
+  if (!askLater || !open.length || album) { const fs = await bkFreePhoto(env, g, s, msg, txt2, null, {photos: album || undefined}); if (fs.asked && !fs.length) return {asked: true}; if (fs.length) return fs; if (fs.nb) return {nb: true, album, cap: txt2}; if (album) return null;
     if (!open.length) { await PUT(env, "bkph:" + s.id, {fid: ph.file_id, mid: msg.message_id, at: Date.now()}, {expirationTtl: 3600}); return null; } }
   const fl = await tgFileB64(env, ph.file_id, 10e6); if (!fl) return null;
   let r; try { r = await gemini(env, BKX_SYS, [{text: open.map(x => `id: ${x.it.id} · ${x.it.skill === "L" ? "Listening" : "Reading"} Part ${x.it.part} Exercise ${x.it.ex} · ${x.it.q.length} questions · answers are ${x.it.q.every(q => /^[A-J]$/.test(bkKeys(q)[0])) ? "letters" : "words or numbers"}`).join("\n") + (txt ? "\nCaption: " + clean(txt, 200) : "")}, {inline_data: {mime_type: "image/jpeg", data: fl.data}}], BKX_SCHEMA, 0.1, true); } catch (e) { return null; }
@@ -2608,7 +2655,8 @@ async function onGroupMessage(env, msg){
     const fresh = st && st.gid === gid && (!hpN || hpN.at < st.at);
     if (msg.text) { const pq = await J(env, "bkq:" + s.id, null); if (pq && Date.now() - pq.at < 60 * 60e3) { const c = msg.text.length <= 40 && !Object.keys(bkParse(msg.text)).length ? bkqText(msg.text, pq) : ""; if (c) return bkqRun(env, g, s, pq, c, msg.from); } } // bot «qaysi part?» deb so'ragan — o'quvchi yozib javob berdi
     const bkp = await bkProofFind(env, g, s, msg); if (bkp && !Object.keys(bkParse(msg.text)).length) return bkProof(env, g, s, msg, bkp); // 🔐 isbot
-    const bkf = (msg.text || msg.photo || (msg.document && /^image\//.test(msg.document.mime_type || ""))) ? await bkFind(env, g, s, msg, fresh && st.stage === "ex") : null; if (bkf && bkf.asked) return; if (bkf) { const fs = Array.isArray(bkf) ? bkf : [bkf]; let r0; for (const [i, f] of fs.entries()) r0 = await bkCheck(env, g, s, msg, {...f, keep: i < fs.length - 1}); return r0; } // 📚 kitob mashqi javoblari (#Homework'da bo'lmasa ham)
+    const bkf = (msg.text || msg.photo || (msg.document && /^image\//.test(msg.document.mime_type || ""))) ? await bkFind(env, g, s, msg, fresh && st.stage === "ex") : null; if (bkf && bkf.asked) return;
+    if (bkf && bkf.nb) return nbCheck(env, g, s, {th, mid: msg.message_id, fids: bkf.album ? bkf.album.map(p => p.fid) : [(msg.photo ? msg.photo[msg.photo.length - 1] : msg.document).file_id], fus: bkf.album ? bkf.album.map(p => p.fu) : [(msg.photo ? msg.photo[msg.photo.length - 1] : msg.document).file_unique_id], cap: bkf.cap, mg: msg.media_group_id}); /* daftar: o'z gaplari / tarjima */ if (bkf) { const fs = Array.isArray(bkf) ? bkf : [bkf]; let r0; for (const [i, f] of fs.entries()) r0 = await bkCheck(env, g, s, msg, {...f, keep: i < fs.length - 1}); return r0; } // 📚 kitob mashqi javoblari (#Homework'da bo'lmasa ham)
     if (msg.text && msg.text.length < 200 && /tekshir|check|javob\w* (bor|tashladim|yubordim)|belgila/i.test(msg.text) && !Object.keys(bkParse(msg.text)).length && !(fresh && st.stage === "ex" && /^\s*\d/.test(msg.text)))
       return toTopic(env, gid, th, (await env.KV.get("bkmiss:" + s.id)) ? `🙁 ${H(first(s.name))}, rasmdan javoblarni aniq o'qiy olmadim. Javoblar yaxshi ko'rinadigan qilib qayta suratga oling yoki yozib yuboring: <code>Master Reading part 2 ex 9: 1 G 2 I 3 C …</code>` : `📷 ${H(first(s.name))}, javoblaringiz <b>rasmini</b> yuboring — daftar yoki kitob sahifasi bo'lsa ham bo'ladi. Izohga kitob va mashqni yozsangiz, darrov tekshiraman: <code>Master Reading part 2 ex 9, 10</code>`);
     const chf = await chFind(env, g, s, msg, fresh && st.stage === "ex"); if (chf) return chCheck(env, g, s, msg, chf); // kunlik challenge javobi
@@ -2640,6 +2688,8 @@ async function onGroupMessage(env, msg){
   if (!kindOf) return;
   const it = hp.items.find(i => i.type === kindOf) || (kindOf === "photo" ? hp.items.find(i => i.type === "text") : kindOf === "text" ? hp.items.find(i => i.type === "photo") : null);
   if (!it) return;
+  if ((kindOf === "photo" || kindOf === "text") && hp.items.some(i => i.unit)) { const ph = msg.photo ? msg.photo[msg.photo.length - 1] : msg.document; // «20 ta gap» — tekshirib, gaplar soni bo'yicha hisoblanadi
+    const nr = await nbCheck(env, g, s, {th, mid: msg.message_id, fids: ph && kindOf === "photo" ? [ph.file_id] : [], fus: ph && kindOf === "photo" ? [ph.file_unique_id] : [], text: kindOf === "text" ? msg.text : "", cap: msg.caption || "", mg: msg.media_group_id}).catch(e => (console.log("nb", e.message), null)); if (nr) return; }
   const k = hsubKey(hp, s.id); const sub = await J(env, k, {it: {}}); const x = sub.it[it.id] = sub.it[it.id] || {n: 0};
   if (msg.media_group_id && x.mg === msg.media_group_id) return; // bitta albom — bitta topshirish
   x.mg = msg.media_group_id || null; x.n++; x.at = Date.now(); if (x.n >= it.count && !x.doneAt) x.doneAt = x.at; await PUT(env, k, sub, {expirationTtl: 30 * 86400});
@@ -2789,7 +2839,7 @@ async function digestTasks(env, g, s, hp, hws, now, pend){
   return T;
 }
 function digestLine(x, now){
-  const cnt = x.need > 1 ? ` — ${x.n}/${x.need}` : "";
+  const cnt = x.need > 1 ? ` — ${x.n}/${x.need}${x.unit ? (x.unit === "word" ? " so'z" : " gap") : ""}` : "";
   if (x.ok) return `${x.late ? "⏰" : "✅"} ${x.icon} ${H(x.title)}${cnt}${x.info ? ` (${H(x.info)})` : ""}`;
   return `${x.n ? "🟡" : "❌"} ${x.icon} ${H(x.title)}${cnt} · ${x.due > now ? "⏳ <b>" + fmtLeft(Math.round((x.due - now) / 300e3) * 300e3 || 60e3) + "</b> (" + DAY_UZ[wdOf(dayKey(x.due))] + " " + hhmm(x.due) + ")" : "⌛ muddati o'tdi"}`;
 }
