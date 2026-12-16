@@ -1184,7 +1184,8 @@ async function hpSummary(env, g, hp, final){
     const cell = it => { const x = pr[it.id]; return `${HP_ICON[it.type]}${x.ok ? (x.late ? "⏰" : "✅") : x.n ? `🟡${x.n}/${x.need}` : "❌"}${(x.ok || it.type === "bk") && x.info ? ` ${x.info}` : ""}`; };
     t += `${i + 1}. ${H(s.name)} — ${items.map(cell).join(" · ")} · <b>${done}/${items.length}</b>\n`;
   }
-  if (own.length) t += `\n👤 Shaxsiy vazifada: ${own.map(s => H(first(s.name))).join(", ")}\n`;
+  if (own.length) { t += "\n"; for (const s of own) { const x = await hpFor(env, g, s.id, hp); const q = x && x.sid ? await hpPct(env, g, x, s) : null;
+    t += `👤 ${H(s.name)} — shaxsiy vazifa${q ? `: <b>${q.done}/${q.total}</b> · ${q.p}%${q.late ? " ⏰" : ""}` : ""}\n`; } }
   return t + `\n📌 To'liq bajardi: <b>${full}/${studs.length}</b>\n✅ vaqtida · ⏰ kech, ammo topshirdi · 🟡 chala · ❌ topshirmadi`;
 }
 
@@ -2673,14 +2674,23 @@ async function onUpdate(env, u){
 }
 
 /* ---------------- Homework yakuni ---------------- */
+async function hpPct(env, g, hp, s){ const items = hp.items.filter(i => SUBMIT(i.type)); if (!items.length) return null; const pr = await hpProgress(env, g, hp, s);
+  const val = it => it.type === "bk" ? (pr[it.id].fp || 0) / 100 : (pr[it.id].ok ? 1 : Math.min(1, pr[it.id].n / (pr[it.id].need || 1)));
+  return {p: Math.round(items.reduce((a, it) => a + val(it), 0) / items.length * 100), late: items.some(it => pr[it.id].late), done: items.filter(it => pr[it.id].ok).length, total: items.length}; }
+async function hpOwn(env, g, hp){ // umumiy vazifa yakunida: shaxsiy vazifadagi o'quvchilar ham o'z vazifasi bo'yicha (guruh bilan birga)
+  if (hp.sid) return []; const out = [];
+  for (const s of (await getStudents(env)).filter(x => x.gid === g.id)) { const x = await hpFor(env, g, s.id, hp); if (x && x.sid && x.id !== hp.id) out.push({s, hp: x}); } return out; }
 async function hpFinalize(env, g, hp){
   if (hp.st === "done") return;
   const studs = await hpStuds(env, g, hp); const items = hp.items.filter(i => SUBMIT(i.type));
   if (items.length) {
     const L0 = []; for (const s of studs) { const pr = await hpProgress(env, g, hp, s); const val = it => it.type === "bk" ? (pr[it.id].fp || 0) / 100 : (pr[it.id].ok ? 1 : Math.min(1, pr[it.id].n / (pr[it.id].need || 1)));
-      L0.push({name: s.name, p: Math.round(items.reduce((a, it) => a + val(it), 0) / items.length * 100), late: items.some(it => pr[it.id].late)}); }
+      L0.push({name: s.name + (hp.sid ? " 👤" : ""), p: Math.round(items.reduce((a, it) => a + val(it), 0) / items.length * 100), late: items.some(it => pr[it.id].late)}); }
     const hasBk = items.some(it => it.type === "bk");
-    if (g.res && !hp.sid) await toTopic(env, g.id, g.res, `📊 <b>UYGA VAZIFA — ${ddmmyyyy(hp.at)}</b>\n` + pctLines(L0) + (hasBk ? `\n<i>📚 Kitob mashqlari — 1-urinish natijasi (keyingi tuzatishlar hisobga olinmaydi)</i>` : "")); // sodda: % va rangli kvadrat
+    for (const o of await hpOwn(env, g, hp)) { if (o.hp.st !== "done" && Date.now() < hpEnd(g, o.hp)) continue; const x = await hpPct(env, g, o.hp, o.s); if (!x) continue; // muddati tugamagan — o'z vaqtida alohida chiqadi L0.push({name: o.s.name + " 👤", p: x.p, late: x.late}); // shaxsiy vazifasi bo'yicha — guruh bilan birga
+      if (!o.hp.rep) { o.hp.rep = Date.now(); await PUT(env, hpsK(g.id, o.s.id), o.hp, {expirationTtl: 30 * 86400}); } }
+    const repOwn = hp.sid && !hp.rep; // shaxsiy vazifa umumiy natijaga kirmagan bo'lsa — o'zi chiqadi
+    if (g.res && (!hp.sid || repOwn)) await toTopic(env, g.id, g.res, `📊 <b>UYGA VAZIFA — ${ddmmyyyy(hp.at)}</b>\n` + pctLines(L0) + (L0.some(x => /👤$/.test(x.name)) || hp.sid ? `\n<i>👤 — shaxsiy vazifa bo'yicha</i>` : "") + (hasBk ? `\n<i>📚 Kitob mashqlari — 1-urinish natijasi (keyingi tuzatishlar hisobga olinmaydi)</i>` : "")); // sodda: % va rangli kvadrat
     for (const id of await staffIds(env, g)) { try { await pm(env, id, await hpSummary(env, g, {...hp, st: "done"}, true)); } catch (e) {} } // o'qituvchiga batafsil jadval
     for (const s of studs) { const pr = await hpProgress(env, g, hp, s); const p = await getProfile(env, s.id);
       p.hwc = [...(p.hwc || []).filter(e => e.id !== hp.id), {id: hp.id, at: hp.at, done: items.filter(it => pr[it.id].ok).length, total: items.length}].slice(-60); await PUT(env, "p:" + s.id, p); }
