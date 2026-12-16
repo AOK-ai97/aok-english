@@ -1372,6 +1372,23 @@ async function weeklyReport(env, g){
   }
 }
 
+/* ➕ Guruhni ro'yxatdan tanlab ulash: Telegram o'zi o'qituvchi admin bo'lgan guruhlarni ko'rsatadi va botni kerakli huquqlar bilan admin qiladi */
+const LNK_NO = "❌ Bekor qilish";
+const ADM = o => ({is_anonymous: false, can_manage_chat: false, can_delete_messages: false, can_manage_video_chats: false, can_restrict_members: false, can_promote_members: false, can_change_info: false, can_invite_users: false, can_post_stories: false, can_edit_stories: false, can_delete_stories: false, can_pin_messages: false, can_manage_topics: false, ...o});
+async function linkAsk(env, r){
+  const bot = ADM({can_manage_chat: true, can_delete_messages: true, can_invite_users: true, can_pin_messages: true, can_manage_topics: true});
+  return pm(env, r.uid, "➕ <b>Guruhni ulash</b>\n\nPastdagi <b>📋 Guruhni tanlash</b> tugmasini bosing — Telegram siz admin bo'lgan guruhlar ro'yxatini ochadi. Guruhni tanlang va botni admin qilishga rozilik bering — qolganini bot o'zi qiladi.\n\n<i>Guruhda Topics yoqilgan bo'lishi kerak. Ro'yxatda guruh ko'rinmasa — siz u yerda «admin qo'shish» huquqiga ega emassiz.</i>",
+    {reply_markup: {keyboard: [[{text: "📋 Guruhni tanlash", request_chat: {request_id: 1, chat_is_channel: false, user_administrator_rights: ADM({can_promote_members: true}), bot_administrator_rights: bot, request_title: true}}], [{text: LNK_NO}]], resize_keyboard: true, one_time_keyboard: true}}); }
+async function linkDone(env, r, cs){
+  const gid = String(cs.chat_id); const title = cs.title || "Guruh";
+  await pm(env, r.uid, `⏳ <b>${H(title)}</b> tekshirilmoqda…`, {reply_markup: {remove_keyboard: true}});
+  const me = await tg(env, "getMe", {}); const bm = me && me.result ? await tg(env, "getChatMember", {chat_id: gid, user_id: me.result.id}) : null; const st = bm && bm.result && bm.result.status;
+  if (st !== "administrator") return pm(env, r.uid, `⚠️ Bot <b>${H(title)}</b> guruhida hali <b>admin</b> emas.\nGuruh → ✏️ Edit → Administrators → Add Admin → botni tanlang. Shundan keyin guruh shu yerda o'zi paydo bo'ladi.`);
+  let gs = await getGroups(env); let g = gs.find(x => x.id === gid); if (!g) { await sleep(3000); gs = await getGroups(env); g = gs.find(x => x.id === gid); } // Telegram «bot qo'shildi» xabarini ham yuboradi — ikki marta ulanmasin
+  if (!g) return onMember(env, {chat: {id: +gid, type: "supergroup", title, is_forum: true}, from: {id: +r.uid}, new_chat_member: {status: "administrator"}}); // yangi guruh — odatiy ulash (Yangi/Eski → sozlash)
+  if (g.active === false) { g.active = true; await PUT(env, "groups", gs); }
+  if (!r.admin) { const ts = await getTeachers(env); const t = ts.find(x => x.id === r.t.id); if (t && !(t.groups || []).includes(gid)) { t.groups = [...(t.groups || []), gid]; await PUT(env, "teachers", ts); } }
+  await pm(env, r.uid, `✅ <b>${H(g.title)}</b> — sizga biriktirildi va bot admin.`); return mainMenu(env, await roleOf(env, r.uid)); }
 /* ---------------- Bot: menyular ---------------- */
 async function myGroups(env, r){ return (await getGroups(env)).filter(g => g.active !== false && canG(r, g)); }
 async function mainMenu(env, r, edit){
@@ -1379,6 +1396,7 @@ async function mainMenu(env, r, edit){
   const text = gs.length ? `👩‍🏫 <b>Support Teacher</b>${r.admin ? "" : ` · ${H(r.name)}`}\nGuruhni tanlang:` : `👩‍🏫 <b>Support Teacher</b>\nHali guruh yo'q.\n\nBotni guruhga qo'shing va <b>admin</b> qiling — guruh shu yerda o'zi paydo bo'ladi.`;
   const rows = gs.map(g => [{text: `📚 ${g.title} (${studs.filter(s => s.gid === g.id).length})`, callback_data: "g:" + g.id}]);
   { const by = r.admin ? "admin" : r.t.id; const nc = (await getCands(env)).filter(c => c.by === by).length; rows.push([{text: `👤 Talabgorlar (${nc})`, callback_data: "cl"}]); }
+  rows.push([{text: "➕ Guruhni ulash (ro'yxatdan tanlash)", callback_data: "lnk"}]);
   if (r.admin) rows.push([{text: "👩‍🏫 O'qituvchilar", callback_data: "tl"}]);
   return edit ? tg(env, "editMessageText", {chat_id: r.uid, message_id: edit, text, parse_mode: "HTML", ...kb(rows)}) : pm(env, r.uid, text, kb(rows));
 }
@@ -1507,6 +1525,8 @@ async function onPrivate(env, msg){
       await pm(env, env.OWNER_ID, `👩‍🏫 <b>${H(t.name)}</b> botga ulandi.`); return mainMenu(env, await roleOf(env, me)); }
     return pm(env, me, "👩‍🏫 <b>Support Teacher</b>\nBu bot AOK English o'qituvchilari uchun. O'quvchi bo'lsangiz, natijalaringiz guruhdagi topic'ingizga keladi 🙂\n\n👩‍🏫 O'qituvchi bo'lsangiz — 6 xonali kodingizni yuboring.");
   }
+  if (msg.chat_shared) return linkDone(env, r, msg.chat_shared);
+  if (text === LNK_NO) return pm(env, me, "👌 Bekor qilindi.", {reply_markup: {remove_keyboard: true}});
   const w = await wizGet(env, me);
   if (/^#vazifa\b/i.test(text)) { if (w) await wizDel(env, me); return vazifaText(env, r, text); } // tayyor matn — darhol vazifa
   if (/^\/(start|guruhlar|menu)/.test(text)) { if (w) await wizDel(env, me); return mainMenu(env, r); }
@@ -1646,6 +1666,7 @@ async function onCallback(env, cq){
   const d = cq.data || "", chat = cq.message.chat.id, mid = cq.message.message_id;
   const gs = await getGroups(env); const [a, b, c] = d.split(":");
   if (a === "menu") return mainMenu(env, r, mid);
+  if (a === "lnk") return linkAsk(env, r);
   if (["cl", "ca", "c", "cx", "cn", "cd", "cf", "cr", "cm", "cmg", "ck", "cdel", "cdel2"].includes(a)) { // talabgorlar
     if (a === "cl") return candsMenu(env, r, mid);
     if (a === "ca") { await PUT(env, wizK(r.uid), {uid: r.uid, step: "cname"}); return pm(env, r.uid, "👤 Talabgorning <b>ism familiyasini</b> yozing (xohlasangiz telefoni bilan):\n<code>Aziza Karimova, +998901234567</code>"); }
