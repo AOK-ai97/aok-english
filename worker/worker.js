@@ -1392,14 +1392,18 @@ async function linkDone(env, r, cs){
 /* ---------------- Bot: menyular ---------------- */
 async function myGroups(env, r){ return (await getGroups(env)).filter(g => g.active !== false && canG(r, g)); }
 async function mainMenu(env, r, edit){
-  const gs = await myGroups(env, r); const studs = await getStudents(env);
+  const all = await myGroups(env, r); const gs = r.admin ? all.filter(g => ownerOwn(env, g)) : all; const studs = await getStudents(env); const tgN = all.length - gs.length; // o'qituvchilar ulagan guruhlar — 👩‍🏫 O'qituvchilar ichida
   const text = gs.length ? `👩‍🏫 <b>Support Teacher</b>${r.admin ? "" : ` · ${H(r.name)}`}\nGuruhni tanlang:` : `👩‍🏫 <b>Support Teacher</b>\nHali guruh yo'q.\n\nBotni guruhga qo'shing va <b>admin</b> qiling — guruh shu yerda o'zi paydo bo'ladi.`;
   const rows = gs.map(g => [{text: `📚 ${g.title} (${studs.filter(s => s.gid === g.id).length})`, callback_data: "g:" + g.id}]);
   { const by = r.admin ? "admin" : r.t.id; const nc = (await getCands(env)).filter(c => c.by === by).length; rows.push([{text: `👤 Talabgorlar (${nc})`, callback_data: "cl"}]); }
   rows.push([{text: "➕ Guruhni ulash (ro'yxatdan tanlash)", callback_data: "lnk"}]);
-  if (r.admin) rows.push([{text: "👩‍🏫 O'qituvchilar", callback_data: "tl"}]);
+  if (r.admin) rows.push([{text: `👩‍🏫 O'qituvchilar${tgN ? ` · ularning guruhlari (${tgN})` : ""}`, callback_data: "tl"}]);
   return edit ? tg(env, "editMessageText", {chat_id: r.uid, message_id: edit, text, parse_mode: "HTML", ...kb(rows)}) : pm(env, r.uid, text, kb(rows));
 }
+/* O'qituvchiga ko'rinadigan guruh tugmalari — bosh admin o'qituvchi kartasida tanlaydi (t.btn; yo'q = hammasi) */
+const GBTN = [["fb", "📝 Darsdan keyin feedback"], ["spd", "🎙 Speaking kuni"], ["res", "📊 Natijalar"], ["dav", "📋 Davomat"], ["hol", "🔎 Holat"], ["pin", "🔑 PIN kodlar"], ["frz", "❄️ Muzlatish (pauza)"], ["lvm", "🚪 Guruhdan chiqarish"], ["gro", "🧭 O'sish nazorati"], ["mvg", "➡️ Boshqa guruhga ko'chirish"], ["wk", "📈 Haftalik hisobot"], ["set", "⚙️ Sozlamalar"]];
+const canB = (r, k) => !!(r && (r.admin || !r.t.btn || r.t.btn.includes(k)));
+const ownerOwn = (env, g) => !g.by || String(g.by) === String(env.OWNER_ID); // bosh admin o'zi ulagan (yoki eski) guruh
 function groupKb(g, r){
   const rows = [[{text:"📝 Darsdan keyin feedback", callback_data:"fb:" + g.id}], [{text:"🎙 Speaking kuni", callback_data:"spd:" + g.id}],
     [{text:"📊 Natijalar", callback_data:"res:" + g.id}, {text:"📋 Davomat", callback_data:"dav:" + g.id}],
@@ -1407,7 +1411,7 @@ function groupKb(g, r){
     [{text:"❄️ Muzlatish (pauza)", callback_data:"frz:" + g.id}, {text:"🚪 Guruhdan chiqarish", callback_data:"lvm:" + g.id}],
     [{text:"🧭 O'sish nazorati (5 ko'nikma)", callback_data:"gro:" + g.id}],
     [{text:"➡️ O'quvchilarni boshqa guruhga ko'chirish", callback_data:"mvg:" + g.id}],
-    [{text:"📈 Haftalik hisobot", callback_data:"wk:" + g.id}, {text:"⚙️ Sozlamalar", callback_data:"set:" + g.id}]];
+    [{text:"📈 Haftalik hisobot", callback_data:"wk:" + g.id}, {text:"⚙️ Sozlamalar", callback_data:"set:" + g.id}]].map(row => row.filter(b => canB(r, b.callback_data.split(":")[0]))).filter(row => row.length);
   if (r.admin) rows.push([{text:"🗑 Guruhni yopish", callback_data:"del1:" + g.id}]);
   rows.push([{text:"⬅️ Orqaga", callback_data:"menu"}]); return kb(rows);
 }
@@ -1512,8 +1516,11 @@ async function teachersMenu(env, uid, edit){
 }
 async function teacherCard(env, uid, t, edit){
   const gs = (await getGroups(env)).filter(g => g.active !== false);
-  const text = `👩‍🏫 <b>${H(t.name)}</b>\n🔑 Kod: <code>${t.code}</code>\n${t.tg ? "✅ Botga ulangan" : "⏳ Botga hali ulanmagan — o'qituvchi botga /start bosib shu kodni yuborsin"}\n\n📚 Guruhlarini belgilang:`;
-  const rows = gs.map(g => [{text: ((t.groups || []).includes(g.id) ? "✅ " : "▫️ ") + g.title, callback_data: `tg:${t.id}:${g.id}`}]);
+  const mine = gs.filter(g => (t.groups || []).includes(g.id)); const nb = t.btn ? t.btn.length : GBTN.length;
+  const text = `👩‍🏫 <b>${H(t.name)}</b>\n🔑 Kod: <code>${t.code}</code>\n${t.tg ? "✅ Botga ulangan" : "⏳ Botga hali ulanmagan — o'qituvchi botga /start bosib shu kodni yuborsin"}\n\n📂 <b>Guruhlari (${mine.length})</b> — bosib ochish mumkin.\n🔘 Ko'rinadigan tugmalar: <b>${nb}/${GBTN.length}</b>\n\n📚 Pastda — guruh biriktirish (✅ / ▫️):`;
+  const rows = mine.map(g => [{text: `📂 ${g.title}`, callback_data: "g:" + g.id}]);
+  rows.push([{text: `🔘 Tugmalar sozlamasi (${nb}/${GBTN.length})`, callback_data: "tbm:" + t.id}]);
+  gs.forEach(g => rows.push([{text: ((t.groups || []).includes(g.id) ? "✅ " : "▫️ ") + g.title, callback_data: `tg:${t.id}:${g.id}`}]));
   rows.push([{text: "🔑 Yangi kod", callback_data: "tk:" + t.id}, {text: "🗑 O'chirish", callback_data: "td1:" + t.id}]); rows.push([{text: "⬅️ Orqaga", callback_data: "tl"}]);
   return edit ? tg(env, "editMessageText", {chat_id: uid, message_id: edit, text, parse_mode: "HTML", ...kb(rows)}) : pm(env, uid, text, kb(rows));
 }
@@ -1521,10 +1528,11 @@ async function onPrivate(env, msg){
   const me = String(msg.from.id); const text = (msg.text || "").trim(); let r = await roleOf(env, me);
   if (!r) { // o'qituvchi kodini yuborsa — ulanadi
     const ts = await getTeachers(env); const t = /^\d{6}$/.test(text) && ts.find(x => x.code === text);
-    if (t) { t.tg = me; await PUT(env, "teachers", ts); await pm(env, me, `✅ Xush kelibsiz, <b>${H(t.name)}</b>!\nSiz Support Teacher'ga o'qituvchi sifatida ulandingiz.`);
+    if (t) { t.tg = me; t.cmd = 0; await PUT(env, "teachers", ts); await pm(env, me, `✅ Xush kelibsiz, <b>${H(t.name)}</b>!\nSiz Support Teacher'ga o'qituvchi sifatida ulandingiz.`);
       await pm(env, env.OWNER_ID, `👩‍🏫 <b>${H(t.name)}</b> botga ulandi.`); return mainMenu(env, await roleOf(env, me)); }
     return pm(env, me, "👩‍🏫 <b>Support Teacher</b>\nBu bot AOK English o'qituvchilari uchun. O'quvchi bo'lsangiz, natijalaringiz guruhdagi topic'ingizga keladi 🙂\n\n👩‍🏫 O'qituvchi bo'lsangiz — 6 xonali kodingizni yuboring.");
   }
+  if (!r.admin && r.t.cmd !== 1) { await tg(env, "setMyCommands", {commands: [{command: "start", description: "📡 Bosh menyu"}, {command: "guruhlar", description: "📚 Guruhlarim"}], scope: {type: "chat", chat_id: +me}}).catch(() => {}); const ts = await getTeachers(env); const t = ts.find(x => x.id === r.t.id); if (t) { t.cmd = 1; await PUT(env, "teachers", ts); } } // o'qituvchiga ham «Menu» tugmasi
   if (msg.chat_shared) return linkDone(env, r, msg.chat_shared);
   if (text === LNK_NO) return pm(env, me, "👌 Bekor qilindi.", {reply_markup: {remove_keyboard: true}});
   const w = await wizGet(env, me);
@@ -1637,7 +1645,7 @@ async function onPrivate(env, msg){
   }
 }
 async function cbAction(env, r, a, g){
-  const uid = r.uid;
+  const uid = r.uid; if (GBTN.some(x => x[0] === a) && !canB(r, a)) return pm(env, uid, "🔒 Bu bo'lim siz uchun yopilgan. Bosh admin bilan bog'laning.");
   if (a === "res") { const t = await resultsText(env, g); if (g.res) await toTopic(env, g.id, g.res, t); return pm(env, uid, (g.res ? "✅ Results topic'ga yuborildi:\n\n" : "⚠️ Results topic ulanmagan (⚙️ Sozlamalar). Natija:\n\n") + t); }
   if (a === "dav") { const why = []; const t = await davomatText(env, g, why); if (g.dav) await toTopic(env, g.id, g.dav, t); await pm(env, uid, (g.dav ? "✅ Davomat topic'ga yuborildi:\n\n" : "⚠️ Davomat topic ulanmagan (⚙️ Sozlamalar).\n\n") + t);
     return pm(env, uid, `🔎 <b>Ranglar nimaga qarab qo'yildi</b> (faqat sizga):\n\n${why.join("\n")}\n\n<i>Rang = darsdagi baholar + test natijalari + uyga vazifa (✅ o'z vaqtida = A'lo · ⏰ kech = yaxshi · 🟡 qisman = sal chala · ❌ qilinmagan = yomon) o'rtachasi.</i>`); }
@@ -1730,19 +1738,25 @@ async function onCallback(env, cq){
     const miss = mv.filter(x => !x.thread).length;
     return edit(`✅ <b>${mv.length}</b> ta o'quvchi <b>${H(dst.title)}</b> guruhiga ko'chirildi (❄️ ${nf} muzlatilgan).\nPIN, natijalar va o'sish saqlandi.\n🧵 Topic ochildi: ${tp.made}${miss ? `\n⚠️ ${miss} ta o'quvchiga topic ochilmadi: ${H(topicErr(tp.err || "noma'lum xato"))}` : ""}`, [[{text: "👥 " + dst.title, callback_data: "g:" + dst.id}], [{text: "↩️ " + g2.title + " (yana ko'chirish)", callback_data: "mvg:" + g2.id}], [{text: "⬅️ Menyu", callback_data: "menu"}]]); }
   // o'qituvchilar (faqat bosh admin)
-  if (["tl", "ta", "t", "tg", "tk", "td1", "td2"].includes(a)) {
+  if (["tl", "ta", "t", "tg", "tk", "td1", "td2", "tbm", "tb"].includes(a)) {
     if (!r.admin) return;
     const ts = await getTeachers(env); const t = ts.find(x => x.id === b);
     if (a === "tl") return teachersMenu(env, r.uid, mid);
     if (a === "ta") { await PUT(env, wizK(r.uid), {uid: r.uid, step: "tname"}); return pm(env, r.uid, ASK.tname); }
     if (!t) return;
     if (a === "t") return teacherCard(env, r.uid, t, mid);
+    if (a === "tbm" || a === "tb") { // o'qituvchiga ko'rinadigan tugmalar
+      if (a === "tb") { const cur = t.btn || GBTN.map(x => x[0]); t.btn = c === "*" ? GBTN.map(x => x[0]) : c === "0" ? [] : cur.includes(c) ? cur.filter(x => x !== c) : [...cur, c]; if (t.btn.length === GBTN.length) delete t.btn; await PUT(env, "teachers", ts); }
+      const on = k => !t.btn || t.btn.includes(k); const rw = []; for (let i = 0; i < GBTN.length; i += 2) rw.push(GBTN.slice(i, i + 2).map(([k, l]) => ({text: (on(k) ? "✅ " : "▫️ ") + l, callback_data: `tb:${t.id}:${k}`})));
+      rw.push([{text: "☑️ Hammasi", callback_data: `tb:${t.id}:*`}, {text: "▫️ Hech biri", callback_data: `tb:${t.id}:0`}]); rw.push([{text: "⬅️ Orqaga", callback_data: "t:" + t.id}]);
+      return tg(env, "editMessageText", {chat_id: chat, message_id: mid, parse_mode: "HTML", text: `🔘 <b>${H(t.name)}</b> — guruh menyusida qaysi tugmalar ko'rinsin?\n\n✅ — ko'rinadi va ishlaydi · ▫️ — ko'rinmaydi va ishlamaydi.\n<i>Guruhlar ro'yxati, ⬅️ Orqaga va #Homework/#VAZIFA doim ishlaydi.</i>`, ...kb(rw)}); }
     if (a === "tg") { t.groups = t.groups || []; t.groups = t.groups.includes(c) ? t.groups.filter(x => x !== c) : [...t.groups, c]; await PUT(env, "teachers", ts); return teacherCard(env, r.uid, t, mid); }
     if (a === "tk") { t.code = newCode(ts, env); t.tg = null; await PUT(env, "teachers", ts); return teacherCard(env, r.uid, t, mid); }
     if (a === "td1") return tg(env, "editMessageText", {chat_id: chat, message_id: mid, parse_mode: "HTML", text: `⚠️ <b>${H(t.name)}</b> o'chirilsinmi? U botga va panelga kira olmay qoladi (baza va natijalar qoladi).`, ...kb([[{text: "🗑 Ha, o'chir", callback_data: "td2:" + t.id}, {text: "Yo'q", callback_data: "t:" + t.id}]])});
     if (a === "td2") { await PUT(env, "teachers", ts.filter(x => x.id !== t.id)); return teachersMenu(env, r.uid, mid); }
   }
   const g = gs.find(x => x.id === (c || b)); if (g && !canG(r, g)) return;
+  if (g && GBTN.some(x => x[0] === a) && !canB(r, a)) return pm(env, r.uid, "🔒 Bu bo'lim siz uchun yopilgan. Bosh admin bilan bog'laning.");
   if (a === "g" && g) return groupMenu(env, r, g, mid);
   if (a === "gro" && g) return growMenu(env, r, g, mid);
   if (a === "grs") { const g2 = gs.find(x => x.id === b); if (g2 && canG(r, g2)) return growCard(env, r, g2, c); return; }
