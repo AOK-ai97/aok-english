@@ -1,0 +1,21 @@
+name: Daraja sinovi (shifrlangan)
+on: { workflow_dispatch: { inputs: { n: { default: "150" } } } }
+jobs:
+  lvl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - env: { CF: "${{ secrets.CLOUDFLARE_API_TOKEN }}" }
+        run: |
+          RT=$(printf '%s' "$CF:aok-render-v1" | sha256sum | cut -c1-40); echo "::add-mask::$RT"
+          W=https://aok-checker.ozodbekadilov092.workers.dev; echo "[" > lv.json; first=1
+          for off in $(seq 0 5 $(( ${{ inputs.n }} - 1 ))); do
+            for try in 1 2 3; do r=$(curl -sf -m 120 "$W/audit/level?rt=$RT&off=$off&n=5") && break; sleep 20; done
+            echo "off $off: $(echo "$r" | head -c 80)"
+            if [ -n "$r" ] && [ "$r" != "[]" ]; then [ $first = 1 ] || echo "," >> lv.json; echo "$r" >> lv.json; first=0; fi
+          done; echo "]" >> lv.json
+          gzip -9 lv.json; openssl rand -hex 32 > key.txt
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in lv.json.gz -out d.enc -pass file:key.txt
+          openssl pkeyutl -encrypt -pubin -inkey tools/audit_pub.pem -in key.txt -out key.enc; rm key.txt lv.json.gz
+          echo "KEY:$(base64 -w0 key.enc)"; echo DATA_BEGIN; base64 -w0 d.enc | fold -w 2000; echo; echo DATA_END

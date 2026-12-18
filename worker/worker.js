@@ -22,6 +22,10 @@ const W_CRIT = `CATEGORIES (names exactly, this order):
 "Grammatical Range & Accuracy" — variety of structures (complex sentences, conditionals, relative clauses, passive, modals) and how often errors occur.
 "Imlo xato" — spelling, punctuation and capital letters only.`;
 
+const W_CAPS_ON = false; // ⚖️ A+C qoidalari: o'qituvchi taqqoslash jadvalini tasdiqlagach true qilinadi
+const W_LEVEL = `- "cefr_level": decide FIRST, like a real examiner's first impression: the CEFR level (A1, A2, B1, B2, C1 or C2) of the English the student really controls in THIS task. Judge only the sentences the student built himself: memorised frame/template phrases ("I am writing in response to…", "Regarding your first question…", "I would appreciate it if…", "Thank you for considering my opinion", "Take care") do NOT raise the level. A2 = short simple sentences, frequent basic errors (articles, verb forms, spelling). B1 = mostly simple sentences joined with and / but / because / so, good control of simple grammar, errors when trying complex structures. B2 = several ACCURATE complex sentences of the student's own (relative clauses, conditionals, passives, varied linking), errors are rare and never block meaning. C1 = wide precise vocabulary and flexible complex grammar with almost no errors. If in doubt between two levels, choose the LOWER one. The category scores must agree with this level.
+- "level_evidence": one short UZBEK sentence: what in the text shows this level.
+`;
 const WRITING_SYS = `You are a certified, strict CEFR Multilevel (Uzbekistan) WRITING examiner at AOK English.
 The student uploads PHOTOS of handwritten work (or typed text). The photos may contain Task 1.1, Task 1.2 and/or Task 2, in any order; one answer may continue on several photos.
 Task 1.1 = informal letter to a friend (Hi/Hey…, Take care). Task 1.2 = formal letter (Dear Sir or Madam / Dear Manager…, Yours faithfully). Task 2 = essay (no greeting; discusses a statement).
@@ -34,7 +38,7 @@ For EACH task:
 - "self_note": if the student crossed out or bracketed something, ONE short UZBEK sentence describing what he corrected and whether it was a good decision; otherwise "".
 - "points": list EVERY point the task asks for, in order. Task 1.1/1.2: each thing the email/instructions require (e.g. react to the news, give your feeling + reason, answer question 1, answer question 2, make a suggestion…). Task 2: each part of the essay question (view 1, view 2, own clear position, examples, conclusion…). For each point: "point" (short UZBEK label), "status": "ok" (fully answered) / "partial" / "miss", "penalty" (how many points of Task Response this cost: 0 for ok, 0.5–2 otherwise), "note" (very short UZBEK evidence — quote the student or say what is missing), "sample" (for partial/miss: ONE natural English sentence the student could have written; "" for ok). The Task Response score must agree with the penalties (≈ max − sum of penalties).
 - "errors": EVERY mistake in the final text, in order (NOT cancelled/crossed-out text): "wrong" (exact fragment), "correct", "explain" (very short, UZBEK Latin), "rule" (2–4 word English category tag, e.g. "articles a/an", "past simple irregular", "subject-verb agreement", "spelling", "capital letters", "word choice").
-- "criteria": 5 categories (below) with "score" ON THIS TASK'S SCALE and "comment" (UZBEK: what exactly lowers the score + what to do to reach the top band).
+${W_CAPS_ON ? W_LEVEL : ""}- "criteria": 5 categories (below) with "score" ON THIS TASK'S SCALE and "comment" (UZBEK: what exactly lowers the score + what to do to reach the top band).
 - "overall".
 - "ideal": the SAME letter/essay rewritten so that it would receive the TOP band of its scale in EVERY category: keep the student's ideas and situation, answer every question of the email, use the right register and length, natural B2–C1 language (not over-complicated). Plain text with \\n.
 - "max_tips": 3–5 short UZBEK steps — concrete actions that take THIS student from the current score to the top band.
@@ -80,8 +84,8 @@ const CRIT = {type:"ARRAY",items:{type:"OBJECT",properties:{name:STR,score:NUM,c
 const TIPS = {type:"ARRAY",items:STR};
 const PTS = {type:"ARRAY",items:{type:"OBJECT",properties:{point:STR,status:STR,penalty:NUM,note:STR,sample:STR},required:["point","status","penalty","note","sample"]}};
 const W_SCHEMA = {type:"OBJECT",properties:{student_name:STR,topic_uz:STR,tasks:{type:"ARRAY",items:{type:"OBJECT",properties:{
-  task:STR,on_topic:{type:"BOOLEAN"},topic_check:STR,transcript:STR,word_count:{type:"INTEGER"},self_note:STR,points:PTS,errors:ERR,criteria:CRIT,overall:NUM,ideal:STR,max_tips:TIPS},
-  required:["task","on_topic","topic_check","transcript","word_count","self_note","points","errors","criteria","overall","ideal","max_tips"]}}},required:["student_name","topic_uz","tasks"]};
+  task:STR,on_topic:{type:"BOOLEAN"},topic_check:STR,transcript:STR,word_count:{type:"INTEGER"},self_note:STR,points:PTS,errors:ERR,...(W_CAPS_ON ? {cefr_level:{type:"STRING",enum:["A1","A2","B1","B2","C1","C2"]},level_evidence:STR} : {}),criteria:CRIT,overall:NUM,ideal:STR,max_tips:TIPS},
+  required:["task","on_topic","topic_check","transcript","word_count","self_note","points","errors",...(W_CAPS_ON ? ["cefr_level","level_evidence"] : []),"criteria","overall","ideal","max_tips"]}}},required:["student_name","topic_uz","tasks"]};
 const S_SCHEMA = {type:"OBJECT",properties:{parts:{type:"ARRAY",items:{type:"OBJECT",properties:{
   part:STR,question:STR,transcript:STR,unanswered:{type:"ARRAY",items:STR},self_note:STR,points:PTS,errors:ERR,criteria:CRIT,overall:NUM,ideal:STR,max_tips:TIPS},
   required:["part","question","transcript","unanswered","self_note","points","errors","criteria","overall","ideal","max_tips"]}},
@@ -109,10 +113,38 @@ const SPARTS = ["1.1","1.2","2","3"], WPARTS = ["T1","T2"];
 const keyText = it => it.kind==="writing" ? (it.wtype==="T1" ? it.email : it.essay) : (it.q||[]).join(" ");
 const shuffle = a => { a = a.slice(); for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
 
+
+// ⚖️ Writing: kod qoidalari (A) + daraja darvozasi (C). AI'ning asl ballari t._ai da saqlanadi — har chaqiruvda qaytadan hisoblanadi
+const WMIN = {"1.1": 50, "1.2": 120, "2": 180}, LVLS = ["A1", "A2", "B1", "B2", "C1", "C2"];
+const LVL_CAP = {"1.1": {A1: 1, A2: 2.5, B1: 4, B2: 5, C1: 5, C2: 5}, "1.2": {A1: 0.5, A2: 1.5, B1: 2.5, B2: 4.5, C1: 5.5, C2: 6}, "2": {A1: 0.5, A2: 1.5, B1: 2.5, B2: 4.5, C1: 5.5, C2: 6}};
+const cefrOf = x => (String(x || "").toUpperCase().match(/[ABC][12]/) || [""])[0];
+function wCaps(t){
+  const M = t.max; if (!t._ai) t._ai = (t.criteria || []).map(c => +c.score || 0);
+  t.criteria.forEach((c, i) => { c.score = half(t._ai[i] ?? c.score, M); c.comment = String(c.comment || "").replace(/\s*⚖️[\s\S]*$/, ""); });
+  if (t.missing) return;
+  const note = (c, x) => { c.comment = (c.comment ? c.comment + " " : "") + "⚖️ " + x; };
+  const find = re => t.criteria.find(c => re.test(c.name || ""));
+  const TR = find(/task/i), IM = find(/imlo|spell/i), GR = find(/gramm/i);
+  const wc = +t.word_count || 0, mn = WMIN[t.task] || 50;
+  if (TR) { let cap = M; const why = [];
+    if (wc < mn * 0.5) { cap = 1; why.push(`hajm ${wc} so'z (kerak ≈${mn}) → max 1`); } else if (wc < mn * 0.8) { cap = 2; why.push(`hajm ${wc} so'z (kerak ≈${mn}) → max 2`); }
+    const pen = (t.points || []).reduce((a, p) => a + (p.status === "miss" ? 1 : p.status === "partial" ? 0.5 : 0), 0);
+    if (pen > 0) { why.push(`javobsiz/qisman talablar → −${pen}`); cap = Math.min(cap, M - pen); }
+    cap = Math.max(0, cap); if (TR.score > cap) { TR.score = cap; note(TR, why.join("; ") + "."); } }
+  const errs = t.errors || [], isSp = e => /spell|capital|punctuat|imlo/i.test(e.rule || ""), per = n => n * 100 / Math.max(wc, 20);
+  const sp = per(errs.filter(isSp).length), gr = per(errs.filter(e => !isSp(e)).length);
+  const capBy = (x, tab) => { for (const [th, c6, c5] of tab) if (x >= th) return M === 6 ? c6 : c5; return M; };
+  if (IM) { const c = capBy(sp, [[10, 1, 1], [6, 2, 2], [3, 3, 3.5]]); if (IM.score > c) { IM.score = c; note(IM, `har 100 so'zda ~${Math.round(sp)} ta imlo xato → max ${c}.`); } }
+  if (GR) { const c = capBy(gr, [[12, 1.5, 1.5], [8, 2, 2.5], [5, 3, 3.5]]); if (GR.score > c) { GR.score = c; note(GR, `har 100 so'zda ~${Math.round(gr)} ta grammatik xato → max ${c}.`); } }
+  const L = cefrOf(t.cefr_level), lc = L ? (LVL_CAP[t.task] || {})[L] : null;
+  if (lc != null) { let hit = false; t.criteria.forEach(c => { if (c.score > lc) { c.score = lc; hit = true; } });
+    if (hit && TR) note(TR, `Umumiy daraja: ${L}${t.level_evidence ? " — " + t.level_evidence : ""} → bu Task'da max ${lc}.`); }
+}
 function fixTask(t, kind){
   { const m = String(t.task || "").match(/1\s*[.,]\s*([12])|\b2\b/); t.task = m ? (m[1] ? "1." + m[1] : "2") : String(t.task || "").replace(/task/ig, "").trim(); } // "Task 1.1" → "1.1"
   const id = kind === "speaking" ? "part" : "task", M = t.max = (kind === "speaking" ? SMAX : WMAX)[t[id]] || 5;
   t.criteria = (t.criteria||[]).map(c => ({...c, score: half(c.score, M)}));
+  if (kind !== "speaking" && W_CAPS_ON) wCaps(t);
   t.overall = Math.min(M, Math.round(t.criteria.reduce((a,c)=>a+c.score,0) / (t.criteria.length||1) * 2) / 2); // kategoriyalar o'rtachasi, eng yaqin 0.5 ga (3.3 → 3.5)
   if (t.on_topic === false) { // rasmiy mezon: mavzudan butunlay tashqari — Task 1.1 da 1 ball, Task 1.2 va 2 da 0 ball
     const cap = kind !== "speaking" && t.task === "1.1" ? 1 : 0;
@@ -139,6 +171,7 @@ async function gemMulti(env, sys, parts, schema, key){
   A._mk.n = R.length;
   for (const u of A[key]) { const others = R.slice(1).map(r => r[key].find(v => uKey(v, id) === uKey(u, id))).filter(Boolean); if (!others.length) continue;
     const all = [u, ...others];
+    { const lv = all.map(x => cefrOf(x.cefr_level)).filter(Boolean).sort((a, b) => LVLS.indexOf(a) - LVLS.indexOf(b)); if (lv.length) { const lo = all.find(x => cefrOf(x.cefr_level) === lv[0]); u.cefr_level = lv[0]; u.level_evidence = lo.level_evidence || u.level_evidence; } } // daraja: imtihonchilarning eng pasti
     const nf = all.filter(x => x.on_topic === false).length; if (nf * 2 > all.length) u.on_topic = false; else if ((all.length - nf) * 2 > all.length) u.on_topic = true; // ko'pchilik qarori (teng bo'lsa — 1-imtihonchi)
     const cs = (u.criteria || []).map((c, i) => { const v = all.map(x => { const cc = (x.criteria || []).find(z => z.name === c.name) || (x.criteria || [])[i]; return cc ? +cc.score : null; }).filter(z => z != null && !isNaN(z));
       if (v.length < 2) return {c, m: +c.score}; v.sort((a, b) => a - b); return {c, m: v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2}; }); // mediana (2 ta bo'lsa — o'rtacha)
@@ -3142,6 +3175,21 @@ const WORKER = {
           units: (r.tasks || r.parts || []).map(t => ({u: t.task || t.part, max: t.max, overall: t.overall, missing: t.missing, on_topic: t.on_topic, topic_check: t.topic_check, wc: t.word_count, question: t.question,
             transcript: t.transcript, unanswered: t.unanswered, crit: (t.criteria || []).map(c => ({n: c.name, s: c.score, c: c.comment})), pts: (t.points || []).map(x => x.status), nerr: (t.errors || []).length, errors: (t.errors || []).slice(0, 25).map(e => ({w: e.wrong, c: e.correct, r: e.rule}))}))}); }
       return new Response(JSON.stringify(out1), {headers: {"content-type": "application/json"}}); }
+    if (path === "/audit/level") { // 🔍 daraja darvozasi sinovi (faqat GitHub): eski Writing natijalarining matni bo'yicha daraja — hech narsa yozilmaydi
+      if (!env.RENDER_TOKEN || url.searchParams.get("rt") !== env.RENDER_TOKEN) return new Response("no", {status: 403});
+      const off = +url.searchParams.get("off") || 0, N = Math.min(10, +url.searchParams.get("n") || 5);
+      const ks = []; let cur; do { const l = await env.KV.list({prefix: "r:writing:", cursor: cur}); ks.push(...l.keys); cur = l.list_complete ? null : l.cursor; } while (cur);
+      ks.sort((x, y) => +y.name.split(":")[2] - +x.name.split(":")[2]); const units = [];
+      for (const k of ks.slice(off, off + N)) { const v = await env.KV.get(k.name); if (!v) continue; const r = JSON.parse(v);
+        for (const t of r.tasks || []) if (t.transcript && !t.missing) units.push({id: r.at + "|" + t.task, task: t.task, text: String(t.transcript).slice(0, 3000)}); }
+      if (!units.length) return new Response("[]", {headers: {"content-type": "application/json"}});
+      const SYS = `You are a CEFR Multilevel (Uzbekistan) writing examiner. For EACH numbered student text (Task 1.1 informal letter, 1.2 formal letter, 2 essay) give:\n` + W_LEVEL + `Crossed-out ~~text~~ and (bracketed) text are the student's cancelled words — ignore them. Answer ONLY with JSON: items with the same id.`;
+      const SCH = {type: "OBJECT", properties: {items: {type: "ARRAY", items: {type: "OBJECT", properties: {id: STR, cefr_level: {type: "STRING", enum: LVLS}, level_evidence: STR}, required: ["id", "cefr_level", "level_evidence"]}}}, required: ["items"]};
+      const parts = [{text: units.map(u => `### id: ${u.id} · Task ${u.task}\n${u.text}`).join("\n\n")}];
+      const rs = await Promise.allSettled([gemini(env, SYS, parts, SCH), gemini(env, SYS, parts, SCH)]);
+      const out2 = units.map(u => { const L = rs.filter(x => x.status === "fulfilled").map(x => ((x.value.items || []).find(z => z.id === u.id) || {})).filter(z => cefrOf(z.cefr_level));
+        L.sort((a, b) => LVLS.indexOf(cefrOf(a.cefr_level)) - LVLS.indexOf(cefrOf(b.cefr_level))); return {id: u.id, l: L[0] ? cefrOf(L[0].cefr_level) : null, all: L.map(z => cefrOf(z.cefr_level)), ev: L[0] ? L[0].level_evidence : ""}; });
+      return new Response(JSON.stringify(out2), {headers: {"content-type": "application/json"}}); }
     if (path === "/night/next") { // GitHub render: navbatdagi tekshirilgan natija
       if (!env.RENDER_TOKEN || url.searchParams.get("rt") !== env.RENDER_TOKEN) return new Response("no", {status: 403});
       for (const id of await J(env, "rnd", [])) { const job = await J(env, "gj:" + id, null); if (!job || job.st !== "graded") { await nightPosted(env, id); continue; }
