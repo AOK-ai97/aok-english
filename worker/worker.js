@@ -3173,6 +3173,7 @@ const WORKER = {
       "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "content-type", "Vary": "Origin"};
     const out = (o, s = 200) => { if (o && typeof o === "object") { if (typeof o.error === "string") o.error = uzNew(o.error); if (typeof o.msg === "string") o.msg = uzNew(o.msg); } if (env.__kvfull && s < 300 && o && o.ok && /^\/teacher\//.test(path)) { o = {error: "⏳ Bugun xotiraning kunlik yozuv limiti tugadi — o'zgarish SAQLANMADI. Ertalab 05:00 dan keyin qayta saqlang."}; s = 507; } // jim "saqlandi" demasin
       return new Response(JSON.stringify(o), {status: s, headers: {...cors, "content-type": "application/json; charset=utf-8"}}); };
+    if (path.startsWith("/lr/")) return lrRoute(req, env, url, path, cors); // 🎧 Listening xona
     if (req.method === "OPTIONS") return new Response(null, {headers: cors});
     if (req.method !== "POST") return out({ok: true, service: "AOK checker + Support Teacher", version: 8, kv: !!env.KV, bot: !!env.TG_TOKEN});
     if (!allow.includes(origin) && (!NIGHT_KEY0 || req.headers.get("x-night") !== NIGHT_KEY0) && !(env.RENDER_TOKEN && url.searchParams.get("rt") === env.RENDER_TOKEN)) return out({error: "Ruxsat yo'q (origin)."}, 403); // kechki ichki tekshiruv / render
@@ -3574,4 +3575,83 @@ const WORKER = {
       return out({error: (e.busy ? "BUSY: " : "AI xatosi: ") + e.message.replace(/^BUSY: /, ""), busy: !!e.busy}, e.busy ? 503 : 502); }
   }
 };
+
+/* ================= 🎧 LISTENING XONA (quloqchinlar bilan sinf) =================
+   Har xona — bitta Durable Object (kod: 6 raqam). Audio xona ichida bo'laklab saqlanadi (8 soatda o'chadi).
+   O'qituvchi: /lr/new (tcode) → tkey; audio yuklaydi; WebSocket orqali Play/Pauza beradi.
+   O'quvchi: kod (QR) → ism → audio oldindan yuklanadi → ovoz tekshiruvi → «Tayyorman» → hammasi bir vaqtda eshitadi. */
+const LR_TTL = 8 * 3600e3, LR_CH = 1 << 20;
+async function lrRoute(req, env, url, path, cors){
+  const H0 = {...cors, "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Access-Control-Allow-Headers": "content-type, x-k"};
+  const js = (o, s = 200) => new Response(JSON.stringify(o), {status: s, headers: {...H0, "content-type": "application/json; charset=utf-8"}});
+  if (req.method === "OPTIONS") return new Response(null, {headers: H0});
+  if (!env.LROOM) return js({error: "Listening xona hali yoqilmagan."}, 503);
+  if (path === "/lr/new" && req.method === "POST") {
+    let b = {}; try { b = await req.json(); } catch {}
+    const tc = String(b.tcode || "").trim(); const ts = await getTeachers(env);
+    const TT = env.TEACHER_CODE && tc === env.TEACHER_CODE ? {admin: true, name: "Bosh admin"} : (() => { const t = /^\d{6}$/.test(tc) && ts.find(x => x.code === tc); return t ? {admin: false, t, name: t.name} : null; })();
+    if (!TT) return js({error: "O'qituvchi kodi noto'g'ri."}, 401);
+    const myGid = (await getGroups(env)).filter(g => g.active !== false && (TT.admin || (TT.t.groups || []).includes(g.id))).map(g => g.id);
+    const gids = (b.gids || []).map(String).filter(x => myGid.includes(x));
+    const gs = await getGroups(env); const roster = (await getStudents(env)).filter(s => gids.includes(s.gid) && !s.frozen && !s.left).map(s => ({n: s.name, g: (gs.find(x => x.id === s.gid) || {}).title || ""})).sort((x, y) => x.n.localeCompare(y.n));
+    for (let i = 0; i < 6; i++) { const code = String(100000 + Math.floor(Math.random() * 900000)); const stub = env.LROOM.get(env.LROOM.idFromName(code));
+      const tkey = [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, "0")).join("");
+      const r = await stub.fetch("https://lr/init", {method: "POST", body: JSON.stringify({code, tkey, title: clean(b.title || "Listening", 80), by: TT.name, roster})});
+      if (r.status === 200) return js({ok: true, code, tkey}); }
+    return js({error: "Xona ochib bo'lmadi, qayta urinib ko'ring."}, 500);
+  }
+  const m = path.match(/^\/lr\/(\d{6})\/(info|audio|ws|close)$/); if (!m) return js({error: "Topilmadi."}, 404);
+  const stub = env.LROOM.get(env.LROOM.idFromName(m[1]));
+  const r = await stub.fetch(new Request("https://lr/" + m[2] + url.search, req));
+  if (m[2] === "ws") return r;
+  const h = new Headers(r.headers); for (const [k, v] of Object.entries(H0)) h.set(k, v); return new Response(r.body, {status: r.status, headers: h});
+}
+export class LRoom {
+  constructor(ctx, env){ this.ctx = ctx; this.env = env; this.S = ctx.storage; }
+  async st(){ if (!this._st) this._st = await this.S.get("st") || null; return this._st; }
+  async save(){ await this.S.put("st", this._st); }
+  async fetch(req){
+    const url = new URL(req.url); const p = url.pathname.slice(1); const js = (o, s = 200) => new Response(JSON.stringify(o), {status: s, headers: {"content-type": "application/json; charset=utf-8"}});
+    if (p === "init") { const st = await this.st(); if (st && Date.now() - st.at < LR_TTL) return js({error: "band"}, 409);
+      await this.S.deleteAll(); const b = await req.json(); this._st = {code: b.code, tkey: b.tkey, title: b.title, by: b.by, roster: b.roster || [], at: Date.now(), audio: null, play: {on: false, pos: 0, at: 0}, stu: {}};
+      await this.save(); await this.S.setAlarm(Date.now() + LR_TTL); return js({ok: true}); }
+    const st = await this.st(); if (!st || Date.now() - st.at > LR_TTL) return js({error: "Bunday xona yo'q yoki yopilgan."}, 404);
+    const isT = (req.headers.get("x-k") || url.searchParams.get("k")) === st.tkey;
+    if (p === "info") return js({ok: true, title: st.title, by: st.by, roster: st.roster, audio: st.audio ? {name: st.audio.name, size: st.audio.size, v: st.audio.v} : null});
+    if (p === "audio" && req.method === "PUT") { if (!isT) return js({error: "Ruxsat yo'q."}, 403);
+      const buf = new Uint8Array(await req.arrayBuffer()); if (!buf.length || buf.length > 60e6) return js({error: "Audio 60 MB dan oshmasin."}, 400);
+      const n = Math.ceil(buf.length / LR_CH); for (let i = 0; i < n; i++) await this.S.put("a" + i, buf.slice(i * LR_CH, (i + 1) * LR_CH));
+      st.audio = {name: clean(url.searchParams.get("name") || "audio", 80), type: req.headers.get("content-type") || "audio/mpeg", size: buf.length, n, v: Date.now()}; await this.save();
+      this.cast({t: "audio", audio: {name: st.audio.name, size: st.audio.size, v: st.audio.v}}); return js({ok: true}); }
+    if (p === "audio") { if (!st.audio) return js({error: "Audio hali yuklanmagan."}, 404); const a = st.audio, S = this.S;
+      const body = new ReadableStream({async pull(c){ this.i = this.i || 0; if (this.i >= a.n) return c.close(); c.enqueue(await S.get("a" + this.i)); this.i++; }});
+      return new Response(body, {headers: {"content-type": a.type, "content-length": String(a.size), "cache-control": "private, max-age=28800"}}); }
+    if (p === "close") { if (!isT) return js({error: "Ruxsat yo'q."}, 403); this.cast({t: "close"}); for (const w of this.ctx.getWebSockets()) try { w.close(1000, "closed"); } catch {} await this.S.deleteAll(); this._st = null; return js({ok: true}); }
+    if (p === "ws") { if (req.headers.get("Upgrade") !== "websocket") return js({error: "WebSocket kerak."}, 426);
+      const role = isT ? "t" : "s"; const pair = new WebSocketPair(); const id = role === "t" ? "t" : (clean(url.searchParams.get("id") || "", 40) || crypto.randomUUID());
+      this.ctx.acceptWebSocket(pair[1], [role]); pair[1].serializeAttachment({role, id});
+      if (role === "s") { const x = st.stu[id] = st.stu[id] || {n: clean(url.searchParams.get("n") || "?", 60), g: clean(url.searchParams.get("g") || "", 60), at: Date.now()}; x.on = 1; x.seen = Date.now(); await this.save(); }
+      pair[1].send(JSON.stringify({t: "hello", role, id, title: st.title, play: st.play, now: Date.now(), audio: st.audio ? {name: st.audio.name, size: st.audio.size, v: st.audio.v} : null, ...(role === "t" ? {stu: st.stu} : {})}));
+      this.tcast(); return new Response(null, {status: 101, webSocket: pair[0]}); }
+    return js({error: "?"}, 404);
+  }
+  cast(o, tag){ const s = JSON.stringify(o); for (const w of this.ctx.getWebSockets(tag)) try { w.send(s); } catch {} }
+  tcast(){ const st = this._st; if (!st) return; const on = new Set(this.ctx.getWebSockets("s").map(w => (w.deserializeAttachment() || {}).id)); for (const [k, x] of Object.entries(st.stu)) x.on = on.has(k) ? 1 : 0; this.cast({t: "stu", stu: st.stu}, "t"); }
+  async webSocketMessage(ws, raw){
+    let m; try { m = JSON.parse(raw); } catch { return; } const a = ws.deserializeAttachment() || {}; const st = await this.st(); if (!st) return;
+    if (m.t === "ping") return ws.send(JSON.stringify({t: "pong", c: m.c, s: Date.now()}));
+    if (a.role === "s") { const x = st.stu[a.id]; if (!x) return; if ("ld" in m) x.ld = Math.max(0, Math.min(100, +m.ld || 0)); if ("snd" in m) x.snd = m.snd ? 1 : 0; if ("rdy" in m) x.rdy = m.rdy ? 1 : 0; if ("lag" in m) x.lag = Math.round(+m.lag || 0); x.seen = Date.now(); await this.save(); return this.tcast(); }
+    if (a.role !== "t") return; const now = Date.now(), P = st.play, cur = () => P.on ? P.pos + Math.max(0, now - P.at) / 1000 : P.pos;
+    if (m.t === "play") { st.play = {on: true, pos: Math.max(0, +(m.pos ?? cur()) || 0), at: now + 1500}; }
+    else if (m.t === "pause") { st.play = {on: false, pos: Math.max(0, cur()), at: 0}; }
+    else if (m.t === "seek") { const pos = Math.max(0, (m.abs != null ? +m.abs : cur() + (+m.d || 0))); st.play = P.on ? {on: true, pos, at: now + 1200} : {on: false, pos, at: 0}; }
+    else if (m.t === "kick") { delete st.stu[m.id]; for (const w of this.ctx.getWebSockets("s")) if ((w.deserializeAttachment() || {}).id === m.id) try { w.send(JSON.stringify({t: "kick"})); w.close(1000, "kick"); } catch {} await this.save(); return this.tcast(); }
+    else return;
+    await this.save(); this.cast({t: "play", play: st.play, now});
+  }
+  async webSocketClose(ws){ try { ws.close(); } catch {} await this.st(); this.tcast(); }
+  async webSocketError(ws){ await this.st(); this.tcast(); }
+  async alarm(){ this.cast({t: "close"}); await this.S.deleteAll(); this._st = null; }
+}
+
 export default WORKER;

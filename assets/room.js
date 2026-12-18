@@ -1,0 +1,97 @@
+/* 🎧 Listening xona — öqituvçi ekrani: xona oçiş, audio yuklaş, QR, öquvçilar holati, hammaga bir vaqtda Play/Pauza */
+(function(){
+"use strict";
+const API = (window.LR_API || window.AOK_API || "").replace(/\/$/, ""), WS = API.replace(/^http/, "ws");
+const LSP = window.AOK_LS || "", $ = id => document.getElementById(id);
+const lsg = k => { try { return localStorage.getItem(LSP + k) || ""; } catch (e) { return ""; } };
+const lss = (k, v) => { try { v == null ? localStorage.removeItem(LSP + k) : localStorage.setItem(LSP + k, v); } catch (e) {} };
+const fmt = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const esc = t => String(t || "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const show = id => ["sLogin", "sNew", "sRoom"].forEach(x => $(x).hidden = x !== id);
+const TC = lsg("aok_tcode"); let R = null, ws = null, off = 0, rtt = 1e9, play = {on: false, pos: 0, at: 0}, dur = 0, stu = {}, closed = false, retry = 0, dragging = false;
+const au = $("au");
+
+async function post(path, body){ const r = await fetch(API + path, {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({tcode: TC, ...body})}); const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || "Xatolik " + r.status); return j; }
+function upload(file, onp){ return new Promise((res, rej) => { const x = new XMLHttpRequest(); x.open("PUT", API + "/lr/" + R.code + "/audio?name=" + encodeURIComponent(file.name)); x.setRequestHeader("x-k", R.tkey); x.setRequestHeader("content-type", file.type || "audio/mpeg");
+  x.upload.onprogress = e => e.lengthComputable && onp(e.loaded / e.total); x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) {} x.status === 200 && j.ok ? res(j) : rej(new Error(j.error || "Yuklab bölmadi (" + x.status + ")")); }; x.onerror = () => rej(new Error("Internet xatosi")); x.send(file); }); }
+function localDur(file){ if (!file) return; au.src = URL.createObjectURL(file); au.load(); au.addEventListener("loadedmetadata", () => { dur = au.duration || 0; $("tDur").textContent = fmt(dur); $("seek").max = dur || 100; }, {once: true}); }
+
+/* --- Yangi xona --- */
+async function initNew(){
+  show("sNew"); try { const j = await post("/teacher/groups", {}); const box = $("grList"); box.innerHTML = "";
+    (j.groups || []).forEach(g => { const n = (j.students || []).filter(s => s.gid === g.id && !s.frozen && !s.left).length; const l = document.createElement("label"); l.className = "chk"; l.innerHTML = `<input type="checkbox" value="${esc(g.id)}"> <span>${esc(g.title)} <small style="color:var(--mut)">· ${n} ta</small></span>`; box.appendChild(l); });
+    if (!(j.groups || []).length) box.innerHTML = '<p class="hint">Guruh yöq — öquvçilar ismini özlari yozadi.</p>';
+  } catch (e) { $("grList").innerHTML = `<p class="hint">⚠️ ${esc(e.message)}</p>`; }
+}
+$("bOpen").addEventListener("click", async () => {
+  const e = $("eNew"); e.hidden = true; const f = $("iFile").files[0]; if (!f) { e.textContent = "🎵 Audio faylni tanlang."; e.hidden = false; return; }
+  if (f.size > 60e6) { e.textContent = "Audio 60 MB dan oşmasin."; e.hidden = false; return; }
+  $("bOpen").disabled = true; try {
+    const gids = [...document.querySelectorAll("#grList input:checked")].map(x => x.value);
+    const j = await post("/lr/new", {title: $("iTitle").value.trim() || f.name.replace(/\.[^.]+$/, ""), gids}); R = {code: j.code, tkey: j.tkey, title: $("iTitle").value.trim() || f.name.replace(/\.[^.]+$/, "")};
+    $("upBarW").hidden = false; await upload(f, p => { $("upBar").style.width = Math.round(p * 100) + "%"; $("upTxt").textContent = "📤 Yuklanmoqda: " + Math.round(p * 100) + "%"; });
+    lss("lr_room", JSON.stringify(R)); localDur(f); openRoom();
+  } catch (x) { e.textContent = "❌ " + x.message; e.hidden = false; } finally { $("bOpen").disabled = false; }
+});
+$("iFile2").addEventListener("change", async ev => { const f = ev.target.files[0]; if (!f || !R) return; $("rNet").textContent = "📤 Yangi audio yuklanmoqda…";
+  try { if (play.on) send({t: "pause"}); await upload(f, p => { $("rNet").textContent = "📤 Yuklanmoqda: " + Math.round(p * 100) + "%"; }); send({t: "seek", abs: 0}); localDur(f); $("rNet").textContent = "✅ Audio almaştirildi — öquvçilar qayta yuklab oladi."; } catch (x) { $("rNet").textContent = "❌ " + x.message; } ev.target.value = ""; });
+
+/* --- Xona ekrani --- */
+function qrSvg(text, cell){ const q = qrcode(0, "M"); q.addData(text); q.make(); return q.createSvgTag({cellSize: cell || 8, margin: 2, scalable: true}); }
+function openRoom(){
+  show("sRoom"); const link = new URL("listen.html?r=" + R.code, location.href).href; R.link = link;
+  $("rTitle").textContent = "🎧 " + (R.title || "Listening"); $("rCode").textContent = R.code; $("rLink").textContent = link; $("qr").innerHTML = qrSvg(link, 8);
+  connect(); if (!dur) fetch(API + "/lr/" + R.code + "/audio").then(r => r.ok ? r.blob() : null).then(b => { if (b) { au.src = URL.createObjectURL(b); au.addEventListener("loadedmetadata", () => { dur = au.duration || 0; $("tDur").textContent = fmt(dur); $("seek").max = dur || 100; }, {once: true}); } }).catch(() => {});
+}
+$("bCopy").addEventListener("click", () => { try { navigator.clipboard.writeText(R.link); $("bCopy").textContent = "✅ Nusxalandi"; setTimeout(() => $("bCopy").textContent = "📋 Havolani nusxalaş", 1500); } catch (e) {} });
+const full = () => { $("qrBig").innerHTML = qrSvg(R.link, 12); $("codeBig").textContent = R.code; $("full").hidden = false; };
+$("bFull").addEventListener("click", full); $("qr").addEventListener("click", full); $("full").addEventListener("click", () => $("full").hidden = true);
+$("bClose").addEventListener("click", async () => { if (!confirm("Xona yopilsinmi? Öquvçilar ekranida «Xona yopildi» çiqadi.")) return; closed = true;
+  try { await fetch(API + "/lr/" + R.code + "/close", {method: "POST", headers: {"x-k": R.tkey}}); } catch (e) {} try { ws.close(); } catch (e) {} lss("lr_room", null); R = null; dur = 0; au.removeAttribute("src"); location.reload(); });
+
+function send(o){ try { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); } catch (e) {} }
+function connect(){
+  if (closed || !R) return; ws = new WebSocket(WS + "/lr/" + R.code + "/ws?k=" + R.tkey);
+  ws.onopen = () => { retry = 0; $("rNet").textContent = ""; rtt = 1e9; for (let i = 0; i < 4; i++) setTimeout(() => send({t: "ping", c: Date.now()}), i * 250); };
+  ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+    if (m.t === "pong") { const now = Date.now(), r = now - m.c; if (r < rtt) { rtt = r; off = m.s + r / 2 - now; } return; }
+    if (m.t === "hello") { if (m.stu) { stu = m.stu; drawStu(); } play = m.play || play; syncMine(); return; }
+    if (m.t === "stu") { stu = m.stu || {}; drawStu(); return; }
+    if (m.t === "play") { play = m.play; syncMine(); return; }
+    if (m.t === "close") { closed = true; lss("lr_room", null); location.reload(); } };
+  ws.onclose = () => { if (closed) return; $("rNet").textContent = "📶 Aloqa uzildi — qayta ulanmoqda…"; setTimeout(connect, Math.min(8000, 800 * (++retry))); };
+}
+function drawStu(){
+  const L = Object.entries(stu).map(([id, x]) => ({id, ...x})).sort((a, b) => (b.on - a.on) || (b.rdy || 0) - (a.rdy || 0) || a.n.localeCompare(b.n));
+  const on = L.filter(x => x.on); $("nIn").textContent = on.length; $("nLd").textContent = on.filter(x => (x.ld || 0) >= 100).length; $("nSnd").textContent = on.filter(x => x.snd).length; $("nRdy").textContent = on.filter(x => x.rdy).length;
+  $("ppl").innerHTML = L.length ? L.map(x => { const tag = !x.on ? '<span class="tg">📴 çiqdi</span>' : x.rdy ? '<span class="tg r">✅ tayyor</span>' : (x.ld || 0) < 100 ? `<span class="tg w">📥 ${x.ld || 0}%</span>` : !x.snd ? '<span class="tg w">🎧 ovoz?</span>' : '<span class="tg">…</span>';
+    return `<div class="p${x.on ? " on" : ""}${x.rdy ? " ready" : ""}"><span class="dot"></span><span class="nm">${esc(x.n)}${x.g ? `<small>${esc(x.g)}</small>` : ""}</span>${tag}<button class="x" data-k="${esc(x.id)}" title="Röyxatdan olib taşlaş">✕</button></div>`; }).join("") : '<p class="hint">Hali hech kim kirmadi. QR kodni körsating.</p>';
+  stateText();
+}
+$("ppl").addEventListener("click", e => { const b = e.target.closest("button.x"); if (b && confirm("Bu öquvçi xonadan çiqarilsinmi?")) send({t: "kick", id: b.dataset.k}); });
+const srvNow = () => Date.now() + off;
+const cur = () => play.on ? play.pos + Math.max(0, srvNow() - play.at) / 1000 : play.pos;
+function stateText(){ const on = Object.values(stu).filter(x => x.on), r = on.filter(x => x.rdy).length;
+  $("pState").textContent = play.on ? (srvNow() < play.at ? "⏱ Boşlanmoqda…" : "🎧 Eşitilyapti") : play.pos > 0.5 ? "⏸ Pauza" : on.length ? `⏳ Tayyor: ${r}/${on.length}` : "⏳ Öquvçilar tayyorlanmoqda";
+  $("bPlay").textContent = play.on ? "⏸ Pauza" : play.pos > 0.5 ? "▶ Davom ettiriş" : "▶ Hammaga boşlaş"; $("bPlay").className = "btn big " + (play.on ? "bad" : "ok"); }
+function syncMine(){ stateText(); if (!$("cMine").checked || !au.src) { try { au.pause(); } catch (e) {} return; }
+  if (!play.on) { au.pause(); try { au.currentTime = play.pos; } catch (e) {} return; }
+  const w = play.at - srvNow(); const go = () => { try { au.currentTime = cur(); } catch (e) {} au.play().catch(() => {}); }; w > 30 ? setTimeout(go, w) : go(); }
+$("cMine").addEventListener("change", syncMine);
+$("bPlay").addEventListener("click", () => {
+  if (play.on) return send({t: "pause"});
+  const on = Object.values(stu).filter(x => x.on), nr = on.filter(x => !x.rdy).length;
+  if (nr && !confirm(`${nr} ta öquvçi hali tayyor emas. Baribir boşlansinmi?`)) return;
+  send({t: "play", pos: dur && play.pos >= dur - 0.5 ? 0 : play.pos}); });
+$("bBack").addEventListener("click", () => send({t: "seek", d: -10})); $("bFwd").addEventListener("click", () => send({t: "seek", d: 10})); $("bStart").addEventListener("click", () => send({t: "seek", abs: 0}));
+$("seek").addEventListener("input", () => { dragging = true; $("tCur").textContent = fmt(+$("seek").value); });
+$("seek").addEventListener("change", () => { dragging = false; send({t: "seek", abs: +$("seek").value}); });
+setInterval(() => { if (!R) return; let c = cur(); if (dur && c >= dur) { c = dur; if (play.on) send({t: "pause"}); } if (!dragging) { $("seek").value = c; $("tCur").textContent = fmt(c); } stateText(); }, 500);
+setInterval(() => send({t: "ping", c: Date.now()}), 20000);
+
+/* --- Boşlaş --- */
+if (!TC) show("sLogin");
+else { try { R = JSON.parse(lsg("lr_room") || "null"); } catch (e) { R = null; }
+  if (R) fetch(API + "/lr/" + R.code + "/info").then(r => r.json()).then(j => { if (j.ok) { R.title = j.title; openRoom(); } else { lss("lr_room", null); R = null; initNew(); } }).catch(() => openRoom());
+  else initNew(); }
+})();

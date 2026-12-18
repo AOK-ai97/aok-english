@@ -19,3 +19,12 @@ crons = ["*/5 * * * *", "* * * * *"]
 
 [observability]
 enabled = true
+
+# 🎧 Listening xona — har xona bitta Durable Object (SQLite, bepul tarifda ham ishlaydi)
+[[durable_objects.bindings]]
+name = "LROOM"
+class_name = "LRoom"
+
+[[migrations]]
+tag = "lr-v1"
+new_sqlite_classes = ["LRoom"]

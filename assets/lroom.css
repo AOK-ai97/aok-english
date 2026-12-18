@@ -1,0 +1,80 @@
+/* 🎧 Listening xona — o'qituvchi va o'quvchi ekranlari */
+:root{--bg:#0E1B33;--bg2:#13254A;--card:#182C55;--line:#2A4275;--ink:#EEF3FF;--mut:#A9B8D8;--acc:#5BB8E6;--ok:#4CD18A;--warn:#F2B24C;--bad:#F07070;--vio:#A99CF5}
+*{box-sizing:border-box}
+html,body{margin:0;background:radial-gradient(1200px 700px at 80% -10%,#1d3a73 0,transparent 60%),var(--bg);color:var(--ink);font:400 16px/1.5 Lexend,system-ui,sans-serif;min-height:100%}
+a{color:var(--acc)}
+.lr{max-width:1180px;margin:0 auto;padding:18px 16px 60px}
+.lr-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.lr-logo{font:800 22px/1.1 "Bricolage Grotesque",Lexend,sans-serif;letter-spacing:.02em}
+.lr-logo small{display:block;font:400 13px Lexend,sans-serif;color:var(--mut);letter-spacing:0}
+.lr-sp{flex:1}
+.btn{appearance:none;border:0;border-radius:14px;padding:12px 18px;font:600 16px Lexend,sans-serif;cursor:pointer;background:var(--acc);color:#06203a;transition:transform .12s,filter .12s;display:inline-flex;align-items:center;gap:8px;justify-content:center;text-decoration:none}
+.btn:hover{filter:brightness(1.08)}.btn:active{transform:scale(.97)}
+.btn[disabled]{opacity:.45;cursor:not-allowed;filter:grayscale(.4)}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn.ok{background:var(--ok);color:#052a17}.btn.bad{background:var(--bad);color:#2b0707}.btn.big{padding:18px 26px;font-size:20px;border-radius:18px}
+.btn.huge{width:100%;padding:22px;font-size:22px;border-radius:20px}
+.card{background:linear-gradient(180deg,var(--card),var(--bg2));border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.card h2{margin:0 0 6px;font:700 22px "Bricolage Grotesque",Lexend,sans-serif}
+.card h3{margin:0 0 8px;font:700 18px Lexend,sans-serif}
+.hint{color:var(--mut);font-size:14px;margin:6px 0 0}
+label.f{display:block;margin:12px 0 6px;font-weight:600}
+input[type=text],input[type=tel],select{width:100%;padding:14px 16px;border-radius:14px;border:1.5px solid var(--line);background:#0b1730;color:var(--ink);font:500 18px Lexend,sans-serif;outline:none}
+input:focus,select:focus{border-color:var(--acc)}
+input.code{font:800 34px/1 "Bricolage Grotesque",monospace;letter-spacing:.3em;text-align:center}
+.grid2{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:18px}
+@media (max-width:860px){.grid2{grid-template-columns:1fr}}
+.msg{padding:12px 14px;border-radius:14px;background:#0b1730;border:1px solid var(--line);margin-top:12px}
+.msg.err{border-color:var(--bad);color:#ffd0d0}.msg.okm{border-color:var(--ok)}
+.bar{height:12px;border-radius:99px;background:#0b1730;border:1px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--ok));transition:width .25s}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chk{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#0b1730;cursor:pointer;margin:6px 0}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+/* QR */
+.qr{background:#fff;border-radius:18px;padding:14px;display:flex;justify-content:center}
+.qr svg{width:100%;max-width:340px;height:auto}
+.code-big{font:800 52px/1 "Bricolage Grotesque",monospace;letter-spacing:.18em;text-align:center;margin:14px 0 4px}
+.link{font-size:13px;color:var(--mut);text-align:center;word-break:break-all}
+/* Stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.st{background:#0b1730;border:1px solid var(--line);border-radius:16px;padding:12px;text-align:center}
+.st b{display:block;font:800 30px/1.1 "Bricolage Grotesque",sans-serif}.st span{font-size:12px;color:var(--mut)}
+.st.g b{color:var(--ok)}.st.y b{color:var(--warn)}
+.ppl{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;max-height:46vh;overflow:auto;padding-right:4px}
+.p{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#0b1730;border:1px solid var(--line)}
+.p .dot{width:10px;height:10px;border-radius:50%;background:#4a5a7a;flex:none}.p.on .dot{background:var(--ok);box-shadow:0 0 0 4px rgba(76,209,138,.18)}
+.p .nm{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p .nm small{display:block;font-weight:400;font-size:12px;color:var(--mut)}
+.p .tg{font-size:12px;padding:3px 8px;border-radius:99px;background:#1e3560;white-space:nowrap}
+.p .tg.r{background:rgba(76,209,138,.18);color:#bff3d6}.p .tg.w{background:rgba(242,178,76,.16);color:#ffe2b0}
+.p.ready{border-color:rgba(76,209,138,.55)}
+.p .x{background:none;border:0;color:var(--mut);cursor:pointer;font-size:16px}
+/* Player */
+.player{margin-top:16px}
+.ctr{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.time{display:flex;justify-content:space-between;font:600 14px Lexend;color:var(--mut);margin-top:6px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.state{font:700 18px Lexend;text-align:center;margin:6px 0}
+/* O'quvchi */
+.stu{max-width:560px;margin:0 auto}
+.steps{display:flex;flex-direction:column;gap:12px}
+.step{display:flex;gap:14px;align-items:flex-start;padding:16px;border-radius:18px;background:#0b1730;border:1.5px solid var(--line)}
+.step .n{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:#1e3560;flex:none}
+.step.done{border-color:rgba(76,209,138,.6)}.step.done .n{background:var(--ok);color:#052a17}
+.step.cur{border-color:var(--acc)}
+.step .b{flex:1}.step .b b{display:block;font-size:17px}
+.big-ico{font-size:84px;text-align:center;line-height:1;margin:10px 0}
+.listen{ text-align:center}
+.listen h2{font:800 28px "Bricolage Grotesque",Lexend,sans-serif;margin:6px 0}
+.pulse{animation:pl 1.6s ease-in-out infinite}
+@keyframes pl{50%{transform:scale(1.08);opacity:.85}}
+.wave{display:flex;gap:6px;justify-content:center;align-items:flex-end;height:60px;margin:10px 0}
+.wave i{width:8px;border-radius:6px;background:var(--acc);animation:wv 1s ease-in-out infinite}
+.wave i:nth-child(2){animation-delay:.15s}.wave i:nth-child(3){animation-delay:.3s}.wave i:nth-child(4){animation-delay:.45s}.wave i:nth-child(5){animation-delay:.6s}
+@keyframes wv{0%,100%{height:12px}50%{height:56px}}
+.wave.off i{animation:none;height:12px;opacity:.4}
+.full{position:fixed;inset:0;background:#fff;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#0E1B33;cursor:zoom-out}
+.full svg{width:min(80vh,90vw);height:auto}
+.full .code-big{color:#0E1B33;font-size:72px}
+[hidden]{display:none!important}

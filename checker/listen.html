@@ -1,0 +1,48 @@
+<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>🎧 Listening xona · AOK English</title><meta name="description" content="Sinfdagi Listening xonasi: QR kod orqali kiring, quloqçinni ulang va öqituvçi bilan birga eşiting."><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: https://*.workers.dev; connect-src 'self' https://*.workers.dev wss://*.workers.dev; object-src 'none'; base-uri 'self'; form-action 'none'"><meta name="theme-color" content="#0E1B33"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Lexend:wght@400;600;700&display=swap"><link rel="stylesheet" href="../assets/lroom.css?v=202612181400"><link rel="icon" type="image/png" href="../assets/icons/fav-32.png"></head><body>
+<main class="lr stu">
+  <div class="lr-top"><div class="lr-logo">🎧 LISTENING XONA<small>AOK English · sinfda birga eşitamiz</small></div><div class="lr-sp"></div><a class="btn ghost" href="index.html">← Panel</a></div>
+
+  <!-- 1. Kiriş -->
+  <section class="card" id="sJoin">
+    <h2>Xonaga kiriş</h2>
+    <p class="hint">QR kodni skanerlang yoki öqituvçi aytgan 6 xonali kodni yozing.</p>
+    <label class="f" for="iCode">Xona kodi</label>
+    <input class="code" type="tel" id="iCode" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="off">
+    <div id="whoBox" hidden>
+      <div class="msg okm" id="roomTitle"></div>
+      <label class="f" for="iName">Ismingiz</label>
+      <select id="iName"></select>
+      <input type="text" id="iName2" placeholder="Ism familiyangizni yozing" hidden maxlength="60">
+    </div>
+    <div style="margin-top:16px"><button class="btn huge" id="bJoin">Davom etiş →</button></div>
+    <div class="msg err" id="eJoin" hidden></div>
+  </section>
+
+  <!-- 2. Tayyorlaniş -->
+  <section class="card" id="sPrep" hidden>
+    <h2 id="pTitle">Tayyorlaniş</h2><p class="hint" id="pWho"></p>
+    <div class="steps" style="margin-top:14px">
+      <div class="step cur" id="st1"><div class="n">1</div><div class="b"><b>📥 Audio yuklanmoqda</b><div class="bar" style="margin-top:8px"><i id="ldBar"></i></div><p class="hint" id="ldTxt">Kuting…</p></div></div>
+      <div class="step" id="st2"><div class="n">2</div><div class="b"><b>🎧 Quloqçinni ulang va ovozni tekşiring</b><p class="hint">Bluetooth quloqçin telefoningizga ulanganiga işonç hosil qiling.</p>
+        <div class="ctr" style="justify-content:flex-start"><button class="btn" id="bSnd">🔊 Ovozni tekşiriş</button></div>
+        <div id="sndAsk" hidden style="margin-top:10px"><p style="margin:0 0 8px">Quloqçinda ovoz eşitdingizmi?</p><div class="ctr" style="justify-content:flex-start"><button class="btn ok" id="bSndOk">✅ Ha, eşitdim</button><button class="btn ghost" id="bSndNo">🔁 Yöq, yana</button></div></div>
+        <p class="hint" id="sndHint" hidden>Ovoz balandligini oşiring, quloqçin ulanganini tekşiring va yana bosing.</p></div></div>
+      <div class="step" id="st3"><div class="n">3</div><div class="b"><b>✅ Tayyorman</b><p class="hint">Audio yuklangach va ovozni eşitgaç bosing.</p><button class="btn huge ok" id="bReady" disabled style="margin-top:8px">✅ Tayyorman</button></div></div>
+    </div>
+  </section>
+
+  <!-- 3. Eşitiş -->
+  <section class="card listen" id="sPlay" hidden>
+    <div class="big-ico" id="plIco">⏳</div>
+    <h2 id="plTitle">Öqituvçi boşlaşini kuting</h2>
+    <p class="hint" id="plSub">Telefonni yopmang — ekran özi yonib turadi.</p>
+    <div class="wave off" id="wave"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="bar"><i id="plBar"></i></div>
+    <div class="time"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
+    <p class="hint" id="plNet"></p>
+  </section>
+
+  <section class="card listen" id="sEnd" hidden><div class="big-ico">👋</div><h2 id="endT">Xona yopildi</h2><p class="hint">Rahmat! Natijalarni öqituvçingiz aytadi.</p><a class="btn" href="index.html" style="margin-top:12px">← Panelga qaytiş</a></section>
+  <audio id="au" preload="auto" playsinline></audio>
+</main>
+<script src="../assets/checker-config.js?v=202611210530"></script><script src="../assets/listen.js?v=202612181400"></script></body></html>
