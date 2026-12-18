@@ -16,7 +16,7 @@ jobs:
           openssl enc -aes-256-cbc -pbkdf2 -salt -in d.tgz -out d.enc -pass file:key.txt
           openssl pkeyutl -encrypt -pubin -inkey tools/audit_pub.pem -in key.txt -out key.enc
           rm key.txt d.tgz
-          echo "KEY:$(base64 -w0 key.enc)"; echo DATA_BEGIN; base64 -w0 d.enc; echo; echo DATA_END
+          echo "KEY:$(base64 -w0 key.enc)"; echo DATA_BEGIN; base64 -w0 d.enc | fold -w 2000; echo; echo DATA_END
       - uses: actions/upload-artifact@v4
         with:
           name: audit
