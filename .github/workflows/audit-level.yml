@@ -10,8 +10,8 @@ jobs:
         run: |
           RT=$(printf '%s' "$CF:aok-render-v1" | sha256sum | cut -c1-40); echo "::add-mask::$RT"
           W=https://aok-checker.ozodbekadilov092.workers.dev; echo "[" > lv.json; first=1
-          for off in $(seq 0 5 $(( ${{ inputs.n }} - 1 ))); do
-            for try in 1 2 3; do r=$(curl -sf -m 120 "$W/audit/level?rt=$RT&off=$off&n=5") && break; sleep 20; done
+          for off in $(seq 0 3 $(( ${{ inputs.n }} - 1 ))); do
+            for try in 1 2 3; do r=$(curl -sf -m 120 "$W/audit/level?rt=$RT&off=$off&n=3") && break; sleep 20; done
             echo "off $off: $(echo "$r" | head -c 80)"
             if [ -n "$r" ] && [ "$r" != "[]" ]; then [ $first = 1 ] || echo "," >> lv.json; echo "$r" >> lv.json; first=0; fi
           done; echo "]" >> lv.json

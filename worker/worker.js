@@ -3186,9 +3186,9 @@ const WORKER = {
       const SYS = `You are a CEFR Multilevel (Uzbekistan) writing examiner. For EACH numbered student text (Task 1.1 informal letter, 1.2 formal letter, 2 essay) give:\n` + W_LEVEL + `Crossed-out ~~text~~ and (bracketed) text are the student's cancelled words — ignore them. Answer ONLY with JSON: items with the same id.`;
       const SCH = {type: "OBJECT", properties: {items: {type: "ARRAY", items: {type: "OBJECT", properties: {id: STR, cefr_level: {type: "STRING", enum: LVLS}, level_evidence: STR}, required: ["id", "cefr_level", "level_evidence"]}}}, required: ["items"]};
       const parts = [{text: units.map(u => `### id: ${u.id} · Task ${u.task}\n${u.text}`).join("\n\n")}];
-      const rs = await Promise.allSettled([gemini(env, SYS, parts, SCH), gemini(env, SYS, parts, SCH)]);
+      env.__aiTO = 100e3; const rs = await Promise.allSettled([gemini(env, SYS, parts, SCH), gemini(env, SYS, parts, SCH)]); const errs = rs.filter(x => x.status === "rejected").map(x => String(x.reason && x.reason.message || x.reason).slice(0, 160));
       const out2 = units.map(u => { const L = rs.filter(x => x.status === "fulfilled").map(x => ((x.value.items || []).find(z => z.id === u.id) || {})).filter(z => cefrOf(z.cefr_level));
-        L.sort((a, b) => LVLS.indexOf(cefrOf(a.cefr_level)) - LVLS.indexOf(cefrOf(b.cefr_level))); return {id: u.id, l: L[0] ? cefrOf(L[0].cefr_level) : null, all: L.map(z => cefrOf(z.cefr_level)), ev: L[0] ? L[0].level_evidence : ""}; });
+        L.sort((a, b) => LVLS.indexOf(cefrOf(a.cefr_level)) - LVLS.indexOf(cefrOf(b.cefr_level))); return {id: u.id, l: L[0] ? cefrOf(L[0].cefr_level) : null, all: L.map(z => cefrOf(z.cefr_level)), ev: L[0] ? L[0].level_evidence : "", err: errs}; });
       return new Response(JSON.stringify(out2), {headers: {"content-type": "application/json"}}); }
     if (path === "/night/next") { // GitHub render: navbatdagi tekshirilgan natija
       if (!env.RENDER_TOKEN || url.searchParams.get("rt") !== env.RENDER_TOKEN) return new Response("no", {status: 403});
