@@ -251,11 +251,12 @@ async function lvlWeek(env, g){ // 📈 haftalik: natijasi barqaror yuqori o'quv
   if (gi < GLV.length - 1 && data.length >= 3) { const above = data.filter(x => GLV.indexOf(stuLvl(x.sk, g)) > gi).length; if (above / data.length >= 0.6) { const gs = await J(env, "groups", []); const gg = gs.find(z => z.id === g.id); if (gg) { gg.lvl = GLV[gi + 1]; g.lvl = gg.lvl; await PUT(env, "groups", gs); gUp = {from: gl, to: gg.lvl, above, n: data.length}; } } }
   if (ups.length || gUp) { const M = [`📈 <b>${H(g.title)} — darajalar yangilandi</b>`]; if (gUp) M.push(`🏫 Guruh: <b>${gUp.from} → ${gUp.to}</b> (${gUp.above}/${gUp.n} o'quvchi yuqori darajada)`);
     ups.forEach(u => M.push(`• ${H(u.s.name)}: ${u.from} → <b>${u.to}</b> (2 hafta a'lo, o'rtacha ${u.avg}%)`)); M.push("", "<i>Bot darajani faqat oshiradi. Pasaytirish yoki aniq qo'yish — ⚙️ Sozlamalar.</i>");
-    for (const id of await staffIds(env, g)) await pm(env, id, M.join("\n").slice(0, 4000)).catch(() => {}); }
+    await staffNote(env, g, M.join("\n").slice(0, 4000), "lvl"); }
   return ups; }
 const kSys = (sys, g) => isKids(g) ? sys + KIDS_TONE : sys;
 const kStars = p => { const n = Math.max(0, Math.min(5, Math.round((+p || 0) * 5))); return "⭐".repeat(n) + "☆".repeat(5 - n); }; // Kids: ball + yulduzcha
 async function paidLow(env, why){ const k = "paidlow:" + dayKey(); if (await env.KV.get(k)) return; await env.KV.put(k, "1", {expirationTtl: 2 * 86400});
+  await inboxAdd(env, [env.OWNER_ID], {kind: "pay", g: "", text: "💳 <b>Pullik Gemini kaliti to'xtadi</b> — bot tekin kalitlarga o'tdi."}).catch(() => {});
   await tg(env, "sendMessage", {chat_id: env.OWNER_ID, parse_mode: "HTML", text: `💳 <b>Pullik Gemini kaliti to'xtadi</b> (balans tugagan yoki chegara).\nBot <b>tekin kalitlarga o'tdi</b> — ishlashda davom etadi, faqat limit kamroq.\nBalansni to'ldirsangiz, 1 soat ichida o'zi qaytadi.\n<i>${H(String(why).slice(0, 160))}</i>`}).catch(() => {}); }
 async function gemini(env, sys, parts, schema, temp=0.2, lite=false){
   const TAG = aiTag(sys);
@@ -2125,6 +2126,10 @@ const INS_SYS = `You are "AOK teacher insights" — an experienced methodologist
 - "ideas": 2–3 ideas the teacher would not easily think of, matched to the group level and age (children need games): a classroom game, a short activity, or a small tool/game worth adding to the AOK website teacher panel (title_uz + how_uz in 1–2 sentences).
 Base everything ONLY on the data; no generic filler. JSON only.`;
 const INS_SCHEMA = {type: "OBJECT", properties: {summary_uz: {type: "STRING"}, students: {type: "ARRAY", items: {type: "OBJECT", properties: {name: {type: "STRING"}, note_uz: {type: "STRING"}}, required: ["name", "note_uz"]}}, topics_uz: {type: "ARRAY", items: {type: "STRING"}}, ideas: {type: "ARRAY", items: {type: "OBJECT", properties: {title_uz: {type: "STRING"}, how_uz: {type: "STRING"}}, required: ["title_uz", "how_uz"]}}}, required: ["summary_uz", "ideas"]};
+async function inboxAdd(env, tgIds, item){ // 📨 o'qituvchi panelidagi «Support xabarlari» (saytda qizil belgi bilan)
+  const ts = await getTeachers(env); for (const id of [...new Set((tgIds || []).map(String))]) { const key = id === String(env.OWNER_ID) ? "owner" : (ts.find(t => String(t.tg) === id) || {}).id; if (!key) continue;
+    const k = "tin:" + key; const L = await J(env, k, []); L.unshift({id: uid(), at: Date.now(), ...item}); await PUT(env, k, L.slice(0, 60), {expirationTtl: 120 * 86400}).catch(() => {}); } }
+async function staffNote(env, g, text, kind){ const ids = await staffIds(env, g); for (const id of ids) await pm(env, id, text).catch(() => {}); await inboxAdd(env, ids, {kind, g: g.title, text: String(text).slice(0, 4000)}).catch(() => {}); }
 async function tInsights(env, g){ // 💡 haftada bir marta: o'qituvchiga bitta xabar — kuzatuvlar va takliflar
   const studs = (await getStudents(env)).filter(s => s.gid === g.id && !s.frozen); if (studs.length < 2) return null; const data = await growData(env, g, studs);
   const rows = data.map(x => { const vals = SKL.map(k => x.st[k].cur).filter(v => v != null); const weak = SKL.filter(k => x.st[k].cur != null).sort((a, b) => x.st[a].cur - x.st[b].cur).slice(0, 2).map(k => SKN[k]);
@@ -2134,7 +2139,7 @@ async function tInsights(env, g){ // 💡 haftada bir marta: o'qituvchiga bitta 
   if ((r.students || []).length) { M.push("", "👀 <b>E'tibor bering:</b>"); r.students.slice(0, 6).forEach(x => M.push(`• <b>${H(x.name)}</b> — ${H(x.note_uz)}`)); }
   if ((r.topics_uz || []).length) { M.push("", "📚 <b>Guruh takrorlashi kerak:</b>"); r.topics_uz.slice(0, 3).forEach(t => M.push("• " + H(t))); }
   if ((r.ideas || []).length) { M.push("", "🎲 <b>G'oyalar (o'yin / mashq / saytga qo'shish):</b>"); r.ideas.slice(0, 3).forEach(t => M.push(`• <b>${H(t.title_uz)}</b> — ${H(t.how_uz)}`)); }
-  const text = M.join("\n").slice(0, 4000); for (const id of await staffIds(env, g)) await pm(env, id, text).catch(() => {}); return text; }
+  const text = M.join("\n").slice(0, 4000); await staffNote(env, g, text, "ins"); return text; }
 async function growData(env, g, studs){ // guruh bo'yicha: seriyalar, e'tiborsizlik, nazorat darajasi
   const now = Date.now(), D = 864e5; const grDays = [], chs = [];
   for (let i = 0; i < 42; i++) { const t = now - i * D; const d = await env.KV.get(`gr:${g.id}:${dayKey(t)}`); if (d) grDays.push([t, JSON.parse(d)]); }
@@ -3388,6 +3393,9 @@ const WORKER = {
           if (env.__kvfull) return out({error: "Server bugungi limitga yetdi — savollar shu qurilmada saqlandi. 05:00 dan keyin yana «Saqlash»ni bosing.", kvfull: true}, 503);
           return out({ok: true, set: e}); }
         if (path === "/teacher/login") { const sv = await env.KV.get("seed:v1"); return out({ok: true, seeded: !!sv, seedv: +(sv || 0), name: TT.name, admin: TT.admin}); }
+        if (path === "/teacher/inbox" || path === "/teacher/inbox/read") { const key = TT.admin ? "owner" : TT.t.id; const sk0 = "tins:" + key;
+          if (path === "/teacher/inbox/read") { await PUT(env, sk0, Date.now()); return out({ok: true}); }
+          const items = await J(env, "tin:" + key, []), seen = +(await J(env, sk0, 0)) || 0; return out({ok: true, items, unread: items.filter(x => x.at > seen).length, seen}); }
         if (path === "/teacher/groups") return out({groups: myG, students: (await getStudents(env)).filter(s => myGid.includes(s.gid) || (s.lgid && myGid.includes(s.lgid)))});
         if (path === "/teacher/ai") { await aiCount(env, null, null, true); const days = [];
           for (let i = 0; i < 7; i++) { const d = qDay(Date.now() - i * 864e5); days.push({d, ...aiUsageView(await J(env, "aiu:" + d, {}))}); }
