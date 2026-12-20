@@ -230,11 +230,14 @@ All other instructions above (never give away answers, JSON format, fields, limi
 const KIDS_HW = `
 
 KIDS GROUP: this is a children's group. Teachers write tasks in many free styles, e.g. "Workbook 23-bet 2-mashq", "Round-Up unit 5 ex 3", "Family and Friends AB p.40", "so'zlarni daftarga 3 martadan yozing", "she'rni yodlang", "kitobdan ovoz chiqarib o'qing va audio tashlang", "rasm chizib bo'yang", "qo'shiqni o'rganing", "so'zlarni yodlang". Map them: written work in a notebook/workbook/worksheet, copying words, drawing/colouring → photo; reading aloud / poem / song / dialogue that must be SENT → voice; learn by heart / will be asked in class (no sending) → in_class; a video they must send → video. Kids books (Round-Up, Family and Friends, Smart Junior, etc.) are NOT "foundation": leave "book" empty for them. Keep the teacher's own words (page/unit/exercise numbers) in "title".`;
+const GLV = ["A0", "A1", "A2", "B1", "B2"]; // guruh darajasi: o'qituvchi tanlaydi; tanlanmagan bo'lsa — nomidan taxmin
+const grpLvl = g => g && g.lvl ? g.lvl : isKids(g) ? "A0" : /grammar|beginner|kids|elementary|starter/i.test((g && g.title) || "") ? "A1" : "B1";
+const LVL_DESC = {A0: "absolute beginner (knows almost no English): single words, very short phrases, pictures/emoji, Uzbek instructions", A1: "beginner: very simple short sentences, present simple, everyday words, Uzbek hints", A2: "elementary: simple sentences, basic tenses, common topics", B1: "intermediate: CEFR exam preparation, everyday and familiar topics", B2: "upper-intermediate: CEFR exam preparation, more complex language"};
 const kSys = (sys, g) => isKids(g) ? sys + KIDS_TONE : sys;
 const kStars = p => { const n = Math.max(0, Math.min(5, Math.round((+p || 0) * 5))); return "⭐".repeat(n) + "☆".repeat(5 - n); }; // Kids: ball + yulduzcha
 async function gemini(env, sys, parts, schema, temp=0.2, lite=false){
   const TAG = aiTag(sys);
-  const main = [env.MODEL, "gemini-2.5-flash", "gemini-3.5-flash", "gemini-2.5-flash-lite", "gemini-3.5-flash-lite"], light = [env.LITE_MODEL, "gemini-3.5-flash-lite", "gemini-2.5-flash-lite", env.MODEL, "gemini-2.5-flash", "gemini-3.5-flash"];
+  const main = [env.MODEL, "gemini-2.5-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"], light = [env.LITE_MODEL, "gemini-3.5-flash-lite", env.MODEL, "gemini-2.5-flash", "gemini-3.5-flash"];
   const models = [...new Set([GOOD[lite ? "l" : "m"], ...(lite ? light : main)].filter(Boolean))]; const keys = gKeys(env);
   let last = "", busy = false; const t0 = Date.now(); const CAP = env.__aiTO || 22e3; // sayt tekshiruvi (vaqt chegarasi yo'q) — 110 s; Telegram (30 s) — 22 s
   MODELS: for (const model of models) { if ((OVL[model] || 0) > Date.now() && model !== models[models.length - 1]) { busy = true; continue; } // model Google tomonda band — boshqasiga
@@ -469,6 +472,9 @@ async function topicLang(env, chat, thread){ if (!(thread > 1) || !/^-/.test(Str
 const say = async (env, chat, text, extra = {}) => { if (extra && extra.message_thread_id > 1 && !extra._noTr) { const l = await topicLang(env, chat, extra.message_thread_id); if (l !== "uz") text = await trText(env, String(text), l); } if (extra && "_noTr" in extra) { const {_noTr, ...e2} = extra; extra = e2; } const r = await tg(env, "sendMessage", {chat_id: chat, text, parse_mode: "HTML", disable_web_page_preview: true, ...extra});
   if (r && !r.ok && /parse entities|can't parse/i.test(r.description || "")) return tg(env, "sendMessage", {chat_id: chat, text: String(text).replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"), disable_web_page_preview: true, ...extra}); // HTML xato bo'lsa — oddiy matn
   return r; };
+async function toTopicLong(env, gid, thread, text, extra){ // 4000 belgidan uzun xabar — qatorlar bo'yicha bo'lib (hech narsa kesilmaydi)
+  const out = []; let cur = ""; for (const ln of String(text).split("\n")) { if ((cur + "\n" + ln).length > 3900 && cur) { out.push(cur); cur = ln; } else cur = cur ? cur + "\n" + ln : ln; } if (cur) out.push(cur);
+  let r = null; for (let i = 0; i < out.length; i++) r = await toTopic(env, gid, thread, out[i].slice(0, 4000), i === out.length - 1 ? (extra || {}) : {}); return r; }
 const toTopic = async (env, gid, thread, text, extra = {}) => { const {_rm, ...ex} = extra; const r = await say(env, gid, text, thread && thread > 1 ? {message_thread_id: thread, ...ex} : ex);
   if (!_rm && thread > 1 && r && r.ok && r.result) await rmMark(env, gid, thread, r.result.message_id); return r; }; // eslatmadan keyin topic'ga yozildi — eslatma pastga ko'chiriladi
 const owner = (env, text, extra) => say(env, env.OWNER_ID, text, extra);
@@ -1081,9 +1087,9 @@ async function hwStatus(env, g, s, hpC, hwsC, now){ // shu darsgacha muddati tug
   let T = []; try { const pend = hpC && hpC.items && hpC.items.some(i => i.type === "shadowing") ? await pendShadow(env, g.id, s.id) : []; // topshirilgan, ammo tekshirilmagan audio "bajarilmagan" deb ko'rsatilmasin
     T = (await digestTasks(env, g, s, hpC, hwsC, now, pend)).filter(x => x.due && x.due <= now + 30 * 60e3); } catch (_) {}
   if (!T.length) { const p = await getProfile(env, s.id); const h = (p.hwc || []).slice(-1)[0]; if (h && now - h.at < 5 * 864e5 && h.total) return {line: `📋 Uyga vazifa: ${h.done}/${h.total} bajarilgan`, fact: `Uyga vazifa: ${h.total} tadan ${h.done} tasi bajarilgan`, sc: [5 * h.done / h.total]}; return null; }
-  const st = x => x.ok ? (x.late ? "kech topshirildi" : "o'z vaqtida bajarildi") : x.n ? `qisman (${x.n}/${x.need})` : "bajarilmagan";
-  return {line: "📋 <b>Uyga vazifa:</b>\n" + T.map(x => `${x.ok ? (x.late ? "⏰" : "✅") : x.n ? "🟡" : "❌"} ${x.icon} ${H(x.title)}${x.need > 1 ? ` — ${x.n}/${x.need}${x.unit ? (x.unit === "word" ? " so'z" : " gap") : ""}` : ""}`).join("\n"),
-    fact: "Uyga vazifa: " + T.map(x => `${x.title} — ${st(x)}`).join("; "), sc: T.map(x => x.ok ? (x.late ? 3 : 5) : x.n ? 2 : 0)}; } // 5 o'z vaqtida · 3 kech · 2 qisman · 0 qilinmagan
+  const pcS = x => x.p != null ? ` ${Math.round(x.p * 100)}%` : ""; const st = x => x.ok ? (x.late ? "kech topshirildi" : "o'z vaqtida bajarildi") : partOf(x) ? `qisman (${x.need > 1 ? x.n + "/" + x.need + "," : ""}${pcS(x)} bajarilgan)` : "bajarilmagan";
+  return {line: "📋 <b>Uyga vazifa:</b>\n" + T.map(x => `${x.ok ? (x.late ? "⏰" : "✅") : partOf(x) ? "🟡" : "❌"} ${x.icon} ${H(x.title)}${x.need > 1 ? ` — ${x.n}/${x.need}${x.unit ? (x.unit === "word" ? " so'z" : " gap") : ""}` : partOf(x) ? pcS(x) : ""}`).join("\n"),
+    fact: "Uyga vazifa: " + T.map(x => `${x.title} — ${st(x)}`).join("; "), sc: T.map(x => x.ok ? (x.late ? 3 : 5) : partOf(x) ? Math.max(1, Math.round(4 * (x.p || 0.4) * 10) / 10) : 0)}; } // 5 o'z vaqtida · 3 kech · 2 qisman · 0 qilinmagan
 function dayMark(rec, hwSc){
   if (!rec) return "✅";
   if (rec.st === "absent") return "❌ 🟤"; if (rec.st === "pause") return "❌ ⚪️"; if (rec.st === "sick") return "❌ 🟣";
@@ -1192,7 +1198,7 @@ async function hpProgress(env, g, hp, s, prof){
   const sub = await J(env, hsubKey(hp, s.id), {it: {}}); prof = prof || await getProfile(env, s.id);
   const res = {};
   for (const it of hp.items.filter(i => SUBMIT(i.type))) {
-    let n = 0, info = "", doneAt = null, fp = null;
+    let n = 0, info = "", doneAt = null, fp = null, pc = null;
     if (it.type === "site_writing" || it.type === "site_speaking") { const k = it.type === "site_writing" ? "writing" : "speaking";
       const e = (prof.h || []).filter(x => x.k === k && x.at >= hp.at).sort((a, b) => b.at - a.at); if (e[0]) info = e[0].q ? "⏳ kechasi tekshiriladi" : `${fmtN(e[0].tot)}/${e[0].max}`;
       // bitta topshiriqda bir nechta Task/Part bo'lishi mumkin — har xil Task/Part soni hisoblanadi
@@ -1200,11 +1206,14 @@ async function hpProgress(env, g, hp, s, prof){
       for (const x of asc) { const u = String((k === "writing" ? x.tasks : x.parts) || "").split(",").map(z => z.trim()).filter(Boolean);
         if (u.length) u.forEach(z => seen.add(z)); else seen.add("#" + x.at); if (!doneAt && seen.size >= it.count) doneAt = x.at; }
       n = Math.min(it.count, seen.size); }
-    else if (it.type === "bk") { n = 0; let fs = [], any = false; for (const id of it.bk || []) { const b = await J(env, bksK(s.id, id), null); const bi = b ? await bkGet(env, id) : null; const f = b ? (bi ? bkFirst(bi, b) : (b.first || 0)) : 0; fs.push(f); if (b) any = true;
-        if (b && b.done) { n++; doneAt = Math.max(doneAt || 0, b.doneAt || 0); } }
-      fp = fs.length ? Math.round(fs.reduce((a, v) => a + v, 0) / fs.length) : 0; if (any) info = fp + "% (1-urinish)"; if (n < it.count) doneAt = null; }
-    else { const x = sub.it[it.id]; n = x ? x.n : 0; if (x && x.best != null) info = x.best + "%"; doneAt = x && x.doneAt || (x && n >= it.count ? x.at : null); }
-    const ok = n >= it.count; res[it.id] = {n, need: it.count, unit: it.unit, ok, info, doneAt, fp, late: !!(ok && it.due && doneAt && doneAt > it.due)};
+    else if (it.type === "bk") { n = 0; let fs = [], any = false, comp = 0; for (const id of it.bk || []) { const b = await J(env, bksK(s.id, id), null); const bi = b ? await bkGet(env, id) : null; const f = b ? (bi ? bkFirst(bi, b) : (b.first || 0)) : 0; fs.push(f); if (b) any = true;
+        if (b && b.done) { n++; comp += 1; doneAt = Math.max(doneAt || 0, b.doneAt || 0); } else if (b) comp += bi && bi.q && bi.q.length ? Math.min(1, Object.keys(b.q || {}).filter(k => b.q[k] && (b.q[k].f != null || b.q[k].ok)).length / bi.q.length) : 0.5; }
+      fp = fs.length ? Math.round(fs.reduce((a, v) => a + v, 0) / fs.length) : 0; pc = (it.bk || []).length ? comp / it.bk.length : 0;
+      if (any) info = (n < it.count ? Math.round(pc * 100) + "% bajarildi · " : "") + fp + "% to'g'ri (1-urinish)"; if (n < it.count) doneAt = null;
+      const rv = sub.it[it.id] && sub.it[it.id].rv; if (!any && rv) { pc = rv === "ok" ? 1 : 0.5; info = rv === "ok" ? "✅ topshirilgan (tekshiruvda ko'rildi)" : "🟡 qisman topshirilgan"; } }
+    else { const x = sub.it[it.id]; n = x ? x.n : 0; if (x && x.best != null) info = x.best + "%"; doneAt = x && x.doneAt || (x && n >= it.count ? x.at : null);
+      if (x && x.rv && n < it.count) { if (x.rv === "ok") { n = it.count; doneAt = doneAt || x.rvAt || Date.now(); } else pc = Math.max(0.5, n / (it.count || 1)); } } // tekshiruvda (support teacher) bajarilgani ko'rilgan
+    const ok = n >= it.count; if (pc == null) pc = Math.min(1, n / (it.count || 1)); res[it.id] = {n, need: it.count, unit: it.unit, ok, p: ok ? 1 : pc, info, doneAt, fp, late: !!(ok && it.due && doneAt && doneAt > it.due)};
   }
   return res;
 }
@@ -1215,7 +1224,7 @@ async function hpSummary(env, g, hp, final){
   let full = 0;
   for (const [i, s] of studs.entries()) {
     const pr = await hpProgress(env, g, hp, s); const done = items.filter(it => pr[it.id].ok).length; if (done === items.length) full++;
-    const cell = it => { const x = pr[it.id]; return `${HP_ICON[it.type]}${x.ok ? (x.late ? "⏰" : "✅") : x.n ? `🟡${x.n}/${x.need}` : "❌"}${(x.ok || it.type === "bk") && x.info ? ` ${x.info}` : ""}`; };
+    const cell = it => { const x = pr[it.id]; return `${HP_ICON[it.type]}${x.ok ? (x.late ? "⏰" : "✅") : x.n ? `🟡${x.n}/${x.need}` : x.p ? `🟡${Math.round(x.p * 100)}%` : "❌"}${(x.ok || it.type === "bk") && x.info ? ` ${x.info}` : ""}`; };
     t += `${i + 1}. ${H(s.name)} — ${items.map(cell).join(" · ")} · <b>${done}/${items.length}</b>\n`;
   }
   if (own.length) { t += "\n"; for (const s of own) { const x = await hpFor(env, g, s.id, hp); const q = x && x.sid ? await hpPct(env, g, x, s) : null;
@@ -1457,13 +1466,14 @@ async function groupMenu(env, r, g, edit){
     `📚 Asosiy kitob: ${g.book ? BK_GB[g.book] : "tanlanmagan"}\n` + `Results: ${g.res ? "✅" : "❌"} · Davomat: ${g.dav ? "✅" : "❌"} · Kun e'tirozi: ${g.kun ? "✅" : "❌"} · Homework: ${g.hwt ? "✅" : "—"}`;
   return edit ? tg(env, "editMessageText", {chat_id: r.uid, message_id: edit, text, parse_mode: "HTML", ...groupKb(g, r)}) : pm(env, r.uid, text, groupKb(g, r));
 }
-const settingsText = g => `⚙️ <b>${H(g.title)}</b> — sozlamalar\n\n📚 Asosiy kitob: <b>${g.book ? BK_GB[g.book] : "tanlanmagan"}</b>\n<i>#Homework'da kitob nomi yozilmasa, bot shu kitobni oladi. Nomi yozilsa — yozilgani.</i>\n\n${isKids(g) ? "🧸 Guruh turi: <b>Kids</b> — bot bolajon ohangda gapiradi, natija ball + ⭐ bilan." : "🎓 Guruh turi: <b>Classic</b> — hozirgidek."}\n📨 Hisobot va eslatmalar: <b>${g.solo ? "faqat biriktirilgan o'qituvchiga" : "biriktirilgan o'qituvchi + bosh admin"}</b>`;
+const settingsText = g => `⚙️ <b>${H(g.title)}</b> — sozlamalar\n\n📊 Guruh darajasi: <b>${grpLvl(g)}</b>${g.lvl ? "" : " <i>(taxminiy — pastdagi tugmadan aniq tanlang)</i>"}\n<i>Kunlik challenge va mashqlar shu darajadan qiyin bo'lmaydi.</i>\n\n📚 Asosiy kitob: <b>${g.book ? BK_GB[g.book] : "tanlanmagan"}</b>\n<i>#Homework'da kitob nomi yozilmasa, bot shu kitobni oladi. Nomi yozilsa — yozilgani.</i>\n\n${isKids(g) ? "🧸 Guruh turi: <b>Kids</b> — bot bolajon ohangda gapiradi, natija ball + ⭐ bilan." : "🎓 Guruh turi: <b>Classic</b> — hozirgidek."}\n📨 Hisobot va eslatmalar: <b>${g.solo ? "faqat biriktirilgan o'qituvchiga" : "biriktirilgan o'qituvchi + bosh admin"}</b>`;
 function settingsKb(g){
   const bb = (k, t) => ({text: (g.book === k || (!g.book && k === "0") ? "✅ " : "") + t, callback_data: "gbk:" + k + ":" + g.id});
   return kb([[bb("M", "📕 Master"), bb("F", "📗 Foundation"), bb("0", "✖️ Yo'q")], [{text:"🔗 Kun e'tirozi topic", callback_data:"w:kun:" + g.id}], [{text:"🔗 Results topic", callback_data:"w:res:" + g.id}], [{text:"🔗 Davomat topic", callback_data:"w:dav:" + g.id}], [{text:"🔗 Homework topic", callback_data:"w:hwt:" + g.id}],
     [{text:"👥 O'quvchilar qo'shish", callback_data:"w:list:" + g.id}], [{text:"🔗 Ulanmagan topiclarni ulash", callback_data:"w:links:" + g.id}], [{text:"🆕 Topicsiz o'quvchilarga topic ochish", callback_data:"mkt:" + g.id}],
     [{text: g.quiet ? "🔔 Eslatmalarni yoqish" : "🔕 Eslatmalarni o'chirish", callback_data:"quiet:" + g.id}],
     [{text: (isKids(g) ? "" : "✅ ") + "🎓 Classic", callback_data:"gkind:c:" + g.id}, {text: (isKids(g) ? "✅ " : "") + "🧸 Kids", callback_data:"gkind:k:" + g.id}],
+    GLV.map(l => ({text: (grpLvl(g) === l ? (g.lvl ? "✅ " : "≈ ") : "") + l, callback_data: "glv:" + l + ":" + g.id})),
     [{text: g.solo ? "📨 Hisobotlar: faqat biriktirilgan o'qituvchiga ✅" : "📨 Hisobotlar: bosh admin ham oladi", callback_data:"gsolo:" + g.id}], [{text:"⬅️ Orqaga", callback_data:"g:" + g.id}]]);
 }
 const ASK = {
@@ -1803,6 +1813,7 @@ async function onCallback(env, cq){
     for (const sid of await hpsIdx(env, g.id)) { const p = await J(env, hpsK(g.id, sid), null); if (p && p.st !== "done") { hpRemap(p, b); await PUT(env, hpsK(g.id, sid), p, {expirationTtl: 30 * 86400}); got = [...new Set([...got, ...(p.bk || [])])]; } } // shaxsiy vazifalar ham
     const nm = []; for (const id of got.slice(0, 12)) { const it = await bkGet(env, id); if (it) nm.push("• " + H(bkName(it))); }
     return tg(env, "editMessageText", {chat_id: chat, message_id: mid, parse_mode: "HTML", text: `✅ <b>${H(g.title)}</b> — asosiy kitob: <b>${BK_GB[b]}</b>.\n${nm.length ? `\nBot endi bu mashqlarni taniydi:\n${nm.join("\n")}` : "\nHozirgi Homework'da tanilgan mashq topilmadi."}\n\n<i>O'zgartirish: ⚙️ Sozlamalar yoki /kitob.</i>`}); }
+  if (a === "glv" && g && GLV.includes(b)) { if (g.lvl === b) delete g.lvl; else g.lvl = b; await PUT(env, "groups", gs); return tg(env, "editMessageText", {chat_id: chat, message_id: mid, text: settingsText(g), parse_mode: "HTML", ...settingsKb(g)}); }
   if (a === "gkind" && g) { if (c === g.id || b === "k" || b === "c") { if (b === "k") g.kind = "kids"; else delete g.kind; await PUT(env, "groups", gs); } return tg(env, "editMessageText", {chat_id: chat, message_id: mid, text: settingsText(g), parse_mode: "HTML", ...settingsKb(g)}); }
   if (a === "gsolo" && g) { if (!g.solo && !(await getTeachers(env)).some(t => t.tg && (t.groups || []).includes(g.id))) return tg(env, "answerCallbackQuery", {callback_query_id: cq.id, text: "Avval bu guruhga o'qituvchi biriktiring (👩‍🏫 O'qituvchilar) — aks holda hisobotlar hech kimga bormaydi.", show_alert: true});
     g.solo = !g.solo; await PUT(env, "groups", gs); return tg(env, "editMessageText", {chat_id: chat, message_id: mid, text: settingsText(g), parse_mode: "HTML", ...settingsKb(g)}); }
@@ -1895,15 +1906,15 @@ async function trace(env, gid, o){ if (Date.now() - (TRT[gid] || 0) < 60e3) retu
 /* ---------------- Support Teacher: kuzatadi → «topshirib bo'ldim» (yoki 21:00) → hammasidan bitta tekshiruv, 3 mavzu, mashq, suhbat ---------------- */
 const SR_SYS = `You are the "AOK support teacher review" — a warm, experienced English teacher in Uzbekistan. A student has sent all of today's homework into their Telegram topic: photos of notebook/worksheet work, typed text, voice messages, round videos (video notes) and videos. You receive the teacher's HOMEWORK POST, the assigned Writing/Speaking questions, and every item numbered "Item k (type)".
 Do what a real support teacher does:
-1) "tasks": for every homework task in the post say ok / partial / miss with a short Uzbek note (judge only from the items you received).
-2) "corrections": the student's real mistakes from ALL items — written work AND speech (listen to voice/video audio carefully). Max 12, most important first. "item" = item number, "wrong" exactly as written/said, "right" = corrected version, "why_uz" = very short Uzbek reason. Crossed-out words and words in ( ) are the student's own self-corrections — never mistakes. Never invent mistakes.
+1) "tasks": for every homework task in the post say ok / partial / miss with a short Uzbek note (judge only from the items you received). "item_id" = the id of that task from the HOMEWORK ITEMS list (empty if none matches). Any real attempt (even incomplete, an analysis, a few answers) is "partial", never "miss".
+2) "corrections": EVERY real mistake from ALL items — written work AND speech (listen to voice/video audio carefully). Go through every photo and every numbered sentence one by one — do not skip a photo or a sentence. Up to 40, in the order they appear. "item" = item number, "wrong" exactly as written/said, "right" = corrected version, "why_uz" = very short Uzbek reason. Crossed-out words and words in ( ) are the student's own self-corrections — never mistakes. Never invent mistakes.
 3) "topics": group the mistakes into the student's most frequent weak GRAMMAR/VOCABULARY/PRONUNCIATION topics — at most 3, only topics that really appear (fewer is fine). For each: "name_uz" (e.g. "Past Simple — noto'g'ri fe'llar"), "problem_uz" (what exactly the student does wrong, with their own example), "rule_uz" (a short clear explanation in Uzbek, 2–4 lines, like a teacher at the board), "examples" (2 correct English examples), "exercises" (3 short exercises that practise exactly this weakness; each "q" is self-contained — gap-fill, correct-the-mistake or translate-into-English — and "a" is the correct answer).
-4) "writing_items": numbers of photo items that are a CEFR Writing task answer (a full letter/email/essay). "speaking_items": numbers of audio/video items that answer the assigned Speaking questions, in the order the questions were answered.
+4) "writing_items": numbers of photo items that are a CEFR Writing task answer — ONLY a connected letter/email or essay that answers the ASSIGNED WRITING (greeting/paragraphs/sign-off or essay paragraphs). NEVER include numbered separate sentences, sentence-making or translation practice, grammar/vocabulary exercises, book exercises or word lists — those are notebook work, not Writing. If ASSIGNED WRITING is "none", writing_items must be empty. "speaking_items": numbers of audio/video items that answer the assigned Speaking questions, in the order the questions were answered.
 5) "skills": rate today's evidence for each skill 0–10 — speaking (from audio/video), writing (from written texts), grammar (accuracy in all items), listening (only if a listening task was done), reading (only if a reading task was done); use -1 when there is no evidence for that skill. "memory_uz": 0–3 short Uzbek notes worth remembering about THIS student for future lessons (a repeated weakness, a clear improvement compared with the teacher's earlier notes, an interest). If a mistake from the earlier notes appears again, say so in "problem_uz".
 6) "score" 0–10 for all homework together, "praise_uz" one sincere specific praise, "summary_uz" one-line overall comment, "transcript" = all the student's written answers as plain text (max 1500 chars; for copy detection).
 Write all Uzbek in Latin script, friendly and simple.`;
 const SR_SCHEMA = {type: "OBJECT", properties: {
-  tasks: {type: "ARRAY", items: {type: "OBJECT", properties: {task: {type: "STRING"}, status: {type: "STRING", enum: ["ok", "partial", "miss"]}, note_uz: {type: "STRING"}}, required: ["task", "status"]}},
+  tasks: {type: "ARRAY", items: {type: "OBJECT", properties: {task: {type: "STRING"}, item_id: {type: "STRING"}, status: {type: "STRING", enum: ["ok", "partial", "miss"]}, note_uz: {type: "STRING"}}, required: ["task", "status"]}},
   corrections: {type: "ARRAY", items: {type: "OBJECT", properties: {item: {type: "INTEGER"}, wrong: {type: "STRING"}, right: {type: "STRING"}, why_uz: {type: "STRING"}}, required: ["wrong", "right"]}},
   topics: {type: "ARRAY", items: {type: "OBJECT", properties: {name_uz: {type: "STRING"}, problem_uz: {type: "STRING"}, rule_uz: {type: "STRING"}, examples: {type: "ARRAY", items: {type: "STRING"}},
     exercises: {type: "ARRAY", items: {type: "OBJECT", properties: {q: {type: "STRING"}, a: {type: "STRING"}}, required: ["q", "a"]}}}, required: ["name_uz", "exercises"]}},
@@ -1962,9 +1973,9 @@ async function spSteps(env, gid){ const hw = await hwOf(env, "speaking", gid); i
 async function tsReview(env, gid, sid, why){ // hamma yig'ilgan ishni bitta tekshiruvda ko'rib chiqadi
   const studs = await getStudents(env); const s = studs.find(x => x.id === sid); const g = (await getGroups(env)).find(x => x.id === gid); if (!s || !g) return;
   const keys = await J(env, tscL(gid, sid), []); const items = (await Promise.all(keys.map(k => J(env, k, null)))).filter(Boolean); if (!items.length) return;
-  const th = s.thread || items[0].th; const hp = await (async () => { const x = await hpFor(env, g, sid); return x && Date.now() - x.at < 10 * 864e5 ? x : null; })(); const whw = await hwOf(env, "writing", gid); const sp = await spSteps(env, gid);
+  const th = s.thread || items[0].th; const hp = await (async () => { const x = await hpFor(env, g, sid); return x && Date.now() - x.at < 10 * 864e5 ? x : null; })(); const allowS = k => !hp || hp.items.some(i => i.type === "site_" + k); const whw = allowS("writing") ? await hwOf(env, "writing", gid) : null; const sp = allowS("speaking") ? await spSteps(env, gid) : null; // shaxsiy/guruh Homework'ida bo'lmasa — so'ralmaydi
   const wits = whw ? await findItems(env, "writing", whw.ids || []) : []; const sk0 = await skGet(env, sid);
-  const ctx = `HOMEWORK POST:\n${hp ? clean(hp.text, 2500) : "(no homework post)"}\n\nASSIGNED WRITING: ${wits.map(it => it.wtype === "T1" ? `Task 1.1: ${it.t11 || "-"} | Task 1.2: ${it.t12 || "-"} (email: ${clean(it.email, 300)})` : `Task 2: ${it.essay}`).join(" || ") || "none"}\nASSIGNED SPEAKING QUESTIONS: ${sp ? sp.steps.map((x, i) => `${i + 1}) [Part ${x.part}] ${x.q}`).join(" ") : "none"}\n\nSTUDENT: ${s.name}.\nTEACHER'S EARLIER NOTES ABOUT THIS STUDENT:\n${skMemText(sk0)}\n\nItems follow.`;
+  const ctx = `HOMEWORK POST:\n${hp ? clean(hp.text, 2500) : "(no homework post)"}\n\nHOMEWORK ITEMS:\n${hp ? hp.items.filter(i => SUBMIT(i.type)).map(i => `- id ${i.id}: ${i.title}`).join("\n") || "(none)" : "(none)"}\n\nASSIGNED WRITING: ${wits.map(it => it.wtype === "T1" ? `Task 1.1: ${it.t11 || "-"} | Task 1.2: ${it.t12 || "-"} (email: ${clean(it.email, 300)})` : `Task 2: ${it.essay}`).join(" || ") || "none"}\nASSIGNED SPEAKING QUESTIONS: ${sp ? sp.steps.map((x, i) => `${i + 1}) [Part ${x.part}] ${x.q}`).join(" ") : "none"}\n\nSTUDENT: ${s.name}.\nTEACHER'S EARLIER NOTES ABOUT THIS STUDENT:\n${skMemText(sk0)}\n\nItems follow.`;
   const parts = [{text: ctx}]; const used = []; let total = 0;
   for (const it of items) { const n = used.length + 1;
     if (it.kd === "text") { parts.push({text: `Item ${n} (text):\n${it.text}`}); used.push(it); continue; }
@@ -1977,12 +1988,15 @@ async function tsReview(env, gid, sid, why){ // hamma yig'ilgan ishni bitta teks
   const L0 = [`👩‍🏫 <b>${H(first(s.name))}, vazifalaringizni ko'rib chiqdim!</b>${why === "auto" ? " <i>(21:00 — avtomatik)</i>" : ""}`, `<i>${nPh ? nPh + " ta rasm" : ""}${nPh && nAv ? " · " : ""}${nAv ? nAv + " ta ovoz/video" : ""}${used.some(i => i.kd === "text") ? " · matn" : ""}</i>`];
   if (r.summary_uz) L0.push("", H(r.summary_uz));
   if ((r.tasks || []).length) { L0.push("", "📋 <b>Vazifalar:</b>"); r.tasks.slice(0, 10).forEach(d => L0.push(`${d.status === "ok" ? "✅" : d.status === "partial" ? "⚠️" : "❌"} ${H(d.task)}${d.note_uz ? " — " + H(d.note_uz) : ""}`)); }
-  const C = (r.corrections || []).slice(0, 12);
+  const C = (r.corrections || []).slice(0, 40);
   if (C.length) { L0.push("", "✏️ <b>Xatolar — daftaringizga to'g'risini yozib qo'ying:</b>"); C.forEach((m, i) => { const src = used[(m.item || 0) - 1]; const ic = src ? (src.kd === "photo" ? "📷" : src.kd === "text" ? "💬" : "🎙") : "•";
     L0.push(`${i + 1}. ${ic} ❌ <s>${H(m.wrong)}</s> → ✅ <b>${H(m.right)}</b>${m.why_uz ? "\n     <i>" + H(m.why_uz) + "</i>" : ""}`); }); }
   else L0.push("", "✏️ Xato topmadim — juda yaxshi! 👏");
   if (r.score != null) L0.push("", `⭐ Baho: <b>${Math.max(0, Math.min(10, r.score))}/10</b>${isKids(g) ? " " + kStars(Math.max(0, Math.min(10, r.score)) / 10) : ""}${r.praise_uz ? " · " + H(r.praise_uz) : ""}`);
-  await toTopic(env, gid, th, L0.join("\n").slice(0, 4000));
+  await toTopicLong(env, gid, th, L0.join("\n"));
+  if (hp && (r.tasks || []).length) { const k = hsubKey(hp, s.id); const sub = await J(env, k, {it: {}}); let ch = false; // tekshiruvda ko'rilgan vazifa — «bajarilmadi» deb chiqmasin
+    for (const d of r.tasks) { const it = hp.items.find(i => i.id === String(d.item_id || "").trim() && SUBMIT(i.type)); if (!it || !["ok", "partial"].includes(d.status)) continue; const x = sub.it[it.id] = sub.it[it.id] || {n: 0}; if (x.rv !== "ok") { x.rv = d.status; x.rvAt = Date.now(); ch = true; } }
+    if (ch) await PUT(env, k, sub, {expirationTtl: 30 * 86400}); }
   const T = (r.topics || []).filter(t => (t.exercises || []).length).slice(0, 3); const ex = [];
   if (T.length) { const M = [`📚 <b>Eng ko'p xato qilgan mavzularingiz (${T.length} ta)</b>`];
     T.forEach((t, i) => { M.push("", `${["1️⃣", "2️⃣", "3️⃣"][i]} <b>${H(t.name_uz)}</b>`); if (t.problem_uz) M.push(`😕 ${H(t.problem_uz)}`); if (t.rule_uz) M.push(`📖 <b>Qoida:</b> ${H(t.rule_uz)}`); if ((t.examples || []).length) M.push(`💬 ${t.examples.slice(0, 2).map(e => "<i>" + H(e) + "</i>").join(" · ")}`);
@@ -2136,7 +2150,7 @@ async function growCard(env, r, g, sid){
   await tg(env, "sendPhoto", {chat_id: r.uid, photo: "https://quickchart.io/chart?w=600&h=520&bkg=white&c=" + encodeURIComponent(JSON.stringify(cfg))});
   return pm(env, r.uid, L0.join("\n").slice(0, 4000), kb([[{text: "⬅️ Ro'yxatga", callback_data: "gro:" + g.id}]])); }
 
-const CH_SYS = `You are the "AOK skill challenge maker" — a creative English teacher in Uzbekistan who makes ONE short, fun daily challenge for each student (A2–B1 learners preparing for the CEFR exam). For every student you get: id, first name, rough level, the TARGET skill, and the teacher's notes about the student (weak points, interests). Make the challenge practise exactly that skill and, where possible, the student's own weak points and interests. Make it feel like a game, not homework: mini-mysteries, "fix the robot's mistakes", riddles, fun facts, real-life situations, "you are a tour guide…", emoji stories. Keep it doable in 5–10 minutes.
+const CH_SYS = `You are the "AOK skill challenge maker" — a creative English teacher in Uzbekistan who makes ONE short, fun daily challenge for each student. Each request gives the GROUP LEVEL and the CURRENT HOMEWORK — the challenge must NEVER be harder than the group level (and the student's own rough level if lower): beginners get very easy, short tasks with simple words and Uzbek hints; prefer the grammar and vocabulary of the current homework so the challenge reinforces what the class is studying. For every student you get: id, first name, rough level, the TARGET skill, and the teacher's notes about the student (weak points, interests). Make the challenge practise exactly that skill and, where possible, the student's own weak points and interests. Make it feel like a game, not homework: mini-mysteries, "fix the robot's mistakes", riddles, fun facts, real-life situations, "you are a tour guide…", emoji stories. Keep it doable in 5–10 minutes.
 By skill:
 - G (Grammar): "passage" = ""; 5 short items in "questions" (gap-fill, find-the-mistake, choose the right form); "a" = correct answer.
 - R (Reading): "passage" = an interesting English text, 70–120 words, at the student's level; 3–4 questions (true/false, short answer, which word means…); "a" = answer.
@@ -2159,7 +2173,8 @@ async function chMake(env, g){ // guruhga kunlik challenge: har o'quvchiga eng z
     const vals = SKL.map(k => x.st[k].cur).filter(v => v != null); return {x, k: best, lvl: lvlOf(vals.length ? avg(vals) : null)}; });
   const items = {};
   for (let i = 0; i < plan.length; i += 6) { const ch = plan.slice(i, i + 6);
-    const r = await gemini(env, kSys(CH_SYS, g), [{text: ch.map(p => `id: ${p.x.s.id}\nname: ${first(p.x.s.name)}\nlevel: ${p.lvl}\nTARGET: ${p.k} (${SKN[p.k]})\nteacher notes:\n${skMemText(p.x.sk)}`).join("\n\n")}], CH_SCHEMA, 0.9, true);
+    const hpN = await J(env, "hp:" + g.id, null); const head0 = `GROUP LEVEL: ${grpLvl(g)} — ${LVL_DESC[grpLvl(g)]}${isKids(g) ? " · young children (6–11)" : ""}\nCURRENT HOMEWORK: ${hpN && hpN.text ? clean(hpN.text, 600) : "(none)"}\n\n`;
+    const r = await gemini(env, kSys(CH_SYS, g), [{text: head0 + ch.map(p => `id: ${p.x.s.id}\nname: ${first(p.x.s.name)}\nlevel: ${p.lvl}\nTARGET: ${p.k} (${SKN[p.k]})\nteacher notes:\n${skMemText(p.x.sk)}`).join("\n\n")}], CH_SCHEMA, 0.9, true);
     for (const it of (r.items || [])) { const p = ch.find(z => z.x.s.id === it.sid); if (p) items[p.x.s.id] = {k: p.k, title: clean(it.title_uz, 80), intro: clean(it.intro_uz, 300), passage: clean(it.passage, 900), task: clean(it.task, 500), q: (it.questions || []).slice(0, 5).map(q => ({q: clean(q.q, 200), a: clean(q.a, 120)}))}; } }
   for (const s of studs) { const c = items[s.id]; if (!c) continue; const x = data.find(y => y.s.id === s.id);
     const head = `🎯 <b>Kunlik challenge · ${SKI[c.k]} ${SKN[c.k]}</b>\n<b>${H(c.title)}</b>\n${H(c.intro)}`;
@@ -2449,12 +2464,12 @@ async function nbCheck(env, g, s, o){ // o: {th, mid, fids, fus, text, cap, mg, 
   for (const f of (o.fids || []).slice(0, 6)) { const fl = await tgFileB64(env, f, 10e6); if (fl) parts.push({inline_data: {mime_type: "image/jpeg", data: fl.data}}); }
   if (parts.length < 2) return null;
   const r = await gemini(env, kSys(NB_SYS, g), parts, NB_SCHEMA, 0.2);
-  if (r.kind !== "free" || !(r.lines || []).length) return null;
-  const L = (r.lines || []).slice(0, 60), bad = L.filter(l => !l.ok_en || !l.ok_uz || l.on_task === false), good = L.length - bad.length;
+  if (r.kind !== "free" || !(r.lines || []).length) { if (r.kind === "free" || (act.some(i => i.unit) && !(r.lines || []).length && (o.fids || []).length)) { await toTopic(env, g.id, th, `🙁 ${H(first(s.name))}, bu rasmdagi gaplarni aniq o'qiy olmadim. Yorug'roq joyda, yaqinroqdan qayta suratga olib yuboring 📷`); if (o.mid) await react(env, g.id, o.mid, "🤔").catch(() => {}); return {unread: true}; } return null; }
+  const L = (r.lines || []).slice(0, 80), bad = L.filter(l => !l.ok_en || !l.ok_uz || l.on_task === false), good = L.length - bad.length;
   const it = act.find(i => i.id === r.item) || act.find(i => i.unit) || act.find(i => i.type === (o.text ? "text" : "photo")) || act.find(i => i.type === "photo" || i.type === "text");
   let prog = "";
   if (it) { const k = hsubKey(hp, s.id); const sub = await J(env, k, {it: {}}); const x = sub.it[it.id] = sub.it[it.id] || {n: 0}; x.fus = x.fus || [];
-    const dup = (o.fus || []).filter(Boolean).some(f => x.fus.includes(f)) || (o.mg && x.mg === o.mg);
+    const dup = (o.fus || []).filter(Boolean).length ? (o.fus || []).filter(Boolean).every(f => x.fus.includes(f)) : !!(o.mg && x.mg === o.mg); // albomdagi har bir rasm alohida hisoblanadi
     if (!dup) { x.fus = [...x.fus, ...(o.fus || []).filter(Boolean)].slice(-40); x.mg = o.mg || null; x.n = it.unit ? Math.min(it.count, (x.n || 0) + L.length) : x.n + 1; x.at = Date.now(); if (x.n >= it.count && !x.doneAt) x.doneAt = x.at; await PUT(env, k, sub, {expirationTtl: 30 * 86400}); }
     prog = `📋 <b>${H(it.title)}</b>: ${x.n}/${it.count}${it.unit ? (it.unit === "word" ? " so'z" : " gap") : ""}${x.n >= it.count ? " — bajarildi! 🎉" : it.unit ? ` · yana <b>${it.count - x.n}</b> ta` : ""}${dup ? " <i>(bu rasm avval hisoblangan)</i>" : ""}`; }
   const M = [`📝 <b>${H(first(s.name))}, daftaringizni tekshirdim!</b>${r.topic ? ` <i>(${H(r.topic)})</i>` : ""}`, `<i>${L.length} ta ${/word/i.test(r.topic || "") ? "so'z" : "gap"} · to'g'ri: ${good} · xato: ${bad.length}</i>`];
@@ -2466,12 +2481,15 @@ async function nbCheck(env, g, s, o){ // o: {th, mid, fids, fus, text, cap, mg, 
       M.push(`${i + 1}. ${en}${uz}${l.why_uz ? `\n     💡 <i>${H(l.why_uz)}</i>` : l.on_task === false ? `\n     💡 <i>Bu gapda kerakli grammatika ishlatilmagan.</i>` : ""}`); }); }
   const sc = Math.max(0, Math.min(10, r.score == null ? Math.round(good / Math.max(1, L.length) * 10) : r.score));
   M.push("", `⭐ Baho: <b>${sc}/10</b>${isKids(g) ? " " + kStars(sc / 10) : ""}${r.praise_uz ? " · " + H(r.praise_uz) : ""}`); if (prog) M.push(prog);
-  await toTopic(env, g.id, th, M.join("\n").slice(0, 4000));
+  await toTopicLong(env, g.id, th, M.join("\n"));
   const ex = (r.practice || []).filter(e => e.q && e.a).slice(0, 4).map(e => ({q: e.q, a: e.a, t: r.topic || "Grammar"}));
   if (bad.length && (r.rule_uz || ex.length)) { const Q = []; if (r.rule_uz) Q.push(`📖 <b>Qoida:</b>\n${H(r.rule_uz)}`, "");
     if (ex.length) Q.push(`🏋️ <b>Mashq</b> — xatolaringiz bo'yicha (javobni shu yerga yozing, tekshiraman):`, "", ...ex.map((e, i) => `${i + 1}. ${H(e.q)}`), "", `Masalan: <code>1) … 2) …</code>`);
     await toTopic(env, g.id, th, Q.join("\n").slice(0, 4000)); if (ex.length) await PUT(env, "tsx:" + s.id, {gid: g.id, th, ex, at: Date.now(), stage: "ex", hist: []}, {expirationTtl: 3 * 86400}); }
-  if (o.mid) await react(env, g.id, o.mid, bad.length ? "✍" : "🔥").catch(() => {});
+  if (o.mid && (o.fids || []).length) { // 🗂 tekshirilgan daftar rasmi: o'qituvchiga nusxa (jim), guruhdan o'chiriladi — boshqalar ko'chira olmasin
+    for (const id of await staffIds(env, g)) { try { await tg(env, "copyMessage", {chat_id: id, from_chat_id: g.id, message_id: o.mid, disable_notification: true, caption: `🗂 ${s.name} · daftar · ${L.length} ta ${it && it.unit === "word" ? "so'z" : "gap"} · ${sc}/10`.slice(0, 1000)}); } catch (e) {} }
+    try { const d = await tg(env, "deleteMessage", {chat_id: g.id, message_id: o.mid}); if (!d.ok) await react(env, g.id, o.mid, bad.length ? "✍" : "🔥").catch(() => {}); } catch (e) {} }
+  else if (o.mid) await react(env, g.id, o.mid, bad.length ? "✍" : "🔥").catch(() => {});
   { const sk = await skGet(env, s.id); skPush(sk, "G", sc * 10, "nb"); await PUT(env, "sk:" + s.id, sk).catch(() => {}); }
   return true; }
 async function bkqCb(env, cq, r){ // o'quvchi tugmani bosdi (kitob / skill / part)
@@ -2898,9 +2916,10 @@ async function digestTasks(env, g, s, hp, hws, now, pend){
     for (const it of hp.items.filter(i => SUBMIT(i.type) && i.due)) { const x = pr[it.id];
       const P = it.type === "shadowing" ? (pend || []).filter(t => t >= hp.at).sort((a, b) => a - b) : []; // kunduzi qabul qilingan, kechasi tekshiriladigan audiolar
       if (P.length && !x.ok) { const need = it.count - x.n; x.n = Math.min(it.count, x.n + P.length); x.ok = x.n >= it.count; if (x.ok) { const dAt = P[Math.min(need, P.length) - 1]; x.late = !!(it.due && dAt > it.due); } x.info = "⏳ kechasi tekshiriladi"; }
-      T.push({key: "h" + hp.id + ":" + it.id, icon: HP_ICON[it.type], title: it.title, due: it.due, ok: x.ok, late: x.late, n: x.n, need: x.need, info: x.info, created: hp.at, ls: hpLessonStart(g, hp)}); } }
+      T.push({key: "h" + hp.id + ":" + it.id, icon: HP_ICON[it.type], title: it.title, due: it.due, ok: x.ok, late: x.late, n: x.n, p: x.p, need: x.need, info: x.info, created: hp.at, ls: hpLessonStart(g, hp)}); } }
+  const own = !hp && (await hpsIdx(env, g.id)).includes(s.id); // shaxsiy vazifali o'quvchi — guruhning sayt vazifasi unga tegishli emas
   for (const k of KINDS) { const hw = hws[k]; if (!hw || now - hw.at > 8 * 864e5) continue;
-    if (hp && hp.items.some(i => i.type === "site_" + k)) continue; // Homework postida bor — o'sha hisoblaydi
+    if (own || (hp && (hp.sid || hp.st !== "done" || hp.items.some(i => i.type === "site_" + k)))) continue; // faol Homework bor — faqat undagilar so'raladi (sayt vazifasi postda bo'lsa, o'sha hisoblaydi)
     const due = siteDue(g, hws, k); if (now - due > 864e5) continue;
     const e = subOf(prof, k, hw, g);
     T.push({key: "w" + k + ":" + hwFrom(g, hw), icon: k === "writing" ? "✍️" : "🎤", title: (k === "writing" ? "Writing" : "Speaking") + (hw.title ? " — " + hw.title : ""), due, ok: !!e, late: !!(e && e.at > due), n: e ? 1 : 0, need: 1, info: e ? (e.q ? "⏳ kechasi tekshiriladi" : `${fmtN(e.tot)}/${e.max}`) : "", created: hw.at, ls: lessonAfter(g, due), site: k}); }
@@ -2909,10 +2928,11 @@ async function digestTasks(env, g, s, hp, hws, now, pend){
 function digestLine(x, now){
   const cnt = x.need > 1 ? ` — ${x.n}/${x.need}${x.unit ? (x.unit === "word" ? " so'z" : " gap") : ""}` : "";
   if (x.ok) return `${x.late ? "⏰" : "✅"} ${x.icon} ${H(x.title)}${cnt}${x.info ? ` (${H(x.info)})` : ""}`;
-  return `${x.n ? "🟡" : "❌"} ${x.icon} ${H(x.title)}${cnt} · ${x.due > now ? "⏳ <b>" + fmtLeft(Math.round((x.due - now) / 300e3) * 300e3 || 60e3) + "</b> (" + DAY_UZ[wdOf(dayKey(x.due))] + " " + hhmm(x.due) + ")" : "⌛ muddati o'tdi"}`;
+  return `${partOf(x) ? "🟡" : "❌"} ${x.icon} ${H(x.title)}${cnt}${partOf(x) && x.need <= 1 && x.p ? ` (${Math.round(x.p * 100)}%)` : ""}${x.info && partOf(x) ? ` <i>${H(x.info)}</i>` : ""} · ${x.due > now ? "⏳ <b>" + fmtLeft(Math.round((x.due - now) / 300e3) * 300e3 || 60e3) + "</b> (" + DAY_UZ[wdOf(dayKey(x.due))] + " " + hhmm(x.due) + ")" : "⌛ muddati o'tdi"}`;
 }
 // Eslatma xabari: o'zi yangilanadi (edit). Topic'da undan keyin yangi xabar bo'lsa — eskisi o'chiriladi va pastga qayta tashlanadi (≤ har 30 daqiqada)
-const pctOf = T => Math.round(T.reduce((a, x) => a + (x.ok ? 1 : Math.min(1, (x.n || 0) / (x.need || 1))), 0) / (T.length || 1) * 100);
+const pctOf = T => Math.round(T.reduce((a, x) => a + (x.ok ? 1 : Math.min(1, x.p != null ? x.p : (x.n || 0) / (x.need || 1))), 0) / (T.length || 1) * 100);
+const partOf = x => !x.ok && ((x.n || 0) > 0 || (x.p || 0) > 0); // qisman bajarilgan
 const sqOf = p => p >= 100 ? "🟩" : p >= 50 ? "🟨" : p > 0 ? "🟧" : "🟥";
 const pctLines = L0 => L0.slice().sort((a, b) => b.p - a.p).map(x => `${sqOf(x.p)} ${H(x.name)} — <b>${x.p}%</b>${x.late ? " ⏰" : ""}`).join("\n");
 const kunTxt = (D, L0) => `📌 <b>KUN E'TIROZI — ${ddmmyyyy(D)} ${hhmm(D)}</b>\n` + pctLines(L0) + (L0.some(x => x.late) ? `\n<i>⏰ — kech topshirgan</i>` : "");
