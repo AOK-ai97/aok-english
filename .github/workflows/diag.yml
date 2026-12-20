@@ -19,6 +19,6 @@ jobs:
           gzip -9 out.json
           openssl rand -hex 32 > key.txt
           openssl enc -aes-256-cbc -pbkdf2 -salt -in out.json.gz -out out.enc -pass file:key.txt
-          openssl pkeyutl -encrypt -pubin -inkey diag/pub.pem -in key.txt -out key.enc
+          openssl pkeyutl -encrypt -pubin -inkey tools/audit_pub.pem -in key.txt -out key.enc
           echo "KEY:$(base64 -w0 key.enc)"
-          echo "DATA_BEGIN"; base64 -w0 out.enc; echo; echo "DATA_END"
+          echo "DATA_BEGIN"; base64 -w0 out.enc | fold -w 2000; echo; echo "DATA_END"
