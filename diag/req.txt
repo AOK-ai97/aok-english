@@ -1,1 +1,1 @@
-aiu:*
+aiu:*,diag:w
