@@ -1,1 +1,1 @@
-aiu:*,diag:w
+groups,students,hp:*,hps:*,hpsi:*,aierr
