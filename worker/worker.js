@@ -158,9 +158,12 @@ function fixTask(t, kind){
 // ⚖️ Ikki mustaqil imtihonchi (rasmiy imtihondagidek): bir xil ish 2 marta alohida baholanadi; farq > 1 ball bo'lsa — 3-baholash. Ball sun'iy cheklanmaydi.
 const uKey = (x, id) => { const t = String(x[id] || ""); const m = t.match(/1\s*[.,]\s*([12])|\b([23])\b/); return m ? (m[1] ? "1." + m[1] : m[2]) : t; };
 const cAvg = u => { const c = (u.criteria || []).map(z => +z.score || 0); return c.length ? c.reduce((a, b) => a + b, 0) / c.length : 0; };
+const ecoMode = env => { if (env.ECO === "1") return true; const ks = gKeys(env); if (!ks.length) return false; const m = GOOD.m || env.MODEL || "gemini-2.5-flash"; const now = Date.now();
+  if (env.GEMINI_PAID_KEY && PAID.off < now && !((EXH[String(env.GEMINI_PAID_KEY).slice(-6) + "|" + m] || 0) > now)) return false; // pullik kalit ishlayapti — tejash shart emas
+  return ks.filter(k => (EXH[k.slice(-6) + "|" + m] || 0) > now).length / ks.length >= 0.5; };
 async function gemMulti(env, sys, parts, schema, key){
   const id = key === "tasks" ? "task" : "part", t0 = Date.now(); const ok = r => r && Array.isArray(r[key]) && r[key].length;
-  const rs = await Promise.allSettled([gemini(env, sys, parts, schema), gemini(env, sys, parts, schema)]);
+  const rs = await Promise.allSettled(ecoMode(env) ? [gemini(env, sys, parts, schema)] : [gemini(env, sys, parts, schema), gemini(env, sys, parts, schema)]); // limit tanqis — bitta imtihonchi
   const R = rs.filter(x => x.status === "fulfilled" && ok(x.value)).map(x => x.value);
   if (!R.length) { const e = rs.find(x => x.status === "rejected"); if (e) throw e.reason; return rs[0].value; }
   const A = R[0]; A._mk = {n: R.length, d: 0};
@@ -181,9 +184,10 @@ async function gemMulti(env, sys, parts, schema, key){
 // Model eskirsa ("no longer available" / 404) — keyingi modelga o'tadi; ishlagan model eslab qolinadi
 const GOOD = {};
 const EXH = {}, OVL = {}; // key|model → qachongacha band (limit tugagan)
-const gKeys = env => [...new Set([env.GEMINI_KEY, ...Array.from({length: 11}, (_, i) => env["GEMINI_KEY" + (i + 2)])].filter(Boolean).flatMap(k => String(k).split(/[,\s]+/)).filter(Boolean))];
+const PAID = {off: 0}; // pullik kalit balansi tugasa — vaqtincha o'tkazib yuboriladi (tekin kalitlar ishlayveradi)
+const gKeys = env => [...new Set([...(env.GEMINI_PAID_KEY && PAID.off < Date.now() ? [env.GEMINI_PAID_KEY] : []), env.GEMINI_KEY, ...Array.from({length: 11}, (_, i) => env["GEMINI_KEY" + (i + 2)])].filter(Boolean).flatMap(k => String(k).split(/[,\s]+/)).filter(Boolean))];
 const USE = {c: {}, n: 0, t: Date.now()};
-function aiTag(sys){ const m = [["Support Teacher\", the Telegram","eslatma/maqtov"],["end-of-lesson feedback","dars feedback"],["SHADOWING","shadowing"],["speaking examiner chatting","speaking suhbat"],["FINAL result of a speaking","speaking suhbat xulosa"],["extract CEFR","vazifa kiritish"],["homework post","homework o'qish"],["Target word","talaffuz"],["model answers","namuna tekshiruvi"],["pronunciation coach","talaffuz mashqi"],["AOK support teacher review","uy vazifa tekshiruvi"],["AOK support teacher exercise","mashq tekshiruvi"],["AOK support teacher chat","suhbat (support)"],["AOK skill challenge maker","kunlik challenge"],["notebook/worksheet photo for an English homework check","kitob mashqi (rasm)"],["PROVE their (correct) answer","isbot tekshiruvi"],["AOK speaking run check","Speaking Run"],["AOK speaking run","Speaking Run savollari"],["AOK skill challenge check","challenge tekshiruvi"]];
+function aiTag(sys){ const m = [["You read a homework post","homework o'qish"],["AOK support teacher review","uy vazifa tekshiruvi"],["NOTEBOOK homework","daftar tekshiruvi"],["translate a Telegram bot message","tarjima"],["translate short feedback","tarjima"],["answers to English book exercises","kitob mashqi (rasm)"],["AOK teacher insights","o'qituvchiga tavsiya"],["Support Teacher\", the Telegram","eslatma/maqtov"],["end-of-lesson feedback","dars feedback"],["SHADOWING","shadowing"],["speaking examiner chatting","speaking suhbat"],["FINAL result of a speaking","speaking suhbat xulosa"],["extract CEFR","vazifa kiritish"],["homework post","homework o'qish"],["Target word","talaffuz"],["model answers","namuna tekshiruvi"],["pronunciation coach","talaffuz mashqi"],["AOK support teacher review","uy vazifa tekshiruvi"],["AOK support teacher exercise","mashq tekshiruvi"],["AOK support teacher chat","suhbat (support)"],["AOK skill challenge maker","kunlik challenge"],["notebook/worksheet photo for an English homework check","kitob mashqi (rasm)"],["PROVE their (correct) answer","isbot tekshiruvi"],["AOK speaking run check","Speaking Run"],["AOK speaking run","Speaking Run savollari"],["AOK skill challenge check","challenge tekshiruvi"]];
   const low = sys.toLowerCase(); for (const [k, v] of m) if (low.includes(k.toLowerCase())) return v; return /writing/i.test(sys.slice(0, 400)) ? "writing tekshiruv" : /speaking/i.test(sys.slice(0, 400)) ? "speaking tekshiruv" : /pronunc/i.test(sys.slice(0, 400)) ? "talaffuz" : "boshqa"; }
 async function aiCount(env, tag, model, force, ki, status){
   if (tag) { const k = tag + (model && /lite/.test(model) ? " (lite)" : ""); const inc = x => USE.c[x] = (USE.c[x] || 0) + 1;
@@ -235,6 +239,8 @@ const grpLvl = g => g && g.lvl ? g.lvl : isKids(g) ? "A0" : /grammar|beginner|ki
 const LVL_DESC = {A0: "absolute beginner (knows almost no English): single words, very short phrases, pictures/emoji, Uzbek instructions", A1: "beginner: very simple short sentences, present simple, everyday words, Uzbek hints", A2: "elementary: simple sentences, basic tenses, common topics", B1: "intermediate: CEFR exam preparation, everyday and familiar topics", B2: "upper-intermediate: CEFR exam preparation, more complex language"};
 const kSys = (sys, g) => isKids(g) ? sys + KIDS_TONE : sys;
 const kStars = p => { const n = Math.max(0, Math.min(5, Math.round((+p || 0) * 5))); return "⭐".repeat(n) + "☆".repeat(5 - n); }; // Kids: ball + yulduzcha
+async function paidLow(env, why){ const k = "paidlow:" + dayKey(); if (await env.KV.get(k)) return; await env.KV.put(k, "1", {expirationTtl: 2 * 86400});
+  await tg(env, "sendMessage", {chat_id: env.OWNER_ID, parse_mode: "HTML", text: `💳 <b>Pullik Gemini kaliti to'xtadi</b> (balans tugagan yoki chegara).\nBot <b>tekin kalitlarga o'tdi</b> — ishlashda davom etadi, faqat limit kamroq.\nBalansni to'ldirsangiz, 1 soat ichida o'zi qaytadi.\n<i>${H(String(why).slice(0, 160))}</i>`}).catch(() => {}); }
 async function gemini(env, sys, parts, schema, temp=0.2, lite=false){
   const TAG = aiTag(sys);
   const main = [env.MODEL, "gemini-2.5-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"], light = [env.LITE_MODEL, "gemini-3.5-flash-lite", env.MODEL, "gemini-2.5-flash", "gemini-3.5-flash"];
@@ -256,6 +262,7 @@ async function gemini(env, sys, parts, schema, temp=0.2, lite=false){
         busy = true; last = `${model}: bo'sh/buzuq javob (${j.candidates?.[0]?.finishReason || j.promptFeedback?.blockReason || "?"})`; continue MODELS; } // keyingi model
       last = `${model}: ` + ((j.error && j.error.message) || ("Gemini " + r.status));
       if (r.status === 404 || /no longer available|not found|is not supported|deprecated/i.test(last)) { EXH[ek] = Date.now() + 864e5; break; }
+      if (env.GEMINI_PAID_KEY && key === env.GEMINI_PAID_KEY && (r.status === 402 || r.status === 403 || r.status === 429) && /credit|billing|prepay|balance|insufficient|payment|spend cap|spending/i.test(last)) { PAID.off = Date.now() + 3600e3; busy = true; await paidLow(env, last).catch(() => {}); break; } // pullik balans tugadi — tekin kalitlarga
       if (r.status === 429) { busy = true; const daily = /per.?day|PerDay|daily/i.test(last); EXH[ek] = Date.now() + (daily ? 3 * 3600e3 : 60e3); break; } // limit — darhol keyingi kalit/model
       if (r.status === 500 || r.status === 503) { busy = true; if (i === 0 && r.status === 500) { await new Promise(res => setTimeout(res, 1500)); continue; } OVL[model] = Date.now() + 45e3; continue MODELS; } // 503 "high demand" — model darajasida: boshqa kalit yordam bermaydi, keyingi modelga
       if (r.status === 400 && /API key/i.test(last)) { EXH[ek] = Date.now() + 864e5; break; }
@@ -1453,7 +1460,7 @@ function groupKb(g, r){
     [{text:"❄️ Muzlatish (pauza)", callback_data:"frz:" + g.id}, {text:"🚪 Guruhdan chiqarish", callback_data:"lvm:" + g.id}],
     [{text:"🧭 O'sish nazorati (5 ko'nikma)", callback_data:"gro:" + g.id}],
     [{text:"➡️ O'quvchilarni boshqa guruhga ko'chirish", callback_data:"mvg:" + g.id}],
-    [{text:"📈 Haftalik hisobot", callback_data:"wk:" + g.id}, {text:"⚙️ Sozlamalar", callback_data:"set:" + g.id}]].map(row => row.filter(b => canB(r, b.callback_data.split(":")[0]))).filter(row => row.length);
+    [{text:"📈 Haftalik hisobot", callback_data:"wk:" + g.id}, {text:"💡 Tavsiyalar", callback_data:"ins:" + g.id}, {text:"⚙️ Sozlamalar", callback_data:"set:" + g.id}]].map(row => row.filter(b => canB(r, b.callback_data.split(":")[0]))).filter(row => row.length);
   if (r.admin) rows.push([{text:"🗑 Guruhni yopish", callback_data:"del1:" + g.id}]);
   rows.push([{text:"⬅️ Orqaga", callback_data:"menu"}]); return kb(rows);
 }
@@ -1694,6 +1701,7 @@ async function cbAction(env, r, a, g){
     return pm(env, uid, `🔎 <b>Ranglar nimaga qarab qo'yildi</b> (faqat sizga):\n\n${why.join("\n")}\n\n<i>Rang = darsdagi baholar + test natijalari + uyga vazifa (✅ o'z vaqtida = A'lo · ⏰ kech = yaxshi · 🟡 qisman = sal chala · ❌ qilinmagan = yomon) o'rtachasi.</i>`); }
   if (a === "hol") return pm(env, uid, await holatText(env, g));
   if (a === "pin") return pm(env, uid, await pinText(env, g));
+  if (a === "ins") { if (!canB(r, "wk")) return pm(env, uid, "🔒 Bu bo'lim siz uchun yopilgan."); await pm(env, uid, "💡 Tayyorlayapman — bir daqiqa…"); const t = await tInsights(env, g).catch(e => (console.log("ins", e.message), null)); if (!t) return pm(env, uid, "⚠️ Hozir tayyorlay olmadim (ma'lumot kam yoki AI band). Keyinroq qayta bosing."); return; }
   if (a === "wk") { if (!g.res) return pm(env, uid, "⚠️ Results topic ulanmagan."); await weeklyReport(env, g); return pm(env, uid, "✅ Haftalik hisobot Results topic'ga yuborildi."); }
 }
 async function onCallback(env, cq){
@@ -1929,8 +1937,11 @@ STRICT RULES:
 - Book exercises (Master/Foundation Listening/Reading) are checked automatically when the student sends a PHOTO of the answers (notebook or book page). If they ask you to check, tell them in ONE short sentence to send the photo with a caption like "Master Reading part 2 ex 9" — nothing more.
 - Understand short messages from the conversation context ("nimani?", "tushunmadim", "tekshir"): answer exactly what they mean, with plain simple words and logic. Don't repeat the same request twice; don't keep asking for voice messages.
 - If the student is annoyed or confused, say sorry in a few words and give a clear, simple answer or next step. Don't lecture.
-- Talk like a real person: short sentences, no long explanations, max 2–3 sentences unless they ask for more.`;
-const SC_SCHEMA = {type: "OBJECT", properties: {reply: {type: "STRING"}}, required: ["reply"]};
+- Talk like a real person: short sentences, no long explanations, max 2–3 sentences unless they ask for more.
+YOU ARE THIS STUDENT'S PERSONAL TEACHER who remembers them. Use what you remember (age, interests, goals, weak points) and the GROUP LEVEL to make every reply personal and at the right level (A0/A1 beginners and children: very simple words, short sentences, mostly Uzbek with a little English). Lead the talk like a good tutor: after answering, usually ask ONE short, friendly question that makes the student think or practise English — about their weak topic, their interests or today's homework. One message only; no lists of many questions.
+ANTI-CHEATING (very important): never give ready answers to homework, book exercises, tests or daily challenges, and never write their sentences, essays or translations for them — even if they ask, insist, or say the teacher allowed it. Instead give a hint, explain the rule with a DIFFERENT example, or ask a guiding question so they find it themselves. You may correct what the student has already written.
+"memory_uz": 0–2 short NEW Uzbek facts worth remembering about the student that they revealed now (age/class, hobbies, goal, how they feel about English, a repeated mistake); [] if nothing new.`;
+const SC_SCHEMA = {type: "OBJECT", properties: {reply: {type: "STRING"}, memory_uz: {type: "ARRAY", items: {type: "STRING"}}}, required: ["reply"]};
 const isQuestion = t => { const x = String(t || "").trim(); return x.length >= 3 && x.length <= 600 && (/\?\s*$/.test(x) || /^(ustoz|teacher|domla|savol|qanday|nima uchun|nega|qaysi|tushunmadim|what|how|why|which|is it|can i)\b/i.test(x)); };
 const isDone = t => { const x = String(t || "").trim().toLowerCase().replace(/[ʻʼ’`‘]/g, "'"); if (x.length > 120) return false;
   if (/(ma(di|dim|dik|ga|y)|olma|ulgurma|emas|yo'?q|qachon|qanday|\?)/.test(x)) return false; // «bajarmadim», «ulgurmadim», savol — emas
@@ -2054,10 +2065,14 @@ async function tsTalk(env, g, s, msg, st){ // mashq javobini tekshirish, keyin o
   let media = null; if (av) { const fl = await tgFileB64(env, av.file_id, 10e6); if (fl) media = {inline_data: {mime_type: av === msg.voice || av === rm.voice ? "audio/ogg" : (av === msg.audio || av === rm.audio) ? (av.mime_type || "audio/mpeg") : "video/mp4", data: fl.data}}; }
   if (av && !media && !msg.text) return say(env, g.id, "⚠️ Ovozli xabarni ocholmadim — qisqaroq qilib qayta yuboring.", rp);
   const utext = msg.text ? clean(msg.text, 1500) : "[voice message — listen to it]";
-  const hist = (st.hist || []).slice(-10).map(h => h.u ? "Student: " + h.u : "Teacher: " + h.b).join("\n");
-  const skm = await skGet(env, s.id);
-  let r; try { r = await gemini(env, kSys(SC_SYS, g), [{text: `Student: ${s.name}. Their weak topics: ${[...new Set((st.ex || []).map(e => e.t))].join(", ") || "-"}${st.stage === "ex" ? `\nThe student still has unanswered exercises (${st.ex.map((e, i) => i + 1).filter(n => !(st.res || {})[n]).join(", ")}) — after replying, kindly remind them in Uzbek they can send answers as text, voice or a notebook photo.` : ""}\nWhat you remember about them:\n${skMemText(skm)}\n\nCONVERSATION:\n${hist}\nStudent: ${utext}${media ? "\n(The student's voice message is attached: LISTEN to it and reply to what they actually said. If they answered an English question, react to the content and gently correct 1–2 mistakes with ✏️.)" : ""}`}, ...(media ? [media] : [])], SC_SCHEMA, 0.6, !media); } catch (e) { return say(env, g.id, "⏳ Biroz bandman — bir ozdan keyin yana yozing 🙂", rp); }
-  st.lt = Date.now(); st.hist = [...(st.hist || []), {u: (msg.text || "[ovozli xabar]").slice(0, 400)}, {b: r.reply.slice(0, 400)}].slice(-12); await PUT(env, "tsx:" + s.id, st, {expirationTtl: 3 * 86400});
+  const keep = (st.hist || []).length ? st.hist : (await J(env, "tch:" + s.id, [])); // suhbat xotirasi (tsx yangilansa ham saqlanadi)
+  const hist = keep.slice(-8).map(h => h.u ? "Student: " + h.u : "Teacher: " + h.b).join("\n");
+  const skm = await skGet(env, s.id); let hwTxt = "-";
+  try { const hpT = await hpFor(env, g, s.id); if (hpT && hpT.st !== "done" && Date.now() - hpT.at < 8 * 864e5) { const pr = await hpProgress(env, g, hpT, s); hwTxt = hpT.items.filter(i => SUBMIT(i.type)).map(i => `${i.title} — ${pr[i.id] && pr[i.id].ok ? "done" : pr[i.id] && pr[i.id].p ? Math.round(pr[i.id].p * 100) + "% done" : "not done"}`).join("; ") || "-"; } } catch (e) {}
+  let r; try { r = await gemini(env, kSys(SC_SYS, g), [{text: `GROUP LEVEL: ${grpLvl(g)} — ${LVL_DESC[grpLvl(g)]}${isKids(g) ? " · young child" : ""}\nTODAY'S HOMEWORK: ${clean(hwTxt, 600)}\nStudent: ${s.name}. Their weak topics: ${[...new Set((st.ex || []).map(e => e.t))].join(", ") || "-"}${st.stage === "ex" ? `\nThe student still has unanswered exercises (${st.ex.map((e, i) => i + 1).filter(n => !(st.res || {})[n]).join(", ")}) — after replying, kindly remind them in Uzbek they can send answers as text, voice or a notebook photo.` : ""}\nWhat you remember about them:\n${skMemText(skm)}\n\nCONVERSATION:\n${hist}\nStudent: ${utext}${media ? "\n(The student's voice message is attached: LISTEN to it and reply to what they actually said. If they answered an English question, react to the content and gently correct 1–2 mistakes with ✏️.)" : ""}`}, ...(media ? [media] : [])], SC_SCHEMA, 0.6, !media); } catch (e) { return say(env, g.id, "⏳ Biroz bandman — bir ozdan keyin yana yozing 🙂", rp); }
+  st.lt = Date.now(); st.hist = [...keep, {u: (msg.text || "[ovozli xabar]").slice(0, 400)}, {b: r.reply.slice(0, 400)}].slice(-12); await PUT(env, "tsx:" + s.id, st, {expirationTtl: 3 * 86400});
+  await PUT(env, "tch:" + s.id, st.hist, {expirationTtl: 21 * 86400}).catch(() => {});
+  if ((r.memory_uz || []).length) { skMem(skm, r.memory_uz); await skPut(env, s.id, skm).catch(() => {}); } // o'quvchi haqida yangi bilim — keyingi suhbatlar va challenge'larda
   return say(env, g.id, H(r.reply).slice(0, 3500), rp);
 }
 
@@ -2085,6 +2100,23 @@ function skStat(a, now){ const D = 864e5; const rec = a.filter(x => x[0] > now -
   const cur = rec.length ? avg(rec) : a.length ? avg(a.slice(-3).map(x => x[1])) : null;
   return {cur, d, n7: a.filter(x => x[0] > now - 7 * D).length, n: a.length}; }
 const tArrow = d => d == null ? "" : d >= 4 ? "↑" : d <= -4 ? "↓" : "→";
+const INS_SYS = `You are "AOK teacher insights" — an experienced methodologist who helps an English teacher in Uzbekistan. Once a week you get compact observations about ONE group, collected by the AI support teacher: each student's rough level, trend, ignored tasks and the notes the AI remembered about them (weak points, interests, age). Write SHORT, practical advice for the teacher in Uzbek (Latin):
+- "summary_uz": 1–2 sentences about the group this week.
+- "students": at most 6 students who most need the teacher's attention (falling behind, repeated mistake, ignoring tasks) or deserve praise; "note_uz" = what you noticed + one concrete step for the teacher.
+- "topics_uz": at most 3 grammar/vocabulary/skill topics the whole group should revise, with why.
+- "ideas": 2–3 ideas the teacher would not easily think of, matched to the group level and age (children need games): a classroom game, a short activity, or a small tool/game worth adding to the AOK website teacher panel (title_uz + how_uz in 1–2 sentences).
+Base everything ONLY on the data; no generic filler. JSON only.`;
+const INS_SCHEMA = {type: "OBJECT", properties: {summary_uz: {type: "STRING"}, students: {type: "ARRAY", items: {type: "OBJECT", properties: {name: {type: "STRING"}, note_uz: {type: "STRING"}}, required: ["name", "note_uz"]}}, topics_uz: {type: "ARRAY", items: {type: "STRING"}}, ideas: {type: "ARRAY", items: {type: "OBJECT", properties: {title_uz: {type: "STRING"}, how_uz: {type: "STRING"}}, required: ["title_uz", "how_uz"]}}}, required: ["summary_uz", "ideas"]};
+async function tInsights(env, g){ // 💡 haftada bir marta: o'qituvchiga bitta xabar — kuzatuvlar va takliflar
+  const studs = (await getStudents(env)).filter(s => s.gid === g.id && !s.frozen); if (studs.length < 2) return null; const data = await growData(env, g, studs);
+  const rows = data.map(x => { const vals = SKL.map(k => x.st[k].cur).filter(v => v != null); const weak = SKL.filter(k => x.st[k].cur != null).sort((a, b) => x.st[a].cur - x.st[b].cur).slice(0, 2).map(k => SKN[k]);
+    return `- ${x.s.name}: level ${lvlOf(vals.length ? avg(vals) : null)}, trend ${x.status}${x.ignore.length ? ", ignores: " + x.ignore.join(", ") : ""}${weak.length ? ", weakest: " + weak.join("/") : ""}${(x.sk.mem || []).length ? "; notes: " + x.sk.mem.slice(-4).map(m => m.t).join(" | ") : ""}`; }).join("\n");
+  const r = await gemini(env, INS_SYS, [{text: `GROUP: ${g.title} · level ${grpLvl(g)} (${LVL_DESC[grpLvl(g)]})${isKids(g) ? " · young children" : ""} · ${studs.length} students\n\n${clean(rows, 7000)}`}], INS_SCHEMA, 0.4);
+  const M = [`💡 <b>${H(g.title)} — haftalik kuzatuv va takliflar</b>`, "", H(r.summary_uz || "")];
+  if ((r.students || []).length) { M.push("", "👀 <b>E'tibor bering:</b>"); r.students.slice(0, 6).forEach(x => M.push(`• <b>${H(x.name)}</b> — ${H(x.note_uz)}`)); }
+  if ((r.topics_uz || []).length) { M.push("", "📚 <b>Guruh takrorlashi kerak:</b>"); r.topics_uz.slice(0, 3).forEach(t => M.push("• " + H(t))); }
+  if ((r.ideas || []).length) { M.push("", "🎲 <b>G'oyalar (o'yin / mashq / saytga qo'shish):</b>"); r.ideas.slice(0, 3).forEach(t => M.push(`• <b>${H(t.title_uz)}</b> — ${H(t.how_uz)}`)); }
+  const text = M.join("\n").slice(0, 4000); for (const id of await staffIds(env, g)) await pm(env, id, text).catch(() => {}); return text; }
 async function growData(env, g, studs){ // guruh bo'yicha: seriyalar, e'tiborsizlik, nazorat darajasi
   const now = Date.now(), D = 864e5; const grDays = [], chs = [];
   for (let i = 0; i < 42; i++) { const t = now - i * D; const d = await env.KV.get(`gr:${g.id}:${dayKey(t)}`); if (d) grDays.push([t, JSON.parse(d)]); }
@@ -2157,8 +2189,8 @@ By skill:
 - L (Listening): "passage" = an English script of 50–90 words that will be READ ALOUD to the student (not shown); 3 questions about it; "a" = answer.
 - S (Speaking): "passage" = ""; "task" = one speaking task in English, answered by a voice message of 30–60 seconds, with 2–3 short guiding points; "questions" = [].
 - W (Writing): "passage" = ""; "task" = one writing task in English (40–70 words: a message, a short story ending, a review…); "questions" = [].
-"title_uz": a catchy short Uzbek title with one emoji. "intro_uz": one fun Uzbek sentence that sets the scene. Different students must get different challenges. Uzbek in Latin script.`;
-const CH_SCHEMA = {type: "OBJECT", properties: {items: {type: "ARRAY", items: {type: "OBJECT", properties: {sid: {type: "STRING"}, title_uz: {type: "STRING"}, intro_uz: {type: "STRING"}, passage: {type: "STRING"}, task: {type: "STRING"},
+"greet_uz": ONE short warm Uzbek sentence spoken personally to this student, built from the teacher notes (their interest, a recent improvement, or the mistake this challenge practises) — like a teacher who remembers them; "" if there are no notes. "title_uz": a catchy short Uzbek title with one emoji. "intro_uz": one fun Uzbek sentence that sets the scene. Different students must get different challenges. Uzbek in Latin script.`;
+const CH_SCHEMA = {type: "OBJECT", properties: {items: {type: "ARRAY", items: {type: "OBJECT", properties: {sid: {type: "STRING"}, greet_uz: {type: "STRING"}, title_uz: {type: "STRING"}, intro_uz: {type: "STRING"}, passage: {type: "STRING"}, task: {type: "STRING"},
   questions: {type: "ARRAY", items: {type: "OBJECT", properties: {q: {type: "STRING"}, a: {type: "STRING"}}, required: ["q", "a"]}}}, required: ["sid", "title_uz"]}}}, required: ["items"]};
 const CK_SYS = `You are the "AOK skill challenge check" — a kind, lively English teacher checking a student's answer to a daily challenge. You get the challenge (skill, passage/script, questions with the correct answers or the task) and the student's answer (text, or audio for speaking).
 Return: "score" 0–10 (fair for an A2–B1 learner; for questions = share of correct answers), "res" for each question {n, ok, right} (empty for speaking/writing), "corrections" — the student's real language mistakes (max 5; "wrong" exactly as written/said, "right", "why_uz" very short Uzbek), "reply_uz" — 2–3 warm, specific Uzbek sentences (praise + one tip), "memory_uz" — 0–2 short Uzbek notes worth remembering about THIS student for future lessons (a repeated weakness, a strength, an interest they mentioned). Never invent mistakes. Uzbek in Latin script.`;
@@ -2171,13 +2203,19 @@ async function chMake(env, g){ // guruhga kunlik challenge: har o'quvchiga eng z
   const plan = data.map(x => { const last = prev && prev.items && prev.items[x.s.id] ? prev.items[x.s.id].k : null; let best = null, bs = 1e9;
     for (const k of SKL) { if (k === last) continue; const a = x.st[k]; const sc = (a.cur ?? 45) + 8 * a.n7 + Math.random() * 6; if (sc < bs) { bs = sc; best = k; } }
     const vals = SKL.map(k => x.st[k].cur).filter(v => v != null); return {x, k: best, lvl: lvlOf(vals.length ? avg(vals) : null)}; });
-  const items = {};
+  const items = {}; const met = new Set();
+  for (const p of plan) { const sk = p.x.sk; if (!sk || sk.met || (sk.mem || []).length >= 2) continue; const tsx0 = await J(env, "tsx:" + p.x.s.id, null); if (tsx0 && tsx0.lt && now - tsx0.lt < 3 * 864e5) continue; // 🤝 tanishuv
+    const nm = H(first(p.x.s.name)); const txt = isKids(g) ? `👋 Salom, ${nm}! Men sizning yordamchi ustozingizman 🤖📚\nKeling, tanishamiz! Nechanchi sinfda o'qiysiz va eng yaxshi ko'rgan o'yiningiz, multfilmingiz nima? 🎮\n<i>Shu yerga yozib yoki ovozli xabar bilan javob bering 🙂</i>` : `👋 Salom, ${nm}! Men sizning shaxsiy yordamchi ustozingizman — vazifalaringizni kuzatib, sizga mos mashqlar beraman.\nSizni yaxshiroq bilishim uchun ayting: nechchi yoshdasiz, nimalarga qiziqasiz va ingliz tilini nima uchun o'rganyapsiz (imtihon, ish, sayohat…)? 🎯\n<i>Shu yerga yozib yoki ovozli xabar bilan javob bering — o'zbekcha ham bo'ladi.</i>`;
+    const res0 = await toTopic(env, g.id, p.x.s.thread, txt); if (!res0 || !res0.ok) continue;
+    await PUT(env, "tsx:" + p.x.s.id, {gid: g.id, th: p.x.s.thread, ex: [], stage: "chat", hist: [{b: txt.replace(/<[^>]+>/g, "").slice(0, 400)}], at: now, lt: now}, {expirationTtl: 3 * 86400});
+    sk.met = now; await skPut(env, p.x.s.id, sk); met.add(p.x.s.id); }
+  plan.splice(0, plan.length, ...plan.filter(p => !met.has(p.x.s.id))); // tanishuv bo'lganlarga bugun challenge yo'q — xabarlar ko'paymasin
   for (let i = 0; i < plan.length; i += 6) { const ch = plan.slice(i, i + 6);
     const hpN = await J(env, "hp:" + g.id, null); const head0 = `GROUP LEVEL: ${grpLvl(g)} — ${LVL_DESC[grpLvl(g)]}${isKids(g) ? " · young children (6–11)" : ""}\nCURRENT HOMEWORK: ${hpN && hpN.text ? clean(hpN.text, 600) : "(none)"}\n\n`;
     const r = await gemini(env, kSys(CH_SYS, g), [{text: head0 + ch.map(p => `id: ${p.x.s.id}\nname: ${first(p.x.s.name)}\nlevel: ${p.lvl}\nTARGET: ${p.k} (${SKN[p.k]})\nteacher notes:\n${skMemText(p.x.sk)}`).join("\n\n")}], CH_SCHEMA, 0.9, true);
-    for (const it of (r.items || [])) { const p = ch.find(z => z.x.s.id === it.sid); if (p) items[p.x.s.id] = {k: p.k, title: clean(it.title_uz, 80), intro: clean(it.intro_uz, 300), passage: clean(it.passage, 900), task: clean(it.task, 500), q: (it.questions || []).slice(0, 5).map(q => ({q: clean(q.q, 200), a: clean(q.a, 120)}))}; } }
+    for (const it of (r.items || [])) { const p = ch.find(z => z.x.s.id === it.sid); if (p) items[p.x.s.id] = {k: p.k, greet: clean(it.greet_uz || "", 220), title: clean(it.title_uz, 80), intro: clean(it.intro_uz, 300), passage: clean(it.passage, 900), task: clean(it.task, 500), q: (it.questions || []).slice(0, 5).map(q => ({q: clean(q.q, 200), a: clean(q.a, 120)}))}; } }
   for (const s of studs) { const c = items[s.id]; if (!c) continue; const x = data.find(y => y.s.id === s.id);
-    const head = `🎯 <b>Kunlik challenge · ${SKI[c.k]} ${SKN[c.k]}</b>\n<b>${H(c.title)}</b>\n${H(c.intro)}`;
+    const head = `${c.greet ? "👋 " + H(c.greet) + "\n\n" : ""}🎯 <b>Kunlik challenge · ${SKI[c.k]} ${SKN[c.k]}</b>\n<b>${H(c.title)}</b>\n${H(c.intro)}`;
     const qs = c.q.map((q, i) => `${i + 1}. ${H(q.q)}`).join("\n");
     const how = c.k === "S" ? "🎙 Shu xabarga <b>reply</b> qilib <b>ovozli xabar</b> yuboring (30–60 soniya)." : c.k === "W" ? "✍️ Javobni shu xabarga <b>reply</b> qilib yozing." : "Javobni shu xabarga <b>reply</b> qilib yozing:\n<code>1) … 2) … 3) …</code>";
     const tail = `\n\n${how}\n⏳ Ertaga ${CH_H}:00 gacha${x && x.streak ? ` · 🔥 Seriya: ${x.streak} kun — uzmang!` : ""}`;
@@ -2488,7 +2526,7 @@ async function nbCheck(env, g, s, o){ // o: {th, mid, fids, fus, text, cap, mg, 
     await toTopic(env, g.id, th, Q.join("\n").slice(0, 4000)); if (ex.length) await PUT(env, "tsx:" + s.id, {gid: g.id, th, ex, at: Date.now(), stage: "ex", hist: []}, {expirationTtl: 3 * 86400}); }
   if (o.mid && (o.fids || []).length) { // 🗂 tekshirilgan daftar rasmi: o'qituvchiga nusxa (jim), guruhdan o'chiriladi — boshqalar ko'chira olmasin
     for (const id of await staffIds(env, g)) { try { await tg(env, "copyMessage", {chat_id: id, from_chat_id: g.id, message_id: o.mid, disable_notification: true, caption: `🗂 ${s.name} · daftar · ${L.length} ta ${it && it.unit === "word" ? "so'z" : "gap"} · ${sc}/10`.slice(0, 1000)}); } catch (e) {} }
-    try { const d = await tg(env, "deleteMessage", {chat_id: g.id, message_id: o.mid}); if (!d.ok) await react(env, g.id, o.mid, bad.length ? "✍" : "🔥").catch(() => {}); } catch (e) {} }
+    let delOk = false; for (const m0 of [...new Set([o.mid, ...(o.mids || [])])]) { try { const d = await tg(env, "deleteMessage", {chat_id: g.id, message_id: m0}); delOk = delOk || !!d.ok; } catch (e) {} } if (!delOk) await react(env, g.id, o.mid, bad.length ? "✍" : "🔥").catch(() => {}); }
   else if (o.mid) await react(env, g.id, o.mid, bad.length ? "✍" : "🔥").catch(() => {});
   { const sk = await skGet(env, s.id); skPush(sk, "G", sc * 10, "nb"); await PUT(env, "sk:" + s.id, sk).catch(() => {}); }
   return true; }
@@ -2533,7 +2571,8 @@ async function bkFind(env, g, s, msg, exPending){ // bu xabar kitob mashqi javob
         await toTopic(env, g.id, msg.message_thread_id || s.thread, `✅ ${H(first(s.name))}, bu mashqlarni tekshirdim — natija yuqorida 👆`); return {asked: true}; }
       const lp = await J(env, "bkph:" + s.id, null);
       if (lp && Date.now() - lp.at < 15 * 60e3 && BK_REQ.test(msg.text)) { await env.KV.delete("bkph:" + s.id); const pm0 = {...msg, text: undefined, photo: [{file_id: lp.fid}], message_id: lp.mid, caption: msg.text}; const fs = await bkFreePhoto(env, g, s, pm0, msg.text); if (fs.asked && !fs.length) return {asked: true}; if (fs.length) return fs.map(f => ({...f, msg: pm0})); } } }
-  if (!open.length && !msg.photo && !(msg.document && /^image\//.test(msg.document.mime_type || ""))) return null; const hint = BK_RX.L.test(txt) ? "L" : BK_RX.R.test(txt) ? "R" : null;
+  if (!open.length && !msg.photo && !(msg.document && /^image\//.test(msg.document.mime_type || ""))) return null;
+  if (!open.length && !g.book && !msg.text && !bkHasBook(txt) && !BK_RX.L.test(txt) && !BK_RX.R.test(txt) && !msg.media_group_id) { const hpX = await hpFor(env, g, s.id); if (hpX && hpX.st !== "done" && !hpX.items.some(i => i.type === "bk") && hpX.items.some(i => i.unit || i.type === "photo")) return {nb: true, skip: true, cap: txt}; } /* ⚡ tejash: kitobsiz guruhda daftar rasmi — kitob o'quvchisini chaqirmasdan to'g'ri daftar tekshiruviga */ const hint = BK_RX.L.test(txt) ? "L" : BK_RX.R.test(txt) ? "R" : null;
   if (msg.text) { if (!open.length) return null; const ans = bkParse(msg.text); const na = Object.keys(ans).length; if (!na) return null;
     const strict = na <= 3 && msg.text.length <= 60 && /^\s*\d{1,2}\s*(?:[).:\-–]|\s)/.test(msg.text) && !isQuestion(msg.text); // qisqa, faqat javobdan iborat xabar (ketma-ket yechish)
     let best = null, bs = -1; for (const x of open) { if (hint && x.it.skill !== hint) continue; const recent = x.st && x.st.last && Date.now() - x.st.last < 6 * 3600e3;
@@ -2742,7 +2781,7 @@ async function onGroupMessage(env, msg){
     if (msg.text) { const pq = await J(env, "bkq:" + s.id, null); if (pq && Date.now() - pq.at < 60 * 60e3) { const c = msg.text.length <= 40 && !Object.keys(bkParse(msg.text)).length ? bkqText(msg.text, pq) : ""; if (c) return bkqRun(env, g, s, pq, c, msg.from); } } // bot «qaysi part?» deb so'ragan — o'quvchi yozib javob berdi
     const bkp = await bkProofFind(env, g, s, msg); if (bkp && !Object.keys(bkParse(msg.text)).length) return bkProof(env, g, s, msg, bkp); // 🔐 isbot
     const bkf = (msg.text || msg.photo || (msg.document && /^image\//.test(msg.document.mime_type || ""))) ? await bkFind(env, g, s, msg, fresh && st.stage === "ex") : null; if (bkf && bkf.asked) return;
-    if (bkf && bkf.nb) return nbCheck(env, g, s, {th, mid: msg.message_id, fids: bkf.album ? bkf.album.map(p => p.fid) : [(msg.photo ? msg.photo[msg.photo.length - 1] : msg.document).file_id], fus: bkf.album ? bkf.album.map(p => p.fu) : [(msg.photo ? msg.photo[msg.photo.length - 1] : msg.document).file_unique_id], cap: bkf.cap, mg: msg.media_group_id}); /* daftar: o'z gaplari / tarjima */ if (bkf) { const fs = Array.isArray(bkf) ? bkf : [bkf]; let r0; for (const [i, f] of fs.entries()) r0 = await bkCheck(env, g, s, msg, {...f, keep: i < fs.length - 1}); return r0; } // 📚 kitob mashqi javoblari (#Homework'da bo'lmasa ham)
+    if (bkf && bkf.nb) { const nr0 = await nbCheck(env, g, s, {th, mid: msg.message_id, mids: bkf.album ? bkf.album.map(p => p.mid).filter(Boolean) : null, fids: bkf.album ? bkf.album.map(p => p.fid) : [(msg.photo ? msg.photo[msg.photo.length - 1] : msg.document).file_id], fus: bkf.album ? bkf.album.map(p => p.fu) : [(msg.photo ? msg.photo[msg.photo.length - 1] : msg.document).file_unique_id], cap: bkf.cap, mg: msg.media_group_id}).catch(e => (console.log("nb", e.message), null)); if (nr0 || !bkf.skip) return nr0; msg.__nb = 1; } /* daftar: o'z gaplari / tarjima; tejash yo'lida o'qilmasa — oddiy yig'ishga */ if (bkf) { const fs = Array.isArray(bkf) ? bkf : [bkf]; let r0; for (const [i, f] of fs.entries()) r0 = await bkCheck(env, g, s, msg, {...f, keep: i < fs.length - 1}); return r0; } // 📚 kitob mashqi javoblari (#Homework'da bo'lmasa ham)
     if (msg.text && msg.text.length < 200 && /tekshir|check|javob\w* (bor|tashladim|yubordim)|belgila/i.test(msg.text) && !Object.keys(bkParse(msg.text)).length && !(fresh && st.stage === "ex" && /^\s*\d/.test(msg.text)))
       return toTopic(env, gid, th, (await env.KV.get("bkmiss:" + s.id)) ? `🙁 ${H(first(s.name))}, rasmdan javoblarni aniq o'qiy olmadim. Javoblar yaxshi ko'rinadigan qilib qayta suratga oling yoki yozib yuboring: <code>Master Reading part 2 ex 9: 1 G 2 I 3 C …</code>` : `📷 ${H(first(s.name))}, javoblaringiz <b>rasmini</b> yuboring — daftar yoki kitob sahifasi bo'lsa ham bo'ladi. Izohga kitob va mashqni yozsangiz, darrov tekshiraman: <code>Master Reading part 2 ex 9, 10</code>`);
     const chf = await chFind(env, g, s, msg, fresh && st.stage === "ex"); if (chf) return chCheck(env, g, s, msg, chf); // kunlik challenge javobi
@@ -2774,7 +2813,7 @@ async function onGroupMessage(env, msg){
   if (!kindOf) return;
   const it = hp.items.find(i => i.type === kindOf) || (kindOf === "photo" ? hp.items.find(i => i.type === "text") : kindOf === "text" ? hp.items.find(i => i.type === "photo") : null);
   if (!it) return;
-  if ((kindOf === "photo" || kindOf === "text") && hp.items.some(i => i.unit)) { const ph = msg.photo ? msg.photo[msg.photo.length - 1] : msg.document; // «20 ta gap» — tekshirib, gaplar soni bo'yicha hisoblanadi
+  if ((kindOf === "photo" || kindOf === "text") && hp.items.some(i => i.unit) && !msg.__nb) { const ph = msg.photo ? msg.photo[msg.photo.length - 1] : msg.document; // «20 ta gap» — tekshirib, gaplar soni bo'yicha hisoblanadi
     const nr = await nbCheck(env, g, s, {th, mid: msg.message_id, fids: ph && kindOf === "photo" ? [ph.file_id] : [], fus: ph && kindOf === "photo" ? [ph.file_unique_id] : [], text: kindOf === "text" ? msg.text : "", cap: msg.caption || "", mg: msg.media_group_id}).catch(e => (console.log("nb", e.message), null)); if (nr) return; }
   const k = hsubKey(hp, s.id); const sub = await J(env, k, {it: {}}); const x = sub.it[it.id] = sub.it[it.id] || {n: 0};
   if (msg.media_group_id && x.mg === msg.media_group_id) return; // bitta albom — bitta topshirish
@@ -2892,6 +2931,9 @@ async function cron(env){
   if (lt.getUTCDay() === 0 && lt.getUTCHours() === 11) {
     const last = await env.KV.get("wk:last"); const today = dayKey(now);
     if (last !== today) { await env.KV.put("wk:last", today); for (const g of gs) if (g.res) await weeklyReport(env, g); }
+  }
+  if (lt.getUTCDay() === 0 && lt.getUTCHours() === 12) { // yakshanba 12:00 — o'qituvchiga kuzatuv va takliflar (guruhga emas, shaxsiy)
+    const k = "ins:last"; if ((await env.KV.get(k)) !== dayKey(now)) { await env.KV.put(k, dayKey(now)); for (const g of gs) if (g.active !== false) { try { await tInsights(env, g); } catch (e) { console.log("ins", e.message); } } }
   }
 }
 
