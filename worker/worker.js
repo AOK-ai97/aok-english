@@ -3717,10 +3717,11 @@ const WORKER = {
    Har xona — bitta Durable Object (kod: 6 raqam). Audio xona ichida bo'laklab saqlanadi (8 soatda o'chadi).
    O'qituvchi: /lr/new (tcode) → tkey; audio yuklaydi; WebSocket orqali Play/Pauza beradi.
    O'quvchi: kod (QR) → ism → audio oldindan yuklanadi → ovoz tekshiruvi → «Tayyorman» → hammasi bir vaqtda eshitadi. */
-const LR_TTL = 8 * 3600e3, LR_CH = 1 << 20;
+const LR_TTL = 8 * 3600e3, LR_CH = 1 << 20, LR_KCH = 4 << 20, LR_MAXT = 12;
+const lrMeta = t => t ? {id: t.id, name: t.name, size: t.size, v: t.v} : null;
 async function lrRoute(req, env, url, path, cors){
-  const H0 = {...cors, "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Access-Control-Allow-Headers": "content-type, x-k"};
-  const js = (o, s = 200) => new Response(JSON.stringify(o), {status: s, headers: {...H0, "content-type": "application/json; charset=utf-8"}});
+  const H0 = {...cors, "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS", "Access-Control-Allow-Headers": "content-type, x-k"};
+  const js = (o, s = 200) => new Response(JSON.stringify(o), {status: s, headers: {...H0, "content-type": "application/json; charset=utf-8", "cache-control": "no-store"}});
   if (req.method === "OPTIONS") return new Response(null, {headers: H0});
   if (!env.LROOM) return js({error: "Listening xona hali yoqilmagan."}, 503);
   if (path === "/lr/new" && req.method === "POST") {
@@ -3737,7 +3738,12 @@ async function lrRoute(req, env, url, path, cors){
       if (r.status === 200) return js({ok: true, code, tkey}); }
     return js({error: "Xona ochib bo'lmadi, qayta urinib ko'ring."}, 500);
   }
-  const m = path.match(/^\/lr\/(\d{6})\/(info|audio|ws|close)$/); if (!m) return js({error: "Topilmadi."}, 404);
+  const m = path.match(/^\/lr\/(\d{6})\/(info|audio|ws|close|poll|log|track)$/); if (!m) return js({error: "Topilmadi."}, 404);
+  if (m[2] === "audio" && req.method === "GET") { // 🚀 audio KV'dan (Cloudflare chekkasida keshlanadi) — 100+ o'quvchi bir vaqtda yuklasa ham xona serveri bo'g'ilmaydi
+    const t = (url.searchParams.get("t") || "").replace(/\D/g, ""); const meta = t ? await env.KV.get(`lram:${m[1]}:${t}`, {type: "json"}).catch(() => null) : null;
+    if (meta && meta.n) { const kv = env.KV; let i = 0;
+      const body = new ReadableStream({async pull(c){ if (i >= meta.n) return c.close(); const b = await kv.get(`lra:${m[1]}:${t}:${meta.v}:${i}`, {type: "arrayBuffer", cacheTtl: 3600}); if (!b) return c.error(new Error("chunk")); c.enqueue(new Uint8Array(b)); i++; }});
+      return new Response(body, {headers: {...H0, "content-type": meta.type || "audio/mpeg", "content-length": String(meta.size), "cache-control": "public, max-age=28800"}}); } }
   const stub = env.LROOM.get(env.LROOM.idFromName(m[1]));
   const r = await stub.fetch(new Request("https://lr/" + m[2] + url.search, req));
   if (m[2] === "ws") return r;
@@ -3745,44 +3751,65 @@ async function lrRoute(req, env, url, path, cors){
 }
 export class LRoom {
   constructor(ctx, env){ this.ctx = ctx; this.env = env; this.S = ctx.storage; }
-  async st(){ if (!this._st) this._st = await this.S.get("st") || null; return this._st; }
+  async st(){ if (!this._st) { this._st = await this.S.get("st") || null; const s = this._st; if (s && !s.tracks) { s.tracks = s.audio ? [{...s.audio, id: 1, old: 1}] : []; s.cur = s.tracks.length ? 1 : 0; s.tn = s.tracks.length; s.logs = []; } } return this._st; }
   async save(){ await this.S.put("st", this._st); }
+  pub(st){ return {tracks: st.tracks.map(lrMeta), cur: st.cur, audio: lrMeta(st.tracks.find(t => t.id === st.cur))}; }
   async fetch(req){
     const url = new URL(req.url); const p = url.pathname.slice(1); const js = (o, s = 200) => new Response(JSON.stringify(o), {status: s, headers: {"content-type": "application/json; charset=utf-8"}});
     if (p === "init") { const st = await this.st(); if (st && Date.now() - st.at < LR_TTL) return js({error: "band"}, 409);
-      await this.S.deleteAll(); const b = await req.json(); this._st = {code: b.code, tkey: b.tkey, title: b.title, by: b.by, roster: b.roster || [], at: Date.now(), audio: null, play: {on: false, pos: 0, at: 0}, stu: {}};
+      await this.S.deleteAll(); const b = await req.json(); this._st = {code: b.code, tkey: b.tkey, title: b.title, by: b.by, roster: b.roster || [], at: Date.now(), tracks: [], cur: 0, tn: 0, play: {on: false, pos: 0, at: 0, tr: 0}, stu: {}, logs: []};
       await this.save(); await this.S.setAlarm(Date.now() + LR_TTL); return js({ok: true}); }
     const st = await this.st(); if (!st || Date.now() - st.at > LR_TTL) return js({error: "Bunday xona yo'q yoki yopilgan."}, 404);
-    const isT = (req.headers.get("x-k") || url.searchParams.get("k")) === st.tkey;
-    if (p === "info") return js({ok: true, title: st.title, by: st.by, roster: st.roster, audio: st.audio ? {name: st.audio.name, size: st.audio.size, v: st.audio.v} : null});
+    const isT = (req.headers.get("x-k") || url.searchParams.get("k")) === st.tkey, now = Date.now();
+    if (p === "info") return js({ok: true, title: st.title, by: st.by, roster: st.roster, ...this.pub(st), play: st.play, now});
     if (p === "audio" && req.method === "PUT") { if (!isT) return js({error: "Ruxsat yo'q."}, 403);
-      const buf = new Uint8Array(await req.arrayBuffer()); if (!buf.length || buf.length > 60e6) return js({error: "Audio 60 MB dan oshmasin."}, 400);
-      const n = Math.ceil(buf.length / LR_CH); for (let i = 0; i < n; i++) await this.S.put("a" + i, buf.slice(i * LR_CH, (i + 1) * LR_CH));
-      st.audio = {name: clean(url.searchParams.get("name") || "audio", 80), type: req.headers.get("content-type") || "audio/mpeg", size: buf.length, n, v: Date.now()}; await this.save();
-      this.cast({t: "audio", audio: {name: st.audio.name, size: st.audio.size, v: st.audio.v}}); return js({ok: true}); }
-    if (p === "audio") { if (!st.audio) return js({error: "Audio hali yuklanmagan."}, 404); const a = st.audio, S = this.S;
-      const body = new ReadableStream({async pull(c){ this.i = this.i || 0; if (this.i >= a.n) return c.close(); c.enqueue(await S.get("a" + this.i)); this.i++; }});
+      const buf = new Uint8Array(await req.arrayBuffer()); if (!buf.length || buf.length > 60e6) return js({error: "Bitta audio 60 MB dan oshmasin."}, 400);
+      const rep = +url.searchParams.get("rep") || 0; if (!rep && st.tracks.length >= LR_MAXT) return js({error: `Ko'pi bilan ${LR_MAXT} ta audio.`}, 400);
+      const old = rep ? st.tracks.find(t => t.id === rep) : null; const id = old ? old.id : ++st.tn, v = now;
+      const n = Math.ceil(buf.length / LR_CH); for (let i = 0; i < n; i++) await this.S.put(`t${id}_${i}`, buf.slice(i * LR_CH, (i + 1) * LR_CH));
+      const tr = {id, name: clean(url.searchParams.get("name") || "audio", 80), type: req.headers.get("content-type") || "audio/mpeg", size: buf.length, n, v};
+      if (old) Object.assign(old, tr); else st.tracks.push(tr); if (!st.cur) { st.cur = id; st.play = {on: false, pos: 0, at: 0, tr: id}; }
+      try { const kn = Math.ceil(buf.length / LR_KCH); for (let i = 0; i < kn; i++) await this.env.KV.put(`lra:${st.code}:${id}:${v}:${i}`, buf.slice(i * LR_KCH, (i + 1) * LR_KCH), {expirationTtl: 9 * 3600});
+        await this.env.KV.put(`lram:${st.code}:${id}`, JSON.stringify({n: kn, v, size: buf.length, type: tr.type}), {expirationTtl: 9 * 3600}); } catch (e) { console.log("lr kv", e.message); } // KV ishlamasa — xona serveri o'zi beradi
+      await this.save(); this.cast({t: "tracks", ...this.pub(st), play: st.play}); this.tcast(); return js({ok: true, id}); }
+    if (p === "audio" && req.method === "DELETE") { if (!isT) return js({error: "Ruxsat yo'q."}, 403); const id = +url.searchParams.get("t") || 0; const t = st.tracks.find(x => x.id === id); if (!t) return js({error: "Topilmadi."}, 404);
+      st.tracks = st.tracks.filter(x => x.id !== id); for (let i = 0; i < t.n; i++) await this.S.delete(`t${id}_${i}`); try { await this.env.KV.delete(`lram:${st.code}:${id}`); } catch (e) {}
+      if (st.cur === id) { st.cur = st.tracks.length ? st.tracks[0].id : 0; st.play = {on: false, pos: 0, at: 0, tr: st.cur}; }
+      await this.save(); this.cast({t: "tracks", ...this.pub(st), play: st.play}); this.cast({t: "play", play: st.play, now}); this.tcast(); return js({ok: true}); }
+    if (p === "audio") { const id = +url.searchParams.get("t") || st.cur; const a = st.tracks.find(x => x.id === id); if (!a) return js({error: "Audio hali yuklanmagan."}, 404); const S = this.S, pre = a.old ? "a" : `t${id}_`;
+      let i = 0; const body = new ReadableStream({async pull(c){ if (i >= a.n) return c.close(); c.enqueue(await S.get(pre + i)); i++; }});
       return new Response(body, {headers: {"content-type": a.type, "content-length": String(a.size), "cache-control": "private, max-age=28800"}}); }
-    if (p === "close") { if (!isT) return js({error: "Ruxsat yo'q."}, 403); this.cast({t: "close"}); for (const w of this.ctx.getWebSockets()) try { w.close(1000, "closed"); } catch {} await this.S.deleteAll(); this._st = null; return js({ok: true}); }
+    if (p === "close") { if (!isT) return js({error: "Ruxsat yo'q."}, 403); this.cast({t: "close"}); for (const w of this.ctx.getWebSockets()) try { w.close(1000, "closed"); } catch {}
+      for (const t of st.tracks) try { await this.env.KV.delete(`lram:${st.code}:${t.id}`); } catch (e) {} await this.S.deleteAll(); this._st = null; return js({ok: true}); }
+    if (p === "log" && req.method === "POST") { let b = {}; try { b = await req.json(); } catch {} // 📋 o'quvchi telefonidagi xato — o'qituvchi ko'radi
+      st.logs = [{at: now, n: clean(b.n || "?", 60), e: clean(b.e || "", 200), ua: clean(b.ua || "", 160)}, ...(st.logs || [])].slice(0, 40); await this.save(); this.tcast(); return js({ok: true}); }
+    if (p === "poll") { const id = clean(url.searchParams.get("id") || "", 40); if (!id) return js({error: "id"}, 400); // 🔁 WebSocket o'tmaydigan tarmoqlar uchun zaxira yo'l
+      const q = url.searchParams; const nw = !st.stu[id]; const x = st.stu[id] = st.stu[id] || {n: clean(q.get("n") || "?", 60), g: clean(q.get("g") || "", 60), at: now};
+      const before = JSON.stringify([x.ld, x.snd, x.rdy, x.on]); if (q.has("ld")) x.ld = Math.max(0, Math.min(100, +q.get("ld") || 0)); if (q.has("snd")) x.snd = +q.get("snd") ? 1 : 0; if (q.has("rdy")) x.rdy = +q.get("rdy") ? 1 : 0;
+      x.pa = now; x.seen = now; if (!this.ctx.getWebSockets("s").some(w => (w.deserializeAttachment() || {}).id === id)) x.via = "poll"; x.on = 1; if (nw || before !== JSON.stringify([x.ld, x.snd, x.rdy, x.on])) { await this.save(); this.tcast(); }
+      if (x.kick) return js({t: "kick"}); return js({ok: true, play: st.play, now, ...this.pub(st)}); }
     if (p === "ws") { if (req.headers.get("Upgrade") !== "websocket") return js({error: "WebSocket kerak."}, 426);
       const role = isT ? "t" : "s"; const pair = new WebSocketPair(); const id = role === "t" ? "t" : (clean(url.searchParams.get("id") || "", 40) || crypto.randomUUID());
       this.ctx.acceptWebSocket(pair[1], [role]); pair[1].serializeAttachment({role, id});
-      if (role === "s") { const x = st.stu[id] = st.stu[id] || {n: clean(url.searchParams.get("n") || "?", 60), g: clean(url.searchParams.get("g") || "", 60), at: Date.now()}; x.on = 1; x.seen = Date.now(); await this.save(); }
-      pair[1].send(JSON.stringify({t: "hello", role, id, title: st.title, play: st.play, now: Date.now(), audio: st.audio ? {name: st.audio.name, size: st.audio.size, v: st.audio.v} : null, ...(role === "t" ? {stu: st.stu} : {})}));
+      if (role === "s") { const x = st.stu[id] = st.stu[id] || {n: clean(url.searchParams.get("n") || "?", 60), g: clean(url.searchParams.get("g") || "", 60), at: now}; x.on = 1; x.seen = now; x.via = "ws"; delete x.kick; await this.save(); }
+      pair[1].send(JSON.stringify({t: "hello", role, id, title: st.title, play: st.play, now, ...this.pub(st), ...(role === "t" ? {stu: st.stu, logs: st.logs || []} : {})}));
       this.tcast(); return new Response(null, {status: 101, webSocket: pair[0]}); }
     return js({error: "?"}, 404);
   }
   cast(o, tag){ const s = JSON.stringify(o); for (const w of this.ctx.getWebSockets(tag)) try { w.send(s); } catch {} }
-  tcast(){ const st = this._st; if (!st) return; const on = new Set(this.ctx.getWebSockets("s").map(w => (w.deserializeAttachment() || {}).id)); for (const [k, x] of Object.entries(st.stu)) x.on = on.has(k) ? 1 : 0; this.cast({t: "stu", stu: st.stu}, "t"); }
+  tcast(){ if (this._tc) return; this._tc = setTimeout(() => { this._tc = 0; const st = this._st; if (!st) return; const now = Date.now(); // 100 kishi — o'qituvchiga yangilanish 0,6 s da bir marta
+    const on = new Set(this.ctx.getWebSockets("s").map(w => (w.deserializeAttachment() || {}).id)); for (const [k, x] of Object.entries(st.stu)) x.on = on.has(k) || (x.pa && now - x.pa < 9000) ? 1 : 0;
+    this.cast({t: "stu", stu: st.stu, logs: st.logs || []}, "t"); }, 600); }
   async webSocketMessage(ws, raw){
     let m; try { m = JSON.parse(raw); } catch { return; } const a = ws.deserializeAttachment() || {}; const st = await this.st(); if (!st) return;
     if (m.t === "ping") return ws.send(JSON.stringify({t: "pong", c: m.c, s: Date.now()}));
     if (a.role === "s") { const x = st.stu[a.id]; if (!x) return; if ("ld" in m) x.ld = Math.max(0, Math.min(100, +m.ld || 0)); if ("snd" in m) x.snd = m.snd ? 1 : 0; if ("rdy" in m) x.rdy = m.rdy ? 1 : 0; if ("lag" in m) x.lag = Math.round(+m.lag || 0); x.seen = Date.now(); await this.save(); return this.tcast(); }
     if (a.role !== "t") return; const now = Date.now(), P = st.play, cur = () => P.on ? P.pos + Math.max(0, now - P.at) / 1000 : P.pos;
-    if (m.t === "play") { st.play = {on: true, pos: Math.max(0, +(m.pos ?? cur()) || 0), at: now + 1500}; }
-    else if (m.t === "pause") { st.play = {on: false, pos: Math.max(0, cur()), at: 0}; }
-    else if (m.t === "seek") { const pos = Math.max(0, (m.abs != null ? +m.abs : cur() + (+m.d || 0))); st.play = P.on ? {on: true, pos, at: now + 1200} : {on: false, pos, at: 0}; }
-    else if (m.t === "kick") { delete st.stu[m.id]; for (const w of this.ctx.getWebSockets("s")) if ((w.deserializeAttachment() || {}).id === m.id) try { w.send(JSON.stringify({t: "kick"})); w.close(1000, "kick"); } catch {} await this.save(); return this.tcast(); }
+    if (m.t === "play") { st.play = {on: true, pos: Math.max(0, +(m.pos ?? cur()) || 0), at: now + 1500, tr: st.cur}; }
+    else if (m.t === "pause") { st.play = {on: false, pos: Math.max(0, cur()), at: 0, tr: st.cur}; }
+    else if (m.t === "seek") { const pos = Math.max(0, (m.abs != null ? +m.abs : cur() + (+m.d || 0))); st.play = P.on ? {on: true, pos, at: now + 1200, tr: st.cur} : {on: false, pos, at: 0, tr: st.cur}; }
+    else if (m.t === "track") { const id = +m.id || 0; if (!st.tracks.some(t => t.id === id)) return; st.cur = id; st.play = {on: false, pos: 0, at: 0, tr: id}; this.cast({t: "tracks", ...this.pub(st), play: st.play}); }
+    else if (m.t === "kick") { const x = st.stu[m.id]; if (x && x.via === "poll") x.kick = 1; else delete st.stu[m.id]; for (const w of this.ctx.getWebSockets("s")) if ((w.deserializeAttachment() || {}).id === m.id) try { w.send(JSON.stringify({t: "kick"})); w.close(1000, "kick"); } catch {} await this.save(); return this.tcast(); }
     else return;
     await this.save(); this.cast({t: "play", play: st.play, now});
   }
@@ -3790,5 +3817,4 @@ export class LRoom {
   async webSocketError(ws){ await this.st(); this.tcast(); }
   async alarm(){ this.cast({t: "close"}); await this.S.deleteAll(); this._st = null; }
 }
-
 export default WORKER;

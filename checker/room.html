@@ -1,4 +1,4 @@
-<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>🎧 Listening xona — öqituvçi · AOK English</title><meta name="description" content="Öqituvçi: Listening xonasini oçiş, QR kod, öquvçilar tayyorligi va hammaga bir vaqtda audio."><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: https://*.workers.dev; connect-src 'self' https://*.workers.dev wss://*.workers.dev; object-src 'none'; base-uri 'self'; form-action 'none'"><meta name="theme-color" content="#0E1B33"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Lexend:wght@400;600;700&display=swap"><link rel="stylesheet" href="../assets/lroom.css?v=202612181400"><link rel="icon" type="image/png" href="../assets/icons/fav-32.png"></head><body>
+<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>🎧 Listening xona — öqituvçi · AOK English</title><meta name="description" content="Öqituvçi: Listening xonasini oçiş, QR kod, öquvçilar tayyorligi va hammaga bir vaqtda audio."><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: https://*.workers.dev; connect-src 'self' https://*.workers.dev wss://*.workers.dev; object-src 'none'; base-uri 'self'; form-action 'none'"><meta name="theme-color" content="#0E1B33"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Lexend:wght@400;600;700&display=swap"><link rel="stylesheet" href="../assets/lroom.css?v=202612221700"><link rel="icon" type="image/png" href="../assets/icons/fav-32.png"></head><body>
 <main class="lr">
   <div class="lr-top"><div class="lr-logo">🎧 LISTENING XONA<small>Öqituvçi ekrani · hamma öz quloqçinida, bir vaqtda</small></div><div class="lr-sp"></div><a class="btn ghost" href="teacher.html">← Panel</a></div>
 
@@ -10,7 +10,7 @@
     <p class="hint">Audio yuklanadi, QR kod çiqadi. Öquvçilar telefon va quloqçin bilan kiradi, siz hammaga bir vaqtda boşlab berasiz.</p>
     <label class="f" for="iTitle">Nomi</label><input type="text" id="iTitle" maxlength="80" placeholder="Masalan: Master Listening · Part 3 · Test 5">
     <label class="f">Guruh(lar) — öquvçilar ismini röyxatdan tanlaydi</label><div id="grList"><p class="hint">Yuklanmoqda…</p></div>
-    <label class="f" for="iFile">🎵 Audio fayl (mp3, m4a, wav · 60 MB gaça)</label><input type="file" id="iFile" accept="audio/*" class="btn ghost" style="width:100%">
+    <label class="f" for="iFile">🎵 Audio fayl(lar) — bir nechtasini birdan tanlash mumkin (mp3, m4a, wav · har biri 60 MB gaça, 12 tagaça)</label><input type="file" id="iFile" accept="audio/*" multiple class="btn ghost" style="width:100%">
     <div class="bar" id="upBarW" style="margin-top:12px" hidden><i id="upBar"></i></div><p class="hint" id="upTxt"></p>
     <div style="margin-top:16px"><button class="btn huge" id="bOpen">🎧 Xonani oçiş</button></div>
     <div class="msg err" id="eNew" hidden></div>
@@ -29,7 +29,8 @@
       </div>
       <div class="card">
         <div class="stats"><div class="st"><b id="nIn">0</b><span>Kirdi</span></div><div class="st y"><b id="nLd">0</b><span>Audio yuklandi</span></div><div class="st"><b id="nSnd">0</b><span>Ovoz bor</span></div><div class="st g"><b id="nRdy">0</b><span>Tayyor</span></div></div>
-        <div class="ppl" id="ppl"></div>
+        <div class="ppl" id="ppl"></div><div class="msg err" id="logs" hidden></div>
+        <div class="trk" id="trk"></div>
         <div class="player">
           <div class="state" id="pState">⏳ Öquvçilar tayyorlanmoqda</div>
           <input type="range" id="seek" min="0" max="100" step="0.1" value="0">
@@ -42,7 +43,7 @@
           </div>
           <div class="ctr"><label class="chk" style="margin:0"><input type="checkbox" id="cMine"> 🔈 Menda ham eşitilsin</label></div>
         </div>
-        <div class="ctr" style="margin-top:14px;justify-content:space-between"><label class="btn ghost" style="cursor:pointer">🔁 Audioni almaştiriş<input type="file" id="iFile2" accept="audio/*" hidden></label><button class="btn bad" id="bClose">✖ Xonani yopiş</button></div>
+        <div class="ctr" style="margin-top:14px;justify-content:space-between"><label class="btn ghost" style="cursor:pointer">➕ Audio qo'şiş<input type="file" id="iFile2" accept="audio/*" multiple hidden></label><button class="btn bad" id="bClose">✖ Xonani yopiş</button></div>
         <p class="hint" id="rNet"></p>
       </div>
     </div>
@@ -50,4 +51,4 @@
   <div class="full" id="full" hidden><div id="qrBig"></div><div class="code-big" id="codeBig"></div><div style="font:600 22px Lexend">Telefon kamerasi bilan skanerlang · yoki kodni kiriting</div></div>
   <audio id="au" preload="auto"></audio>
 </main>
-<script src="../assets/checker-config.js?v=202611210530"></script><script src="../assets/qrcode.js?v=1"></script><script src="../assets/room.js?v=202612181400"></script></body></html>
+<script src="../assets/checker-config.js?v=202611210530"></script><script src="../assets/qrcode.js?v=1"></script><script src="../assets/room.js?v=202612221700"></script></body></html>
