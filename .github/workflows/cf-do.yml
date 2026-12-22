@@ -1,0 +1,13 @@
+name: CF Listening xona statistikasi
+on: { workflow_dispatch: {} }
+jobs:
+  do:
+    runs-on: ubuntu-latest
+    steps:
+      - env: { CF: "${{ secrets.CLOUDFLARE_API_TOKEN }}" }
+        run: |
+          S=$(date -u -d '-72 hours' +%Y-%m-%dT%H:00:00Z); E=$(date -u +%Y-%m-%dT%H:%M:%SZ); A=7b382a7a765cf7a6a9916d58182d1f4d
+          q(){ curl -s https://api.cloudflare.com/client/v4/graphql -H "Authorization: Bearer $CF" -H "content-type: application/json" -d "{\"query\":\"query(\$a:String!,\$s:Time!,\$e:Time!){viewer{accounts(filter:{accountTag:\$a}){$1}}}\",\"variables\":{\"a\":\"$A\",\"s\":\"$S\",\"e\":\"$E\"}}"; echo; }
+          echo "== DO invocations"; q 'durableObjectsInvocationsAdaptiveGroups(limit:300,filter:{datetime_geq:$s,datetime_leq:$e},orderBy:[datetimeHour_ASC]){sum{requests errors responseBodySize}dimensions{datetimeHour status}}'
+          echo "== DO periodic"; q 'durableObjectsPeriodicGroups(limit:300,filter:{datetime_geq:$s,datetime_leq:$e},orderBy:[datetimeHour_ASC]){sum{activeTime cpuTime exceededCpuErrors exceededMemoryErrors inboundWebsocketMsgCount outboundWebsocketMsgCount subrequests}dimensions{datetimeHour}}'
+          echo "== Worker invocations"; q 'workersInvocationsAdaptive(limit:300,filter:{datetime_geq:$s,datetime_leq:$e,scriptName:\"aok-checker\"},orderBy:[datetimeHour_ASC]){sum{requests errors subrequests}dimensions{datetimeHour status}}'
