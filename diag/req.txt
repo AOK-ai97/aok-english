@@ -1,1 +1,1 @@
-groups,students,hp:*,hps:*,hpsi:*,aierr
+bk:MMF*
