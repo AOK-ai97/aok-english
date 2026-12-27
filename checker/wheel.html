@@ -1,8 +1,8 @@
-<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>🎡 Baraban — kartoçka tanlaş · AOK English</title><meta name="description" content="Öqituvçi uçun baraban: savollar va şartlarni joylang, aylantiring — tasodifiy kartoçka katta ekranda çiqadi."><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:;"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800&display=swap" rel="stylesheet">
+<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>🎡 Baraban va 📦 Open box — kartoçka tanlaş · AOK English</title><meta name="description" content="Öqituvçi uçun baraban: savollar va şartlarni joylang, aylantiring — tasodifiy kartoçka katta ekranda çiqadi."><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:;"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0f1b33;--card:#16264a;--ink:#f4f7ff;--mut:#9fb0d0;--acc:#ffcf3f;--ok:#4cd97b;--bad:#ff6b6b}
 *{box-sizing:border-box}html,body{margin:0;background:radial-gradient(1200px 700px at 30% 20%,#1d3266,#0f1b33 60%);color:var(--ink);font-family:Lexend,system-ui,sans-serif;min-height:100%}
-.top{display:flex;align-items:center;gap:10px;padding:12px 18px}.logo{font-weight:800;font-size:20px;letter-spacing:.3px}.logo small{display:block;font-weight:400;font-size:12px;color:var(--mut)}.sp{flex:1}
+.top{display:flex;align-items:center;gap:10px;padding:12px 18px}@media(max-width:600px){.top{flex-wrap:wrap}.top .sp{display:none}.logo{flex-basis:100%}.mode{flex:1}.mode button{flex:1}}.logo{font-weight:800;font-size:20px;letter-spacing:.3px}.logo small{display:block;font-weight:400;font-size:12px;color:var(--mut)}.sp{flex:1}
 .btn{appearance:none;border:0;border-radius:14px;padding:11px 16px;font:600 15px Lexend,system-ui,sans-serif;cursor:pointer;background:#2b4384;color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:6px}.btn:hover{filter:brightness(1.12)}.btn.ghost{background:rgba(255,255,255,.08)}.btn.acc{background:var(--acc);color:#1d1d1d}.btn.ok{background:var(--ok);color:#0b2b17}.btn.bad{background:var(--bad)}.btn:disabled{opacity:.45;cursor:default}
 .wrap{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:18px;padding:6px 18px 24px;max-width:1500px;margin:0 auto}
 @media(max-width:900px){.wrap{grid-template-columns:1fr}}
@@ -31,20 +31,31 @@ select,input[type=text]{border-radius:12px;border:1.5px solid rgba(255,255,255,.
 .res .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
 .res .btn.ghost{background:#eef2fb;color:#14213d}
 .empty{color:var(--mut);text-align:center;padding:20px}
+.mode{display:inline-flex;background:rgba(255,255,255,.08);border-radius:16px;padding:4px;gap:4px}.mode button{appearance:none;border:0;border-radius:12px;padding:9px 14px;font:600 15px Lexend,sans-serif;color:var(--mut);background:transparent;cursor:pointer}.mode button.on{background:var(--acc);color:#2b1d00}
+.boxes{display:none;flex-wrap:wrap;justify-content:center;align-content:center;gap:clamp(8px,1.4vw,18px);width:100%;max-width:980px;padding:10px;perspective:900px}
+body.mbox .stage{justify-content:flex-start;align-self:start;position:sticky;top:8px}body.mbox .wheelBox{display:none}body.mbox .boxes{display:flex}body.mbox .stage{background:radial-gradient(800px 500px at 50% 40%,rgba(255,130,190,.18),transparent 70%);border-radius:28px}
+.bx{position:relative;width:var(--bs,120px);aspect-ratio:1;border:0;border-radius:18px;cursor:pointer;font:800 calc(var(--bs,120px)*.38) Lexend,sans-serif;color:#5a0e33;background:linear-gradient(180deg,#ffc4e1,#ff86bf);box-shadow:0 6px 0 #d9468d,0 12px 22px rgba(0,0,0,.35);transition:transform .15s}
+.bx:hover{transform:translateY(-3px)}.bx:active{transform:translateY(3px);box-shadow:0 2px 0 #d9468d,0 6px 12px rgba(0,0,0,.3)}
+.bx.op{background:linear-gradient(180deg,#3a4a72,#2a385c);color:rgba(255,255,255,.35);box-shadow:0 3px 0 #1c2742,0 6px 12px rgba(0,0,0,.25)}.bx.op::after{content:"✓";position:absolute;right:8px;top:4px;font-size:calc(var(--bs,120px)*.2);color:var(--ok)}
+.bx.flip{animation:flip .45s ease-in forwards}@keyframes flip{to{transform:rotateY(90deg) scale(1.15)}}
+@media (prefers-reduced-motion:reduce){.bx.flip{animation:none}}
+.full .boxes{max-width:1400px}
 .full .panel{display:none}.full .wrap{grid-template-columns:1fr}.full .wheelBox{width:min(92vw,84vh,980px)}
 </style></head><body>
 <div class="top"><div class="logo">🎡 BARABAN<small>Kartoçkalarni joylang → aylantiring → tasodifiy biri katta ekranda çiqadi</small></div><div class="sp"></div>
+<div class="mode" role="tablist"><button id="mWheel" class="on">🎡 Baraban</button><button id="mBox">📦 Open box</button></div>
 <button class="btn ghost" id="bFull" title="Proyektor uçun">⛶ Katta ekran</button><a class="btn ghost" href="teacher.html">← Panel</a></div>
 <div class="wrap">
   <div class="stage">
     <div class="wheelBox"><div class="ptr"></div><canvas id="cv" width="900" height="900" aria-label="Baraban"></canvas><button class="spin" id="bSpin">AYLANTIR</button></div>
+    <div class="boxes" id="boxes"></div>
     <div class="count" id="count"></div>
   </div>
   <div class="panel">
     <h2>📝 Kartoçkalar</h2>
     <p class="hint">Savollar yoki şartlarni şu yerga joylang. <b>Har bir abzats (bo'ş qator bilan ajratilgan) — bitta kartoçka</b>; bo'ş qator bölmasa — har bir qator yoki «1.», «2)» raqamlari bölib beradi. Uzun matn ham töliq körinadi.</p>
     <textarea id="tx" placeholder="Masalan:&#10;&#10;1. Describe your favourite holiday. Where did you go? Who did you go with?&#10;&#10;2. What do you usually do at weekends?&#10;&#10;3. Do you prefer travelling by train or by plane? Why?"></textarea>
-    <div class="row"><label class="chk"><input type="checkbox" id="cElim" checked> Çiqqan kartoçka barabandan olib taşlansin</label></div>
+    <div class="row"><label class="chk"><input type="checkbox" id="cElim" checked> Çiqqan kartoçka qayta çiqmasin</label></div>
     <div class="row"><label class="chk"><input type="checkbox" id="cSnd" checked> 🔊 Ovoz</label><label class="chk">⏱ <select id="sDur"><option value="3">Tez</option><option value="5" selected>Örtaça</option><option value="8">Sekin</option></select></label></div>
     <div class="row"><button class="btn ghost" id="bShuf">🔀 Aralaştiriş</button><button class="btn ghost" id="bReset">↺ Hammasini qaytariş</button><button class="btn ghost" id="bClear">🗑 Tozalaş</button></div>
     <h2 style="margin-top:6px">💾 Saqlangan to'plamlar</h2>
@@ -55,6 +66,6 @@ select,input[type=text]{border-radius:12px;border:1.5px solid rgba(255,255,255,.
   </div>
 </div>
 <div class="ov" id="ov" hidden><div class="res" role="dialog" aria-modal="true"><div class="no" id="rNo"></div><div class="tx" id="rTx"></div>
-<div class="acts"><button class="btn acc" id="rAgain">🎡 Yana aylantir</button><button class="btn ghost" id="rKeep">↩ Barabanda qolsin</button><button class="btn ghost" id="rClose">Yopiş</button></div></div></div>
-<script src="../assets/wheel.js?v=202612271200"></script>
+<div class="acts"><button class="btn acc" id="rAgain">🎡 Yana aylantir</button><button class="btn ghost" id="rKeep">↩ Yopiq qolsin</button><button class="btn ghost" id="rClose">Yopiş</button></div></div></div>
+<script src="../assets/wheel.js?v=202612271300"></script>
 </body></html>
