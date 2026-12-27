@@ -3,7 +3,7 @@
 const st2=$('[data-step="2"]'),tabs=$('.ttabs'),km=$('#kMode');if(!st2||!tabs)return;
 const KIND=()=>{const sp=km&&km.querySelector('span');return /Speaking/.test((sp&&sp.textContent)||'')?'speaking':'writing'}; // faqat «… rejimi» yozuvidan (tugmada ikkalasi ham bor)
 const BIG=[["writing","✍️","Writing","Baza · Vazifa · Exam"],["speaking","🎤","Speaking","Baza · Vazifa · Exam"]];
-const SMALL=[["stu","👥","Öquvçilar","Röyxat · PIN kodlar","#5DCAA5"],["res","📊","Natijalar","Barça topşiriqlar","#5BB8E6"],["cand","👤","Talabgorlar","5 xonali kodlar","#A99CF5"],["log","🕓","Faoliyat","Kim, qaçon, nima qildi","#E9B63C"],["ai","🤖","AI sarfi","Bugungi limit","#F4A6C4"],["game","🎲","Öyinlar","Sinf öyinlari","#F0815A"],["listen","🎧","Listening xona","QR · hammaga birga","#3BA3D9"],["inbox","📨","Support xabarlari","Bot kuzatuvi va takliflari","#7C6CF2"]];
+const SMALL=[["stu","👥","Öquvçilar","Röyxat · PIN kodlar","#5DCAA5"],["res","📊","Natijalar","Barça topşiriqlar","#5BB8E6"],["cand","👤","Talabgorlar","5 xonali kodlar","#A99CF5"],["log","🕓","Faoliyat","Kim, qaçon, nima qildi","#E9B63C"],["ai","🤖","AI sarfi","Bugungi limit","#F4A6C4"],["game","🎲","Öyinlar","Sinf öyinlari","#F0815A"],["listen","🎧","Listening xona","QR · hammaga birga","#3BA3D9"],["wheel","🎡","Baraban","Kartoçka tanlaş öyini","#E8A317"],["inbox","📨","Support xabarlari","Bot kuzatuvi va takliflari","#7C6CF2"]];
 const SUB=[["bank","📚","Baza"],["hw","📌","Vazifa"],["exam","📝","Exam"]];
 const API=(window.AOK_API||'').replace(/\/$/,''),LSP=window.AOK_LS||'',TC=()=>{try{return localStorage.getItem(LSP+'aok_tcode')||''}catch(e){return''}};
 const post=(u,b)=>fetch(API+u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tcode:TC(),...b})}).then(r=>r.json());
@@ -37,6 +37,7 @@ const openInbox=async()=>{open('📨 Support xabarlari',false,null);box.hidden=f
   if(j&&j.unread){await post('/teacher/inbox/read',{});badge(0)}}catch(e){box.innerHTML='<div class="th-empty">⚠️ Yuklab bölmadi. Internetni tekşirib, qayta oching.</div>'}};
 hub.addEventListener('click',async e=>{const b=e.target.closest('.th-t');if(!b)return;
  if(b.dataset.p==='listen'){location.href='room.html';return}
+ if(b.dataset.p==='wheel'){location.href='wheel.html';return}
  if(b.dataset.p==='inbox'){openInbox();return}
  if(b.dataset.k){const k=b.dataset.k;if(KIND()!==k){const sw=$('#kSwitch');if(sw){b.classList.add('wait');sw.click();for(let i=0;i<60&&KIND()!==k;i++)await new Promise(r=>setTimeout(r,100));b.classList.remove('wait')}}
   open(k==='writing'?'✍️ Writing':'🎤 Speaking',true,'bank')}

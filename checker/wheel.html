@@ -1,0 +1,60 @@
+<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>🎡 Baraban — kartoçka tanlaş · AOK English</title><meta name="description" content="Öqituvçi uçun baraban: savollar va şartlarni joylang, aylantiring — tasodifiy kartoçka katta ekranda çiqadi."><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:;"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f1b33;--card:#16264a;--ink:#f4f7ff;--mut:#9fb0d0;--acc:#ffcf3f;--ok:#4cd97b;--bad:#ff6b6b}
+*{box-sizing:border-box}html,body{margin:0;background:radial-gradient(1200px 700px at 30% 20%,#1d3266,#0f1b33 60%);color:var(--ink);font-family:Lexend,system-ui,sans-serif;min-height:100%}
+.top{display:flex;align-items:center;gap:10px;padding:12px 18px}.logo{font-weight:800;font-size:20px;letter-spacing:.3px}.logo small{display:block;font-weight:400;font-size:12px;color:var(--mut)}.sp{flex:1}
+.btn{appearance:none;border:0;border-radius:14px;padding:11px 16px;font:600 15px Lexend,system-ui,sans-serif;cursor:pointer;background:#2b4384;color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:6px}.btn:hover{filter:brightness(1.12)}.btn.ghost{background:rgba(255,255,255,.08)}.btn.acc{background:var(--acc);color:#1d1d1d}.btn.ok{background:var(--ok);color:#0b2b17}.btn.bad{background:var(--bad)}.btn:disabled{opacity:.45;cursor:default}
+.wrap{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:18px;padding:6px 18px 24px;max-width:1500px;margin:0 auto}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+.stage{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh}
+.wheelBox{position:relative;width:min(88vw,74vh,760px);aspect-ratio:1}
+canvas{width:100%;height:100%;display:block;filter:drop-shadow(0 18px 40px rgba(0,0,0,.45))}
+.ptr{position:absolute;top:-6px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:24px solid transparent;border-right:24px solid transparent;border-top:46px solid var(--acc);filter:drop-shadow(0 4px 6px rgba(0,0,0,.5));z-index:2}
+.spin{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:22%;aspect-ratio:1;border-radius:50%;border:6px solid #fff;background:radial-gradient(circle at 35% 30%,#ffe27a,#ffb300);color:#3a2600;font:800 clamp(13px,2.2vw,22px) Lexend,sans-serif;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.4);z-index:2}
+.spin:disabled{filter:grayscale(.5);cursor:default}
+.count{margin-top:14px;color:var(--mut);font-size:15px;text-align:center}
+.panel{background:var(--card);border-radius:22px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:12px}
+.panel h2{margin:0;font-size:19px}.hint{color:var(--mut);font-size:13.5px;line-height:1.5;margin:0}
+textarea{width:100%;min-height:240px;resize:vertical;border-radius:14px;border:1.5px solid rgba(255,255,255,.15);background:#0d1830;color:var(--ink);font:400 15px/1.55 Lexend,system-ui,sans-serif;padding:12px}
+textarea:focus,input:focus,select:focus{outline:2px solid var(--acc);outline-offset:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.chk{display:flex;align-items:center;gap:8px;font-size:14.5px;cursor:pointer}.chk input{width:18px;height:18px;accent-color:var(--acc)}
+select,input[type=text]{border-radius:12px;border:1.5px solid rgba(255,255,255,.15);background:#0d1830;color:var(--ink);font:400 14.5px Lexend,sans-serif;padding:9px 10px}
+.list{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.it{display:flex;gap:8px;align-items:flex-start;background:rgba(255,255,255,.05);border-radius:10px;padding:7px 9px;font-size:13.5px;line-height:1.4}.it b{color:var(--acc);min-width:22px}.it.out{opacity:.4;text-decoration:line-through}.it span{flex:1;white-space:pre-wrap;word-break:break-word}
+.ov{position:fixed;inset:0;background:rgba(5,10,25,.78);display:flex;align-items:center;justify-content:center;padding:4vw;z-index:20;backdrop-filter:blur(3px)}
+.ov[hidden]{display:none}
+.res{background:#fff;color:#14213d;border-radius:28px;max-width:min(1100px,94vw);width:100%;max-height:90vh;overflow:auto;padding:clamp(20px,4vw,48px);box-shadow:0 30px 80px rgba(0,0,0,.5);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.7);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.res{animation:none}}
+.res .no{display:inline-block;background:var(--acc);color:#2b1d00;font-weight:800;border-radius:999px;padding:6px 16px;font-size:18px;margin-bottom:14px}
+.res .tx{font-size:clamp(22px,3.6vw,46px);line-height:1.35;font-weight:600;white-space:pre-wrap;word-break:break-word}
+.res .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.res .btn.ghost{background:#eef2fb;color:#14213d}
+.empty{color:var(--mut);text-align:center;padding:20px}
+.full .panel{display:none}.full .wrap{grid-template-columns:1fr}.full .wheelBox{width:min(92vw,84vh,980px)}
+</style></head><body>
+<div class="top"><div class="logo">🎡 BARABAN<small>Kartoçkalarni joylang → aylantiring → tasodifiy biri katta ekranda çiqadi</small></div><div class="sp"></div>
+<button class="btn ghost" id="bFull" title="Proyektor uçun">⛶ Katta ekran</button><a class="btn ghost" href="teacher.html">← Panel</a></div>
+<div class="wrap">
+  <div class="stage">
+    <div class="wheelBox"><div class="ptr"></div><canvas id="cv" width="900" height="900" aria-label="Baraban"></canvas><button class="spin" id="bSpin">AYLANTIR</button></div>
+    <div class="count" id="count"></div>
+  </div>
+  <div class="panel">
+    <h2>📝 Kartoçkalar</h2>
+    <p class="hint">Savollar yoki şartlarni şu yerga joylang. <b>Har bir abzats (bo'ş qator bilan ajratilgan) — bitta kartoçka</b>; bo'ş qator bölmasa — har bir qator yoki «1.», «2)» raqamlari bölib beradi. Uzun matn ham töliq körinadi.</p>
+    <textarea id="tx" placeholder="Masalan:&#10;&#10;1. Describe your favourite holiday. Where did you go? Who did you go with?&#10;&#10;2. What do you usually do at weekends?&#10;&#10;3. Do you prefer travelling by train or by plane? Why?"></textarea>
+    <div class="row"><label class="chk"><input type="checkbox" id="cElim" checked> Çiqqan kartoçka barabandan olib taşlansin</label></div>
+    <div class="row"><label class="chk"><input type="checkbox" id="cSnd" checked> 🔊 Ovoz</label><label class="chk">⏱ <select id="sDur"><option value="3">Tez</option><option value="5" selected>Örtaça</option><option value="8">Sekin</option></select></label></div>
+    <div class="row"><button class="btn ghost" id="bShuf">🔀 Aralaştiriş</button><button class="btn ghost" id="bReset">↺ Hammasini qaytariş</button><button class="btn ghost" id="bClear">🗑 Tozalaş</button></div>
+    <h2 style="margin-top:6px">💾 Saqlangan to'plamlar</h2>
+    <div class="row"><input type="text" id="iName" placeholder="To'plam nomi (masalan: Part 1.1 savollar)" style="flex:1;min-width:160px"><button class="btn" id="bSave">Saqlaş</button></div>
+    <div class="row"><select id="sSets" style="flex:1;min-width:160px"><option value="">— Tanlang —</option></select><button class="btn ghost" id="bLoad">Oçiş</button><button class="btn ghost" id="bDel">✕</button></div>
+    <h2 style="margin-top:6px">📋 Röyxat</h2>
+    <div class="list" id="list"></div>
+  </div>
+</div>
+<div class="ov" id="ov" hidden><div class="res" role="dialog" aria-modal="true"><div class="no" id="rNo"></div><div class="tx" id="rTx"></div>
+<div class="acts"><button class="btn acc" id="rAgain">🎡 Yana aylantir</button><button class="btn ghost" id="rKeep">↩ Barabanda qolsin</button><button class="btn ghost" id="rClose">Yopiş</button></div></div></div>
+<script src="../assets/wheel.js?v=202612271200"></script>
+</body></html>
